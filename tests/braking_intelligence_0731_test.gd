@@ -4,13 +4,53 @@ const L=preload("res://scripts/core/race_longitudinal_069.gd")
 const Race=preload("res://scripts/race_engine.gd")
 const Replay=preload("res://scripts/core/race_replay_0660.gd")
 const Codec=preload("res://scripts/core/race_state_codec_0660.gd")
+const Space=preload("res://scripts/core/race_space_0655.gd")
+const O=preload("res://scripts/core/race_overtaking_intelligence_066912.gd")
 var failures: Array[String]=[]
 func _initialize() -> void: call_deferred("run")
 func check(ok: bool,label: String) -> void:
 	if not ok: failures.append(label);printerr("0731_FAIL ",label)
+# Real RaceSpace path, controlled schematic geometry, not track telemetry.
+func tactical_car(id: int, progress: float, lane: float) -> Dictionary:
+	return {"id":id,"progress":progress,"race_lane":lane,"pit_left":0.0,"finished":false,
+		"skill":100.0,"risk_tolerance":100.0,"spatial_awareness":100.0,
+		"defense_aggression":0.0,"attack_charge":2.0,"combat_state":"closing",
+		"combat_target_id":-1,"combat_attempts":0,"combat_pass_pending":false,
+		"combat_hesitation_s":0.0,"wear":0.0,"tire":"Médio","combat_cooldown":0.0,
+		"race_defending_against":-1,"race_defense_line":lane}
+
+func tactical_plan(grid: Array, metrics: Dictionary, track: Dictionary, dry: Dictionary, enabled: bool) -> Dictionary:
+	return Space.plan(grid,metrics,0.2,track,{"length":1000.0},dry,false,false,true,false,
+		30.0,false,false,true,true,true,false,true,false,false,false,false,false,false,true,enabled)
+
+func tactical_fixture(dry: Dictionary) -> void:
+	var attacker: Dictionary=tactical_car(1,0.35,0.0)
+	var defender: Dictionary=tactical_car(2,0.37,-0.5)
+	attacker.combat_target_id=2
+	attacker[L.KEY]=100.0
+	attacker[O.PREPARATION_KEY]={"target":2,"stable_s":3.0,"relative_pace_s":1.0}
+	var grid: Array=[attacker,defender]
+	var track: Dictionary={"code":"TEST","lap_km":1.0,"race_width_m":14.0,"overtake_zones":[[0.0,1.0]]}
+	var curve: Dictionary={"legacy_factor":1.0,"load":0.0,"ahead_load":0.5,"mean":0.0,"progress":0.35,"corners":[{"apex":0.37,"severity":1.0}]}
+	curve[P.KEY]=true
+	var metrics: Dictionary={1:{"target":10.0,"decision_pace":10.0,"line_load":0.0},2:{"target":11.0,"decision_pace":11.0,"line_load":0.0}}
+	metrics[1][L.KEY]=curve
+	var frozen: PackedByteArray=var_to_bytes([grid,metrics,track,dry])
+	var baseline: Dictionary=tactical_plan(grid,metrics,track,dry,false)
+	var unsafe: Dictionary=tactical_plan(grid,metrics,track,dry,true)
+	check(str(baseline[1].event)=="attack","046 control commits fresh attack")
+	check(bool(unsafe[1].states[P.KEY].attack_veto),"047 real RaceSpace braking veto")
+	check(str(unsafe[1].event)!="attack" and int(unsafe[1].states.combat_attempts)==0,"veto prevents fresh sporting commitment")
+	check(var_to_bytes([grid,metrics,track,dry])==frozen,"veto does not mutate frozen inputs")
+	curve.corners=[{"apex":0.75,"severity":1.0}]
+	var safe: Dictionary=tactical_plan(grid,metrics,track,dry,true)
+	check(not bool(safe[1].states[P.KEY].attack_veto) and str(safe[1].event)=="attack","safe fresh attack still permitted")
+	print("0731_TACTICAL_VETO_REPORT ",JSON.stringify({"baseline_event":baseline[1].event,"unsafe_event":unsafe[1].event,"unsafe_veto":unsafe[1].states[P.KEY].attack_veto,"safe_event":safe[1].event}))
+
 func run() -> void:
 	var dry: Dictionary={"grip_factor":1.0,"wetness_factor":0.0}
 	var wet: Dictionary={"grip_factor":0.7,"wetness_factor":0.8}
+	tactical_fixture(dry)
 	var expert: Dictionary={"skill":100.0,"risk_tolerance":100.0,"tire":"Médio","wear":0.0,L.KEY:100.0}
 	var cautious: Dictionary=expert.duplicate()
 	cautious.skill=45.0;cautious.risk_tolerance=20.0
