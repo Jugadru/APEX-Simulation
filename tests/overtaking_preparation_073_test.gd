@@ -40,7 +40,9 @@ func run() -> void:
 	var sa=Replay.new();sa.attach(a,{}, {},false)
 	var sb=Replay.new();sb.attach(b,{}, {},false)
 	var sl=Replay.new();sl.attach(legacy)
-	check(sa.recorded_simulation_revision==Replay.OVERTAKING_PREPARATION_SIMULATION_REVISION and sb.recorded_simulation_revision==Replay.OVERTAKING_PREPARATION_SIMULATION_REVISION,"new sessions default to 046")
+	check(sa.recorded_simulation_revision==Replay.BRAKING_INTELLIGENCE_SIMULATION_REVISION and sb.recorded_simulation_revision==Replay.BRAKING_INTELLIGENCE_SIMULATION_REVISION,"new sessions default to 047")
+	sa.recorded_simulation_revision=Replay.OVERTAKING_PREPARATION_SIMULATION_REVISION
+	sb.recorded_simulation_revision=Replay.OVERTAKING_PREPARATION_SIMULATION_REVISION
 	sl.recorded_simulation_revision=Replay.PRE_OVERTAKING_PREPARATION_SIMULATION_REVISION
 	var observed: bool=false
 	for i in range(220):

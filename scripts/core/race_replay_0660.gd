@@ -6,10 +6,12 @@ const Perf = preload("res://scripts/debug/apex_perf_trace_0657.gd")
 const STEP := 0.20
 # A replay is tied to the exact sporting rules, not only its Godot runtime.
 const OVERTAKING_PREPARATION_SIMULATION_REVISION := "046_overtaking_preparation_v1"
-const SIMULATION_REVISION := OVERTAKING_PREPARATION_SIMULATION_REVISION
-const BRAKING_INTELLIGENCE_EXPERIMENTAL_SIMULATION_REVISION := "047_braking_intelligence_v1"
+const BRAKING_INTELLIGENCE_SIMULATION_REVISION := "047_braking_intelligence_v1"
+# Keep the old public symbol as an exact alias for existing fixtures/tools.
+const BRAKING_INTELLIGENCE_EXPERIMENTAL_SIMULATION_REVISION := BRAKING_INTELLIGENCE_SIMULATION_REVISION
+const SIMULATION_REVISION := BRAKING_INTELLIGENCE_SIMULATION_REVISION
 const PRE_OVERTAKING_PREPARATION_SIMULATION_REVISION := "041_longitudinal_physics_v1"
-# 042–045 remain experimental and are not inherited by 046.
+# 042–045 remain experimental and are not inherited by 046 or 047.
 const GEARBOX_EXPERIMENTAL_SIMULATION_REVISION := "042_gearbox_torque_experimental_v1"
 const FUEL_EXPERIMENTAL_SIMULATION_REVISION := "043_fuel_mass_experimental_v1"
 const TYRE_GRIP_EXPERIMENTAL_SIMULATION_REVISION := "044_tyre_grip_load_experimental_v1"
