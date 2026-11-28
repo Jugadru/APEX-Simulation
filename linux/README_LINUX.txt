@@ -1,4 +1,6 @@
-APEX Motorsport Manager — Core 2
+APEX Motorsport Manager — Core 2 v0.7.3
+Código-fonte atual: Overtaking Preparation, revisão esportiva padrão 046.
+Isso não indica publicação de um executável v0.7.3.
 Engine recomendada: Godot 4.7.2. A versão do jogo está em project.godot.
 
 Código-fonte: abra o Godot 4.7.2, importe project.godot, aguarde a importação e pressione F5.
