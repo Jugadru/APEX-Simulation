@@ -110,6 +110,21 @@ func run() -> void:
 		if str(t.code)==code: track=t;break
 	if track.is_empty() or seed<=0 or climate.is_empty():
 		printerr("073_VALIDATION_FAIL invalid matrix inputs");quit(1);return
+	# Isolated profiling: exactly ONE sporting session in this Godot process.
+	if mode in ["perf_short","perf_full"]:
+		var revision_code: String=OS.get_environment("APEX_073_REVISION")
+		if revision_code not in ["041","046"]:
+			printerr("073_VALIDATION_FAIL invalid performance revision");quit(1);return
+		var revision: String=Replay.SIMULATION_REVISION if revision_code=="041" else Replay.OVERTAKING_PREPARATION_SIMULATION_REVISION
+		var isolated = session_for(data,track,climate,seed,revision,false)
+		var measured: Dictionary=drive(isolated,45000 if mode=="perf_full" else 1800)
+		check(int(measured.reverse)==0,"isolated no reverse")
+		check(int(measured.samples)>0 if revision_code=="046" else int(measured.samples)==0,"isolated revision actually active")
+		if mode=="perf_full": check(bool(measured.finished) and int(measured.finished_cars)==24,"isolated full GP")
+		print("073_ISOLATED_REPORT ",JSON.stringify({"revision":revision_code,"track":code,"climate":climate,"seed":seed,"mode":mode,"result":measured}))
+		if failures.is_empty(): print("OVERTAKING_PREPARATION_073_VALIDATION_PASS")
+		quit(0 if failures.is_empty() else 1)
+		return
 	var baseline = session_for(data,track,climate,seed,Replay.SIMULATION_REVISION,false)
 	var candidate = session_for(data,track,climate,seed,Replay.OVERTAKING_PREPARATION_SIMULATION_REVISION,false)
 	if mode=="v21":
