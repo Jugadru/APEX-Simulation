@@ -75,8 +75,9 @@ func run() -> void:
 	for i in range(3):
 		var race=Race.new(season.teams,"Ferrari",731,{},track,{})
 		var session=Replay.new()
-		session.attach(race,{}, {},i==0)
-		if i<2: session.recorded_simulation_revision=Replay.BRAKING_INTELLIGENCE_EXPERIMENTAL_SIMULATION_REVISION
+		session.attach(race,{}, {},i!=1)
+		check(session.recorded_simulation_revision==Replay.BRAKING_INTELLIGENCE_SIMULATION_REVISION,"new session actually defaults to 047")
+		if i==2: session.recorded_simulation_revision=Replay.OVERTAKING_PREPARATION_SIMULATION_REVISION
 		sessions.append(session)
 	var observed: int=0
 	var reserved: int=0
@@ -101,6 +102,16 @@ func run() -> void:
 	if loaded:
 		check(archive.seek(330) and archive.seek(150) and archive.seek(330) and archive.first_divergence<0,"047 archive seek")
 		check(Codec.sporting_hash(archive.race,archive.policy)==expected,"047 archive hash")
+	var historical=Replay.new()
+	var historical_data: Dictionary=sessions[2].export_data()
+	check(str(historical_data.simulation_revision)==Replay.OVERTAKING_PREPARATION_SIMULATION_REVISION,"historical archive stamped 046")
+	var historical_loaded: bool=historical.load_data(historical_data)
+	check(historical_loaded,"046 historical archive import after promotion")
+	if historical_loaded:
+		check(historical.seek(330) and historical.seek(150) and historical.seek(330) and historical.first_divergence<0,"046 historical replay seek after promotion")
+		check(Codec.sporting_hash(historical.race,historical.policy)==Codec.sporting_hash(sessions[2].race,sessions[2].policy),"046 historical hash retained")
+	var fork=Replay.new()
+	check(fork.load_live_session(sessions[0]) and fork.recorded_simulation_revision==Replay.BRAKING_INTELLIGENCE_SIMULATION_REVISION and fork.seek(330) and fork.first_divergence<0,"047 live fork revision and seek")
 	print("0731_SMOKE_REPORT ",JSON.stringify({"observations":observed,"reserve_active":reserved,"effective_motion":effective,"hash":expected}))
 	if failures.is_empty(): print("BRAKING_INTELLIGENCE_0731_PASS")
 	quit(0 if failures.is_empty() else 1)
