@@ -86,7 +86,9 @@ func run() -> void:
 		var old = Race.new(data.teams,"Ferrari",42,{},track,{})
 		for engine in [first,second_race,old]: engine.configure_weather(climate)
 		rec.attach(first)
+		rec.recorded_simulation_revision=Replay.PRE_OVERTAKING_PREPARATION_SIMULATION_REVISION
 		live.attach(second_race,{}, {},false)
+		live.recorded_simulation_revision=Replay.PRE_OVERTAKING_PREPARATION_SIMULATION_REVISION
 		former.attach(old)
 		former.recorded_simulation_revision=Replay.PRE_LONGITUDINAL_SIMULATION_REVISION
 		var actor: int = int(first.player_cars()[0].id)

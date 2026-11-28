@@ -60,7 +60,7 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 				samples+=1
 				var reason: String=str(plan.reason)
 				reasons[reason]=int(reasons.get(reason,0))+1
-			if session.recorded_simulation_revision==Replay.SIMULATION_REVISION:
+			if session.recorded_simulation_revision==Replay.PRE_OVERTAKING_PREPARATION_SIMULATION_REVISION:
 				check(not c.has(O.PREPARATION_KEY),"legacy state changed")
 			if race.clock<24.0 or not Space.active(c) or not Space.active(old):
 				last_dir.erase(id);last_tick.erase(id);continue
@@ -115,7 +115,7 @@ func run() -> void:
 		var revision_code: String=OS.get_environment("APEX_073_REVISION")
 		if revision_code not in ["041","046"]:
 			printerr("073_VALIDATION_FAIL invalid performance revision");quit(1);return
-		var revision: String=Replay.SIMULATION_REVISION if revision_code=="041" else Replay.OVERTAKING_PREPARATION_SIMULATION_REVISION
+		var revision: String=Replay.PRE_OVERTAKING_PREPARATION_SIMULATION_REVISION if revision_code=="041" else Replay.OVERTAKING_PREPARATION_SIMULATION_REVISION
 		var isolated = session_for(data,track,climate,seed,revision,false)
 		var measured: Dictionary=drive(isolated,45000 if mode=="perf_full" else 1800)
 		check(int(measured.reverse)==0,"isolated no reverse")
@@ -125,7 +125,7 @@ func run() -> void:
 		if failures.is_empty(): print("OVERTAKING_PREPARATION_073_VALIDATION_PASS")
 		quit(0 if failures.is_empty() else 1)
 		return
-	var baseline = session_for(data,track,climate,seed,Replay.SIMULATION_REVISION,false)
+	var baseline = session_for(data,track,climate,seed,Replay.PRE_OVERTAKING_PREPARATION_SIMULATION_REVISION,false)
 	var candidate = session_for(data,track,climate,seed,Replay.OVERTAKING_PREPARATION_SIMULATION_REVISION,false)
 	if mode=="v21":
 		var actor: int=int(candidate.race.player_cars()[0].id)
