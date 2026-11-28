@@ -56,7 +56,8 @@ func run() -> void:
         elif spec[3] == "044":
             session.recorded_simulation_revision=Replay.TYRE_GRIP_EXPERIMENTAL_SIMULATION_REVISION
         else:
-            session.recorded_simulation_revision=Replay.PRE_OVERTAKING_PREPARATION_SIMULATION_REVISION
+            # This template executes on benchmark.py's immutable 0723 BASE, not HEAD.
+            session.recorded_simulation_revision="041_longitudinal_physics_v1"
         if race.cars.size()!=24:
             fail("24 cars required")
             return

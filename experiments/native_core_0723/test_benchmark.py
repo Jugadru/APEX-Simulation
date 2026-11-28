@@ -2,8 +2,9 @@ import tempfile
 import unittest
 from pathlib import Path
 import struct
+import re
 import subprocess
-from benchmark import validate_oracles, validate_checksums, COUNT, MODES, materialize_git_blobs, blob_id
+from benchmark import validate_oracles, validate_checksums, COUNT, MODES, materialize_git_blobs, blob_id, BASE
 
 
 class TestBinaryTransport(unittest.TestCase):
@@ -80,6 +81,25 @@ class TestExactGitBaseline(unittest.TestCase):
         dest.mkdir()
         with self.assertRaisesRegex(RuntimeError,"must not exist"):
             materialize_git_blobs(self.repo,"HEAD",dest,("phase.gd",))
+
+
+
+class TestPinnedMacroContract(unittest.TestCase):
+    def test_template_replay_members_exist_in_pinned_baseline(self):
+        # The live template runs inside the historical project copied from BASE.
+        # A new HEAD constant must never leak into the historical probe.
+        here=Path(__file__).resolve().parent
+        repo=here.parents[1]
+        source=subprocess.check_output(
+            ["git","show",f"{BASE}:scripts/core/race_replay_0660.gd"],
+            cwd=repo, text=True, encoding="utf-8")
+        template=(here/"macro.gd.in").read_text(encoding="utf-8")
+        refs=set(re.findall(r"\\bReplay\\.([A-Z][A-Z0-9_]+)\\b",template))
+        constants=set(re.findall(r"(?m)^const\\s+([A-Z][A-Z0-9_]+)\\s*[:=]",source))
+        self.assertTrue(refs)
+        self.assertFalse(refs-constants, f"macro references absent pinned constants: {refs-constants}")
+        self.assertIn('const SIMULATION_REVISION := "041_longitudinal_physics_v1"',source)
+        self.assertIn('session.recorded_simulation_revision="041_longitudinal_physics_v1"',template)
 
 
 if __name__ == "__main__":
