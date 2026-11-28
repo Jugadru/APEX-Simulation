@@ -916,7 +916,9 @@
         "tests/racing_independent_p15_091710_test.gd",
         "scripts/core/race_longitudinal_069.gd",
         "tests/race_longitudinal_069_test.gd",
-        "tests/race_longitudinal_v21_069_test.gd"
+        "tests/race_longitudinal_v21_069_test.gd",
+        "tests/braking_intelligence_0731_test.gd",
+        "scripts/core/race_braking_intelligence_0731.gd"
       ],
       "fast_tests": [
         {
@@ -950,6 +952,10 @@
         {
           "script": "pit_coordination_06697_test.gd",
           "marker": "PIT_COORD_06697_PASS"
+        },
+        {
+          "script": "braking_intelligence_0731_test.gd",
+          "marker": "BRAKING_INTELLIGENCE_0731_PASS"
         }
       ],
       "checks": []

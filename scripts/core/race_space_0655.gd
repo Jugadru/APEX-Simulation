@@ -2,6 +2,7 @@ extends RefCounted
 ## Authoritative deterministic traffic in schematic circuit units, not FIA metres.
 const Combat = preload("res://scripts/core/race_combat.gd")
 const Longitudinal069 = preload("res://scripts/core/race_longitudinal_069.gd")
+const Braking0731 = preload("res://scripts/core/race_braking_intelligence_0731.gd")
 const Powertrain070 = preload("res://scripts/core/race_powertrain_070.gd")
 const Tyre071 = preload("res://scripts/core/race_tyre_grip_071.gd")
 const Vehicle072 = preload("res://scripts/core/race_vehicle_dynamics_072.gd")
@@ -252,7 +253,7 @@ static func leader_limit(next: float, lane: float, next_lane: float,
 
 static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,shape: Dictionary, weather: Dictionary = {}, traffic_enabled: bool = true, soul3_enabled: bool = false,
 		overtaking_enabled: bool = false, competitive_start_enabled: bool = false,
-		start_clock_s: float = 0.0, merge_traffic_enabled: bool = false, traffic_hotfix_enabled: bool = false, following_enabled: bool = false, completion_enabled: bool = false, independent_enabled: bool = false, aero_wake_enabled: bool = false, aero_wake_corrected: bool = true, wake_stability: bool = false, wet_line_stability: bool = false, coordination_enabled: bool = false, corner_battle_enabled: bool = false, traffic_intelligence_enabled: bool = false, traffic_pack_enabled: bool = false, preparation_enabled: bool = false) -> Dictionary:
+		start_clock_s: float = 0.0, merge_traffic_enabled: bool = false, traffic_hotfix_enabled: bool = false, following_enabled: bool = false, completion_enabled: bool = false, independent_enabled: bool = false, aero_wake_enabled: bool = false, aero_wake_corrected: bool = true, wake_stability: bool = false, wet_line_stability: bool = false, coordination_enabled: bool = false, corner_battle_enabled: bool = false, traffic_intelligence_enabled: bool = false, traffic_pack_enabled: bool = false, preparation_enabled: bool = false, braking_enabled: bool = false) -> Dictionary:
 	var length: float=shape.length
 	following_enabled = following_enabled and start_clock_s>=24.0
 	completion_enabled = completion_enabled and following_enabled
@@ -264,6 +265,7 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 	traffic_intelligence_enabled = traffic_intelligence_enabled and corner_battle_enabled and traffic_enabled
 	traffic_pack_enabled = traffic_pack_enabled and traffic_intelligence_enabled and start_clock_s>=24.0
 	preparation_enabled = preparation_enabled and independent_enabled and overtaking_enabled
+	braking_enabled = braking_enabled and preparation_enabled
 	var hotfix: bool = merge_traffic_enabled and traffic_hotfix_enabled
 	# 06686: RaceEngine normally supplies a sorted frozen sporting snapshot.
 	# Filtering out inactive cars preserves its order. Avoid sorting 24
@@ -458,6 +460,13 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 			tactic.commit=false
 			tactic.defense=false
 			a[Overtaking.PREPARATION_KEY]["reason"]="wait_confirmation"
+		# 047 only vetoes fresh attacks with insufficient braking margin.
+		# Existing overlap and blue flags remain under the corridor solver.
+		if braking_enabled and not bool(traffic.lapping) and bool(tactic.commit) and gap>LENGTH+1.0 and str(a[Overtaking.PREPARATION_KEY].reason)!="established" and metrics[id].has(Longitudinal069.KEY):
+			if not Braking0731.attack_allows(c,metrics[id][Longitudinal069.KEY],float(a.pace),float(track.get("lap_km",0.0))*1000.0,weather):
+				tactic.commit=false
+				tactic.defense=false
+				a["braking_attack_veto"]=true
 		var rival_attacking: bool=coordination_enabled and str(d.state) in Independent.ATTACK
 		if int(d.defending) < 0 and not rival_attacking:
 			# Once the cars approach overlap, the defender must HOLD its actual
@@ -670,6 +679,8 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 			var physical: Dictionary
 			if bool(curve.get(Vehicle072.KEY,false)):
 				physical=Vehicle072.propose(c,curve,float(a.pace),lap_km*1000.0,float(a.driving_dt),weather)
+			elif braking_enabled and bool(curve.get(Braking0731.KEY,false)):
+				physical=Braking0731.propose(c,curve,float(a.pace),lap_km*1000.0,float(a.driving_dt),weather)
 			else:
 				physical=Longitudinal069.propose(c,curve,float(a.pace),lap_km*1000.0,float(a.driving_dt),weather)
 			a.next = own_progress+float(physical.distance_m)/(lap_km*1000.0)
@@ -734,6 +745,10 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 		if result.has(target):passed=float(result[id].progress)>float(result[target].progress) and float(c.progress)<=float(by_id[target].progress)
 		result[id].states.combat_pass_pending=bool(c.get("combat_pass_pending",false)) or passed
 		if traffic_pack_enabled:result[id].states[TrafficPack.KEY]=TrafficPack.settle(c,traffic_observations[id],intents[id],float(result[id].progress),dt)
+		if braking_enabled:
+			var observation: Dictionary=intents[id].get(Longitudinal069.KEY,{}).get(Braking0731.KEY,{}).duplicate()
+			if not observation.is_empty(): observation["attack_veto"]=bool(intents[id].get("braking_attack_veto",false))
+			result[id].states[Braking0731.KEY]=observation
 		if intents[id].has(Longitudinal069.KEY):
 			var actual_m: float = maxf(0.0,float(result[id].progress)-float(c.progress))*lap_km*1000.0
 			result[id].states[Longitudinal069.KEY] = Longitudinal069.settle(intents[id][Longitudinal069.KEY],actual_m,dt,float(intents[id].driving_dt))
