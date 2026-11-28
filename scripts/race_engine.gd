@@ -31,6 +31,7 @@ const TRAFFIC_PACK_SIM_REVISION := RevisionPolicy.TRAFFIC_PACK_SIM_REVISION
 const DRIVER_ERROR_SIM_REVISION := RevisionPolicy.DRIVER_ERROR_SIM_REVISION
 const LONGITUDINAL_SIM_REVISION := RevisionPolicy.LONGITUDINAL_SIM_REVISION
 const Longitudinal069 = preload("res://scripts/core/race_longitudinal_069.gd")
+const Braking0731 = preload("res://scripts/core/race_braking_intelligence_0731.gd")
 const Powertrain070 = preload("res://scripts/core/race_powertrain_070.gd")
 const GEARBOX_SIM_REVISION := RevisionPolicy.GEARBOX_SIM_REVISION
 const Fuel0701 = preload("res://scripts/core/race_fuel_mass_0701.gd")
@@ -883,7 +884,7 @@ func _advance(dt: float) -> void:
 			if longitudinal_rules:
 				var preview: Dictionary = RacingLine.sample(racing_line_profile,old_progress+Longitudinal069.PREVIEW_M/maxf(1.0,lap_km*1000.0),float(current_weather.get("wetness_factor",0.0)),float(old_car.get("skill",80.0)))
 				metrics[Longitudinal069.KEY] = {"legacy_factor":float(line.pace_factor),"load":float(line.load),"mean":float(racing_line_profile.mean),"ahead_load":float(preview.load),"progress":old_progress,"corners":racing_line_profile.get("corners",[])}
-				if braking_rules: metrics[Longitudinal069.KEY][Longitudinal069.BRAKING_KEY]=true
+				if braking_rules: metrics[Longitudinal069.KEY][Braking0731.KEY]=true
 				if gearbox_rules:
 					metrics[Longitudinal069.KEY][Powertrain070.KEY]=true
 					# Read current authorization from live KERS/DRS, not last tick's snapshot.
@@ -927,7 +928,7 @@ func _advance(dt: float) -> void:
 			if vehicle_dynamics_rules: car.erase(Vehicle072.KEY)
 			if aero_wake_rules: car.erase("aero_wake_032")
 			if preparation_rules: car.erase("overtaking_preparation_073")
-			if braking_rules: car.erase(Longitudinal069.BRAKING_KEY)
+			if braking_rules: car.erase(Braking0731.KEY)
 			if traffic_pack_rules and car.has(TrafficPack09201.KEY):car[TrafficPack09201.KEY]=TrafficPack09201.pit_reset(car)
 			if error_rules and car.has(DriverError0921.KEY):car[DriverError0921.KEY]=DriverError0921.pit_reset(car)
 			var exit_clear: bool = true

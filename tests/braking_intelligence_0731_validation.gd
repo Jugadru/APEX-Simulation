@@ -1,6 +1,6 @@
 extends SceneTree
 ## Revision-specific A/B, deterministic archive and full-distance validation.
-const P = preload("res://scripts/core/race_longitudinal_069.gd")
+const P = preload("res://scripts/core/race_braking_intelligence_0731.gd")
 const Race = preload("res://scripts/race_engine.gd")
 const Replay = preload("res://scripts/core/race_replay_0660.gd")
 const Codec = preload("res://scripts/core/race_state_codec_0660.gd")
@@ -55,15 +55,16 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 		for c in race.cars:
 			var id: int=int(c.id)
 			var old: Dictionary=before[id]
-			var plan: Dictionary=c.get(P.BRAKING_KEY,{})
+			var plan: Dictionary=c.get(P.KEY,{})
 			if not plan.is_empty():
 				samples+=1
 				var reason: String="reserve_active" if bool(plan.reserve_active) else "normal"
 				check(float(plan.target_mps)<=float(plan.baseline_target_mps)+0.000001,"hard cap respected")
+				if float(plan.proposal_distance_reduction_m)>0.000001: reasons["effective_motion"]=int(reasons.get("effective_motion",0))+1
 				if bool(plan.attack_veto): reasons["attack_veto"]=int(reasons.get("attack_veto",0))+1
 				reasons[reason]=int(reasons.get(reason,0))+1
 			if session.recorded_simulation_revision==Replay.OVERTAKING_PREPARATION_SIMULATION_REVISION:
-				check(not c.has(P.BRAKING_KEY),"legacy state changed")
+				check(not c.has(P.KEY),"legacy state changed")
 			if race.clock<24.0 or not Space.active(c) or not Space.active(old):
 				last_dir.erase(id);last_tick.erase(id);continue
 			active.append(c)
@@ -121,7 +122,7 @@ func run() -> void:
 		var isolated = session_for(data,track,climate,seed,revision,false)
 		var measured: Dictionary=drive(isolated,45000 if mode=="perf_full" else 1800)
 		check(int(measured.reverse)==0,"isolated no reverse")
-		check(int(measured.samples)>0 if revision_code=="047" else int(measured.samples)==0,"isolated revision actually active")
+		check((int(measured.samples)>0 and int(measured.reasons.get("effective_motion",0))>0) if revision_code=="047" else int(measured.samples)==0,"isolated revision actually active")
 		if mode=="perf_full": check(bool(measured.finished) and int(measured.finished_cars)==24,"isolated full GP")
 		print("0731_ISOLATED_REPORT ",JSON.stringify({"revision":revision_code,"track":code,"climate":climate,"seed":seed,"mode":mode,"result":measured}))
 		if failures.is_empty(): print("BRAKING_INTELLIGENCE_0731_VALIDATION_PASS")
@@ -136,14 +137,14 @@ func run() -> void:
 		check(candidate.enqueue("schedule_pit",[actor,compound,21],3),"V21 enqueue")
 		var result: Dictionary=drive(candidate,26000,true)
 		check(int(result.pit_lap)==21,"V21 actually reached")
-		check(int(result.samples)>0 and int(result.reasons.get("reserve_active",0))>0 and int(result.reverse)==0,"candidate active without reverse progress")
+		check(int(result.samples)>0 and int(result.reasons.get("reserve_active",0))>0 and int(result.reasons.get("effective_motion",0))>0 and int(result.reverse)==0,"candidate active without reverse progress")
 		print("0731_V21_REPORT ",JSON.stringify(result))
 	else:
 		var full: bool=mode=="full"
 		var ticks: int=45000 if full else 1800
 		var old: Dictionary=drive(baseline,ticks)
 		var new: Dictionary=drive(candidate,ticks)
-		check(int(new.samples)>0 and int(new.reasons.get("reserve_active",0))>0,"047 braking reserve actually active")
+		check(int(new.samples)>0 and int(new.reasons.get("reserve_active",0))>0 and int(new.reasons.get("effective_motion",0))>0,"047 braking reserve actually active")
 		check(int(new.reverse)==0,"no reverse progress")
 		check(int(new.overlaps)<=int(old.overlaps),"overlap regression")
 		check(int(new.stationary)<=int(old.stationary)+maxi(2,ceili(float(old.stationary)*0.10)),"stationary regression")

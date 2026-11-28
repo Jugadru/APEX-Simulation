@@ -2,6 +2,7 @@ extends RefCounted
 ## Authoritative deterministic traffic in schematic circuit units, not FIA metres.
 const Combat = preload("res://scripts/core/race_combat.gd")
 const Longitudinal069 = preload("res://scripts/core/race_longitudinal_069.gd")
+const Braking0731 = preload("res://scripts/core/race_braking_intelligence_0731.gd")
 const Powertrain070 = preload("res://scripts/core/race_powertrain_070.gd")
 const Tyre071 = preload("res://scripts/core/race_tyre_grip_071.gd")
 const Vehicle072 = preload("res://scripts/core/race_vehicle_dynamics_072.gd")
@@ -462,7 +463,7 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 		# 047 only vetoes fresh attacks with insufficient braking margin.
 		# Existing overlap and blue flags remain under the corridor solver.
 		if braking_enabled and not bool(traffic.lapping) and bool(tactic.commit) and gap>LENGTH+1.0 and str(a[Overtaking.PREPARATION_KEY].reason)!="established" and metrics[id].has(Longitudinal069.KEY):
-			if not Longitudinal069.braking_attack_allows(c,metrics[id][Longitudinal069.KEY],float(a.pace),float(track.get("lap_km",0.0))*1000.0,weather):
+			if not Braking0731.attack_allows(c,metrics[id][Longitudinal069.KEY],float(a.pace),float(track.get("lap_km",0.0))*1000.0,weather):
 				tactic.commit=false
 				tactic.defense=false
 				a["braking_attack_veto"]=true
@@ -678,6 +679,8 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 			var physical: Dictionary
 			if bool(curve.get(Vehicle072.KEY,false)):
 				physical=Vehicle072.propose(c,curve,float(a.pace),lap_km*1000.0,float(a.driving_dt),weather)
+			elif braking_enabled and bool(curve.get(Braking0731.KEY,false)):
+				physical=Braking0731.propose(c,curve,float(a.pace),lap_km*1000.0,float(a.driving_dt),weather)
 			else:
 				physical=Longitudinal069.propose(c,curve,float(a.pace),lap_km*1000.0,float(a.driving_dt),weather)
 			a.next = own_progress+float(physical.distance_m)/(lap_km*1000.0)
@@ -743,9 +746,9 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 		result[id].states.combat_pass_pending=bool(c.get("combat_pass_pending",false)) or passed
 		if traffic_pack_enabled:result[id].states[TrafficPack.KEY]=TrafficPack.settle(c,traffic_observations[id],intents[id],float(result[id].progress),dt)
 		if braking_enabled:
-			var observation: Dictionary=intents[id].get(Longitudinal069.KEY,{}).get(Longitudinal069.BRAKING_KEY,{}).duplicate()
+			var observation: Dictionary=intents[id].get(Longitudinal069.KEY,{}).get(Braking0731.KEY,{}).duplicate()
 			if not observation.is_empty(): observation["attack_veto"]=bool(intents[id].get("braking_attack_veto",false))
-			result[id].states[Longitudinal069.BRAKING_KEY]=observation
+			result[id].states[Braking0731.KEY]=observation
 		if intents[id].has(Longitudinal069.KEY):
 			var actual_m: float = maxf(0.0,float(result[id].progress)-float(c.progress))*lap_km*1000.0
 			result[id].states[Longitudinal069.KEY] = Longitudinal069.settle(intents[id][Longitudinal069.KEY],actual_m,dt,float(intents[id].driving_dt))

@@ -917,7 +917,8 @@
         "scripts/core/race_longitudinal_069.gd",
         "tests/race_longitudinal_069_test.gd",
         "tests/race_longitudinal_v21_069_test.gd",
-        "tests/braking_intelligence_0731_test.gd"
+        "tests/braking_intelligence_0731_test.gd",
+        "scripts/core/race_braking_intelligence_0731.gd"
       ],
       "fast_tests": [
         {

@@ -6,7 +6,6 @@ const Powertrain070 = preload("res://scripts/core/race_powertrain_070.gd")
 const Fuel0701 = preload("res://scripts/core/race_fuel_mass_0701.gd")
 const Tyre071 = preload("res://scripts/core/race_tyre_grip_071.gd")
 const KEY := "longitudinal_069_mps"
-const BRAKING_KEY := "braking_intelligence_0731"
 const PREVIEW_M := 60.0
 const PIT_EXIT_MPS := 80.0 / 3.6
 const MAX_MPS := 100.0
@@ -37,7 +36,7 @@ static func braking_distance(speed: float, target: float, braking: float) -> flo
 
 ## Existing schematic apices supply forward constraints, including across
 ## the finish line. The local 60m preview remains an additional constraint.
-static func apex_braking_cap(curve: Dictionary, nominal: float, lap_m: float, traction: float, desired: float, mass_scale: float = 1.0, planning_scale: float = 1.0) -> float:
+static func apex_braking_cap(curve: Dictionary, nominal: float, lap_m: float, traction: float, desired: float, mass_scale: float = 1.0) -> float:
 	var cap: float = desired
 	var progress: float = float(curve.get("progress", 0.0))
 	for corner in curve.get("corners", []):
@@ -46,35 +45,10 @@ static func apex_braking_cap(curve: Dictionary, nominal: float, lap_m: float, tr
 		if apex_speed >= cap: continue
 		# Braking rate grows with speed in this model. Use the lower-speed
 		# endpoint as a conservative constant rate for the approach.
-		var braking: float = float(rates(apex_speed, traction).brake)*mass_scale*planning_scale
+		var braking: float = float(rates(apex_speed, traction).brake)*mass_scale
 		if distance_m <= braking_distance(cap, apex_speed, braking):
 			cap = minf(cap, braking_cap(apex_speed, braking, distance_m))
 	return cap
-
-## 047: driver-specific planning reserve, never extra grip or braking force.
-static func braking_utilization(car: Dictionary, weather: Dictionary) -> float:
-	var skill: float=clampf(float(car.get("skill",80.0))/100.0,0.0,1.0)
-	var risk: float=clampf(float(car.get("risk_tolerance",55.0))/100.0,0.0,1.0)
-	var wet: float=clampf(float(weather.get("wetness_factor",0.0)),0.0,1.0)
-	var wear: float=clampf(float(car.get("wear",0.0))/100.0,0.0,1.0)
-	return clampf(0.78+0.14*skill+0.06*risk-0.09*wet-0.05*wear,0.65,0.98)
-
-## Fresh attacks only. Compare actual causal speed to a forward apex in SI;
-## never convert schematic lateral/traffic units to physical metres.
-static func braking_attack_allows(car: Dictionary, curve: Dictionary, pace_s: float, lap_m: float, weather: Dictionary) -> bool:
-	if not car.has(KEY) or lap_m<=300.0: return true
-	var speed: float=clampf(float(car[KEY]),0.0,MAX_MPS)
-	var nominal: float=lap_m/maxf(1.0,pace_s)*float(curve.legacy_factor)
-	var traction: float=grip(car,weather)
-	var utilization: float=braking_utilization(car,weather)
-	for corner in curve.get("corners",[]):
-		var distance: float=fposmod(float(corner.apex)-float(curve.progress),1.0)*lap_m
-		if distance>220.0: continue
-		var target: float=corner_speed(nominal,float(corner.severity),float(curve.mean))
-		if speed<=target+3.0: continue
-		var required: float=braking_distance(speed,target,float(rates(target,traction).brake)*utilization)
-		if distance<required+speed*0.15: return false
-	return true
 
 static func integrate(speed: float, target: float, accel: float, brake: float, dt: float) -> Dictionary:
 	var start := clampf(speed,0.0,MAX_MPS)
@@ -114,13 +88,6 @@ static func motion_envelope(car: Dictionary, curve: Dictionary, pace_s: float, l
 		future=Tyre071.corner_cap(future,Tyre071.signed_curvature(curve,true),float(tyre_state.lateral_capacity_mps2))
 	var target := minf(desired,braking_cap(future,float(limits.brake),PREVIEW_M))
 	target = minf(target,apex_braking_cap(curve,nominal,lap_m,traction,desired,mass_scale))
-	var braking_state: Dictionary={}
-	if bool(curve.get(BRAKING_KEY,false)):
-		var utilization: float=braking_utilization(car,weather)
-		var baseline_target: float=target
-		target=minf(target,braking_cap(future,float(limits.brake)*utilization,PREVIEW_M))
-		target=minf(target,apex_braking_cap(curve,nominal,lap_m,traction,desired,mass_scale,utilization))
-		braking_state={"utilization":utilization,"target_mps":target,"baseline_target_mps":baseline_target,"braking":target<previous,"reserve_active":target<baseline_target-0.000001}
 	if not tyre_state.is_empty():
 		# Apply the same physical lateral cap to the existing forward apices.
 		# Capacity sampled at current speed; conservative schematic lookahead.
@@ -129,7 +96,7 @@ static func motion_envelope(car: Dictionary, curve: Dictionary, pace_s: float, l
 			var apex_speed: float = Tyre071.corner_cap(corner_speed(nominal,float(corner.severity),float(curve.mean)),float(corner.severity)*Tyre071.CURVATURE_PER_M,float(tyre_state.lateral_capacity_mps2))
 			if apex_speed<target:
 				target=minf(target,braking_cap(apex_speed,float(limits.brake),distance_m))
-	return {"previous":previous,"target":target,"limits":limits,"mass_kg":mass_kg,"tyre_state":tyre_state,"braking_state":braking_state}
+	return {"previous":previous,"target":target,"limits":limits,"mass_kg":mass_kg,"tyre_state":tyre_state}
 
 static func propose(car: Dictionary, curve: Dictionary, pace_s: float, lap_m: float, driving_dt: float, weather: Dictionary) -> Dictionary:
 	var envelope: Dictionary = motion_envelope(car,curve,pace_s,lap_m,weather)
@@ -155,9 +122,7 @@ static func propose(car: Dictionary, curve: Dictionary, pace_s: float, lap_m: fl
 		movement[Powertrain070.KEY]=drive
 		if not tyre_state.is_empty(): movement[Tyre071.KEY]=tyre_state
 		return movement
-	var movement: Dictionary=integrate(previous,target,float(limits.accel),float(limits.brake),driving_dt)
-	if bool(curve.get(BRAKING_KEY,false)): movement[BRAKING_KEY]=envelope.braking_state
-	return movement
+	return integrate(previous,target,float(limits.accel),float(limits.brake),driving_dt)
 
 ## Legacy movement has no terminal velocity; the last observed mean is
 ## the closest causal estimate. Safety and pit state still take priority.
