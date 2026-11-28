@@ -94,8 +94,8 @@ class TestPinnedMacroContract(unittest.TestCase):
             ["git","show",f"{BASE}:scripts/core/race_replay_0660.gd"],
             cwd=repo, text=True, encoding="utf-8")
         template=(here/"macro.gd.in").read_text(encoding="utf-8")
-        refs=set(re.findall(r"\\bReplay\\.([A-Z][A-Z0-9_]+)\\b",template))
-        constants=set(re.findall(r"(?m)^const\\s+([A-Z][A-Z0-9_]+)\\s*[:=]",source))
+        refs=set(re.findall(r"\bReplay\.([A-Z][A-Z0-9_]+)\b",template))
+        constants=set(re.findall(r"(?m)^const\s+([A-Z][A-Z0-9_]+)\s*[:=]",source))
         self.assertTrue(refs)
         self.assertFalse(refs-constants, f"macro references absent pinned constants: {refs-constants}")
         self.assertIn('const SIMULATION_REVISION := "041_longitudinal_physics_v1"',source)
