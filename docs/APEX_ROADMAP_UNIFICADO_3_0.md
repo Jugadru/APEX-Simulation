@@ -35,7 +35,7 @@ Decisão do responsável: encerrar a sequência longa v0.6.6.9.* e usar v0.6.7, 
 | 9.26 | v0.7.0 | Gearbox, Torque & Power Delivery | Integrada #174, 042 experimental, FAST PASS |
 | Nova | v0.7.0.1 | Fuel Consumption & Mass Dynamics | Integrada #175, 043 experimental, FAST PASS |
 | 9.27 | v0.7.1 | Tyre Grip & Load Transfer | Integrada #176, 044 experimental, FAST PASS |
-| 9.28 | v0.7.2 | Vehicle Dynamics Integration | Candidato 045 experimental: forças, trabalho e integração unificada |
+| 9.28 | v0.7.2 | Vehicle Dynamics Integration | Integrada #180, 045 experimental: forças, trabalho e integração unificada |
 
 ## Fase 3A — Native Core (Godot + C++), aprovada pelo responsável em 26/11/2026
 
@@ -57,7 +57,7 @@ Release [NEXT_ENGINE 1.3 RACECRAFT](https://github.com/Jugadru/APEX-Simulation/r
 ## Fase 4 — Inteligência competitiva avançada
 | Referência anterior | Versão | Funcionalidade | Estado |
 |---|---|---|---|
-| 9.29 | v0.7.3 | Overtaking Preparation | Planejada |
+| 9.29 | v0.7.3 | Overtaking Preparation | Integrada #202/#203; 046 padrão; FAST pós-merge PASS |
 | 9.30 (antes v0.7.4) | v0.7.3.1 | Braking Intelligence | Planejada |
 | 9.31 (antes v0.7.5) | v0.7.4 | Side-by-Side Dynamics | Planejada |
 | 9.32 (antes v0.7.6) | v0.7.4.1 | Defensive Intelligence | Planejada |

@@ -1,12 +1,48 @@
-# APEX Motorsport Manager — Core 2 v0.6.8
+# APEX Motorsport Manager — Core 2 v0.7.3
 
 Simulador de gerenciamento de equipes automobilísticas em **Godot 4.7.2**. O jogador administra pilotos, funcionários, estratégia, engenharia e operações; as corridas de 24 carros são simuladas pelo Core 2, com apresentação 2D/3D. Temporada histórica inicial: Fórmula 1 de 2012. O APEX 2 Next Engine continua experimental e separado.
 
-## Estado atual
+## Estado atual — v0.7.3 Overtaking Preparation
 
 | Item | Versão / situação |
 | --- | --- |
-| Código integrado à main | **v0.6.8 — Race Randomness & Simulation Integrity 1.0** |
+| Código integrado | **v0.7.3 — Overtaking Preparation** |
+| Integração e promoção | [PR #202](https://github.com/Jugadru/APEX-Simulation/pull/202) e [PR #203](https://github.com/Jugadru/APEX-Simulation/pull/203) · `c6c58c4b` |
+| Revisão esportiva padrão de novas sessões | `046_overtaking_preparation_v1` (041 + preparação de ultrapassagem) |
+| FAST da promoção | [PASS](https://github.com/Jugadru/APEX-Simulation/actions/runs/46166787231) · [FAST pós-merge PASS](https://github.com/Jugadru/APEX-Simulation/actions/runs/46170161143) |
+| Homologação dirigida 046 | [27/27 jobs PASS](https://github.com/Jugadru/APEX-Simulation/actions/runs/46166787196) — cinco circuitos, dois climas, duas seeds, Monza completo, BOX V21 em Silverstone molhada e desempenho isolado |
+| Experimentos 042–045 | Opt-in; não fazem parte da revisão padrão 046 |
+| Core C++ | Experimental, sem ativação; [CI nativo PASS](https://github.com/Jugadru/APEX-Simulation/actions/runs/46166787343) não equivale a ganho de desempenho |
+| Último binário permanente de teste | [v0.6.6.9.17.4 (pré-release)](https://github.com/Jugadru/APEX-Simulation/releases/tag/v0.6.6.9.17.4) |
+| Última release estável publicada | [v0.6.6.9.9](https://github.com/Jugadru/APEX-Simulation/releases/tag/v0.6.6.9.9) |
+
+A versão do código-fonte não é uma release de executáveis. Não há alegação de exportação v0.7.3, FULL universal, FPS em GPU física ou balanceamento definitivo. O diretório de usuário estável continua `APEX_0650_SOUL_STAFF`.
+
+## O que há de novo — v0.7.3
+
+- Preparação de ultrapassagem baseada em alvo e ritmo observados, antecipação de zonas de passagem, confirmação dependente da personalidade, risco e wake; corredor, defesa e bandeiras continuam sob os contratos existentes.
+- 046 preserva a física 041 e a compatibilidade dos replays históricos. Não acrescenta RNG, bônus de ritmo, novo modelo de frenagem ou os experimentos 042–045.
+- Validação anterior isolada: CPU média +2,83% a +5,45% em cinco circuitos; aumento máximo de RSS +0,264%. Medições headless, não FPS do cliente.
+- [Contrato e evidências 046](docs/APEX_073_OVERTAKING_PREPARATION.md). Próxima etapa planejada, não implementada: v0.7.3.1 — Braking Intelligence.
+
+## Evolução da física e Native Core
+
+| Versão | Estado |
+| --- | --- |
+| 0.6.9 | [Frenagem e aceleração](docs/APEX_069_LONGITUDINAL_PHYSICS.md) — revisão 041, base de 046 |
+| 0.7.0 | [Motor, torque e câmbio](docs/APEX_070_POWERTRAIN.md) — 042 experimental |
+| 0.7.0.1 | [Combustível e massa](docs/APEX_0701_FUEL_MASS.md) — 043 experimental |
+| 0.7.1 | [Aderência e transferência de carga](docs/APEX_071_TYRE_GRIP.md) — 044 experimental |
+| 0.7.2 | [Integração de dinâmica veicular](docs/APEX_072_VEHICLE_DYNAMICS.md) — 045 experimental |
+| 0.7.2.1–0.7.2.4 | [Pesquisa e comparação C++](docs/APEX_0724_NATIVE_BATCH_EXPERIMENTAL.md) — sem ativação, ganho macro abaixo do critério de adoção |
+
+[Roadmap Unificado 3.0](docs/APEX_ROADMAP_UNIFICADO_3_0.md) — próximas famílias de Racecraft e engenharia.
+
+## Evidências históricas — v0.6.8
+
+| Item | Versão / situação |
+| --- | --- |
+| Código integrado à época | **v0.6.8 — Race Randomness & Simulation Integrity 1.0** |
 | Integração 0.6.8 | [PR #169](https://github.com/Jugadru/APEX-Simulation/pull/169) · `8e9046a0` |
 | FAST 0.6.8 | [PASS](https://github.com/Jugadru/APEX-Simulation/actions/runs/45905916295), 40 testes roteados, 3.344 verificações de RNG |
 | Complemento Living Factory | [PR #170](https://github.com/Jugadru/APEX-Simulation/pull/170) · [FAST PASS 36 checks](https://github.com/Jugadru/APEX-Simulation/actions/runs/45904821800) |
@@ -18,18 +54,18 @@ Simulador de gerenciamento de equipes automobilísticas em **Godot 4.7.2**. O jo
 | Último binário permanente de teste | [v0.6.6.9.17.4 (pré-release)](https://github.com/Jugadru/APEX-Simulation/releases/tag/v0.6.6.9.17.4) |
 | Última release estável | [v0.6.6.9.9](https://github.com/Jugadru/APEX-Simulation/releases/tag/v0.6.6.9.9) |
 
-A versão integrada não é automaticamente uma release de executáveis. Os resultados acima referem-se aos SHAs testados, não a uma exportação da v0.6.8. FULL, desempenho nativo sustentado e revisão independente da v0.6.8 não comprovados.
+Os resultados históricos acima referem-se aos SHAs testados, não a uma exportação da v0.6.8. FULL, desempenho nativo sustentado e revisão independente da v0.6.8 não comprovados.
 
-## O que há de novo — v0.6.8
+## Funcionalidades preservadas — v0.6.8
 
 - Seeds automáticas na preparação e regeneração manual; preservação das seeds de temporada, cenários e replays.
 - Contratos determinísticos centralizados de clima e erro, sequência legada preservada, API independente de eventos futuros (não ativa em novos incidentes).
-- [Contrato técnico e homologação](docs/APEX_068_RANDOMNESS_INTEGRITY.md). Próxima atualização: v0.6.9 — Braking & Acceleration Physics 1.0.
+- [Contrato técnico e homologação](docs/APEX_068_RANDOMNESS_INTEGRITY.md). A v0.6.9 foi integrada posteriormente.
 
 ## Funcionalidades preservadas — v0.6.7
 
 - Reserva exclusiva de destino de substituição, proteção de instalação manual, persistência e recuperação de ordens antigas com destino divergente. Sem novo schema ou mudança esportiva.
-- Nova numeração curta: v0.6.7, v0.6.8, v0.6.9, v0.7.0 e seguintes. [Roadmap Unificado 3.0](docs/APEX_ROADMAP_UNIFICADO_3_0.md) conserva todas as funcionalidades e sua ordem; números de versões históricas permanecem imutáveis. A sequência continua em v0.6.9.
+- Nova numeração curta: v0.6.7, v0.6.8, v0.6.9, v0.7.0 e seguintes. [Roadmap Unificado 3.0](docs/APEX_ROADMAP_UNIFICADO_3_0.md) conserva todas as funcionalidades e sua ordem; números de versões históricas permanecem imutáveis. A sequência histórica continuou em v0.6.9.
 
 ## Funcionalidades preservadas — 9.23
 

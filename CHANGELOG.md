@@ -1,26 +1,44 @@
 # Changelog — APEX Motorsport Manager Core 2
 
-## Unreleased — v0.7.2.4 Native Batch Optimization Experimental
+## v0.7.3 — Overtaking Preparation (046 padrão)
+
+- PR #202 integrou a revisão 046 isolada; PR #203 promoveu 046 a padrão de novas sessões (`c6c58c4b77721c078d63a2d40b9ca7064f44c7db`). 041 histórica permanece disponível nos arquivos/replays; 042–045 continuam experimentais. Preparação de ataques sem novo RNG, modelo de frenagem ou bônus de ritmo.
+- FAST da promoção [46166787231](https://github.com/Jugadru/APEX-Simulation/actions/runs/46166787231) PASS; matriz direcionada [46166787196](https://github.com/Jugadru/APEX-Simulation/actions/runs/46166787196) 27/27 PASS; CI nativo experimental [46166787343](https://github.com/Jugadru/APEX-Simulation/actions/runs/46166787343) PASS; FAST pós-merge [46170161143](https://github.com/Jugadru/APEX-Simulation/actions/runs/46170161143) PASS. Sem release de binários ou alegação de FPS físico. [Contrato e evidências](docs/APEX_073_OVERTAKING_PREPARATION.md).
+- Sincronização de identidade: README, `project.godot`, changelog, roadmap e instruções Linux atualizados para 0.7.3; nenhuma mudança de física, regras, revisão de replay, schema, diretório de saves ou critérios. Validação desta sincronização depende do seu próprio FAST.
+
+## v0.7.2.4 Native Batch Optimization Experimental
+
+- Integrada #196; FAST pós-merge 46078942400 PASS; Native 46076500066 PASS Linux/Windows. Ganho macro abaixo da meta de adoção; backend GDScript preservado.
 
 - Scratch-only two-barrier coast/powered phase batches; original physics and solver authority preserved. Three-arm A/B/C comparison with exact sporting traces, counters and prior 0723 coverage. No runtime activation or claim before CI. [Scope](docs/APEX_0724_NATIVE_BATCH_EXPERIMENTAL.md).
 
-## Unreleased — v0.7.2.3 Native Core Benchmark (bounded candidate)
+## v0.7.2.3 Native Core Benchmark (bounded candidate)
+
+- Integrada #195; experimento, sem ativação no runtime.
 
 - Reuse 0722 native workflow; measure original GDScript, scalar bridge, batches 1/24/48/240 and standalone C++, plus exact-source disposable 045/legacy race A/B with per-tick hashes/RNG/events. No activation, no performance claim before measurements. [Protocol and scope](docs/APEX_0723_NATIVE_CORE_BENCHMARK.md).
 
-## Unreleased — v0.7.2.2 GDExtension Experimental (isolated)
+## v0.7.2.2 GDExtension Experimental (isolated)
+
+- Integrada #194; protótipo experimental isolado.
 
 - C++ phase prototype, scalar/batch API, isolated build and original GDScript oracle; targeted hosted Linux/Windows checks and fallback without binary. No sporting/runtime activation, benchmark gain or release. Candidate tests pending; local preflight BLOCKED. [Contract](docs/APEX_0722_GDEXTENSION_EXPERIMENTAL.md).
 
-## Unreleased — v0.7.2.1 Native Core Research (documental)
+## v0.7.2.1 Native Core Research (documental)
+
+- Integrada #193; pesquisa histórica, sem ativação.
 
 - Auditoria estática de 045, contrato de fase pura, dependência candidata godot-cpp fixada, protocolo de equivalência e benchmark. Sem alterações de runtime, C++ ou CI. FAST da candidata pendente; preflight local BLOCKED, perfil 045 e compilação NOT_RUN. [Pesquisa e contrato](docs/APEX_0721_NATIVE_CORE_RESEARCH.md).
 
-## Unreleased — v0.7.2 Vehicle Dynamics Integration (045 experimental)
+## v0.7.2 Vehicle Dynamics Integration (045 experimental)
+
+- Integrada #180 em `50e0b475399b0e94a8229996df2ee8043d89f9b6`; 045 continua opt-in.
 
 - Contrato único de proposta, movimento autorizado e contabilidade de energia: envelope compartilhado 044, motor/câmbio/KERS, freios, pneus, massa, arrasto em tração/corte/frenagem, estratégia e trajetória. Trabalho estimado limitado por oferta, distância efetiva e demanda; combustível e KERS mantêm seus proprietários. Sem novo RNG ou mudança das revisões anteriores. FAST pendente. [Contrato](docs/APEX_072_VEHICLE_DYNAMICS.md).
 
-## Unreleased — v0.7.1 Tyre Grip & Load Transfer
+## v0.7.1 Tyre Grip & Load Transfer
+
+- Integrada #176 em `5de188d3b9f25b5940a663df009ad837672c6f7a`; FAST PASS conforme roadmap; 044 continua opt-in.
 
 - Revisão experimental 044 acrescenta quatro cargas normais, transferência longitudinal/lateral, sensibilidade à carga, limite combinado de aderência, cap lateral em curvas e preview, influência de temperatura/desgaste/clima e downforce aproximado do wake/DRS. A física anterior, boxes, RNG e solver continuam proprietários dos respectivos sistemas. FAST pendente. [Contrato](docs/APEX_071_TYRE_GRIP.md).
 
@@ -32,7 +50,9 @@
 
 - PR #174 integrada em 381b2a7ed3e082f05367ff56fd5c629206f51074; FAST 45913526730 PASS (57 testes, 83.441 checks de transmissão). V8, sete marchas, torque, KERS, DRS e arrasto. 041 permanece padrão. [Contrato](docs/APEX_070_POWERTRAIN.md).
 
-## Unreleased — v0.6.9 Braking & Acceleration Physics 1.0
+## v0.6.9 Braking & Acceleration Physics 1.0
+
+- Integrada #172, FAST PASS conforme roadmap; 041 é a base histórica da atual 046.
 
 - Revisão esportiva 041: integração longitudinal de velocidade e distância em SI, com aceleração/frenagem finitas, carga local de curva e preview, aderência condicionada a clima/pneus/desgaste. Movimento submetido ao solver existente; largada, pit-lane, estratégia e RNG preservados.
 - Replays 040 e anteriores conservam seu contrato; novos dados de velocidade apenas por carro em 041, sem schema novo. Testes de oráculos físicos, 24 carros em seco e chuva, reprodução/seek 040/041, gravação ON/OFF e BOX V21. Coeficientes experimentais; FAST pendente. [Contrato técnico](docs/APEX_069_LONGITUDINAL_PHYSICS.md).
