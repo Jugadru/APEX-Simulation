@@ -31,9 +31,21 @@ func fixture() -> void:
 	check(S.decide(c,d,intent,metric(c.progress),order,2.95,false,true,1000.0,5000.0,dry,0.2).is_empty(),"occupied duel veto")
 	check(S.decide(c,d,intent,metric(c.progress),order,2.95,false,false,1000.0,5000.0,{"wetness_factor":0.8},0.2).is_empty(),"heavy rain veto")
 	var third: Dictionary=car(3,0.408,1.6)
-	check(S.decide(c,d,intent,metric(c.progress),[c,d,third],2.95,false,false,1000.0,5000.0,dry,0.2).is_empty(),"third car veto")
+	var blocked: Dictionary=S.decide(c,d,intent,metric(c.progress),[c,d,third],2.95,false,false,1000.0,5000.0,dry,0.2)
+	check(str(blocked.get("phase",""))=="WAIT_EXIT" and str(blocked.get("reason",""))=="forecast_blocked","third car veto retains passive observation only")
+	var unchanged: Dictionary=intent.duplicate(true)
+	S.apply({1:blocked},{1:intent},0.2,dry)
+	check(intent==unchanged,"blocked wait does not command movement")
 	var unsafe: Dictionary=d.duplicate();unsafe.progress=0.416
 	check(S.decide(c,unsafe,intent,metric(c.progress),[c,unsafe],2.95,false,false,1000.0,5000.0,dry,0.2).is_empty(),"body clearance veto")
+	var not_open: Dictionary=d.duplicate();not_open.race_lane=1.6
+	var wait: Dictionary=S.decide(c,not_open,intent,metric(c.progress),[c,not_open],2.95,false,false,1000.0,5000.0,dry,0.2)
+	check(str(wait.get("reason",""))=="defender_not_open","wait for observed opening")
+	c[S.KEY]=wait
+	var partly_open: Dictionary=d.duplicate();partly_open.race_lane=1.0
+	var resumed: Dictionary=S.decide(c,partly_open,intent,metric(c.progress),[c,partly_open],2.95,false,false,1000.0,5000.0,dry,0.2)
+	check(str(resumed.get("phase",""))=="CROSS","real opening need not cross centreline when longitudinally clear")
+	c[S.KEY]=armed
 	var original_pace: float=float(intent.pace)
 	S.apply({1:crossing},{1:intent},0.2,dry)
 	check(float(intent.pace)==original_pace and float(intent.independent_memory.wanted)>-1.6,"bounded lateral movement only")
@@ -45,6 +57,7 @@ func fixture() -> void:
 	check(var_to_bytes([order,metrics])==frozen,"frozen inputs")
 	var actual: Dictionary=candidate[1].states.get(S.KEY,{})
 	check(str(actual.get("phase",""))=="CROSS" and float(actual.get("actual_step",0.0))>0.0,"real RaceSpace executes cutback")
+	check(bool(actual.get("effective_cross",false)) and float(candidate[1].states.race_lane)>float(base[1].states.race_lane),"actual movement differs from unmodified 048 intent")
 	check(not base[1].states.has(S.KEY),"048 unchanged")
 	check(float(candidate[1].progress)>=float(c.progress) and str(candidate[1].event)!="attack","no fake pass or reverse")
 	print("SWITCHBACK_074_FIXTURE ",JSON.stringify({"armed":armed,"exit":actual,"base_lane":base[1].states.race_lane,"candidate_lane":candidate[1].states.race_lane}))
@@ -71,7 +84,7 @@ func run() -> void:
 			var p: Dictionary=c.get(S.KEY,{})
 			if not p.is_empty():
 				observed+=1
-				if absf(float(p.actual_step))>0.000001 and str(p.phase) in ["CROSS","READY"]: moved+=1
+				if bool(p.get("effective_cross",false)): moved+=1
 		for c in sessions[2].race.cars: check(not c.has(S.KEY),"048 state unchanged")
 	var expected: String=Codec.sporting_hash(sessions[0].race,sessions[0].policy)
 	check(expected==Codec.sporting_hash(sessions[1].race,sessions[1].policy),"049 record/live")

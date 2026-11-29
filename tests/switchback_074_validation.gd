@@ -106,6 +106,9 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 				var phase: String=str(cut.phase)
 				reasons["switch_"+phase]=int(reasons.get("switch_"+phase,0))+1
 				if phase in ["CROSS","READY"] and absf(float(cut.actual_step))>0.000001: reasons["switch_motion"]=int(reasons.get("switch_motion",0))+1
+				if bool(cut.get("effective_cross",false)): reasons["switch_effective_cross"]=int(reasons.get("switch_effective_cross",0))+1
+				var why: String="switch_reason_"+str(cut.get("reason","unknown"))
+				reasons[why]=int(reasons.get(why,0))+1
 				check(float(cut.age_s)<=S.MAX_AGE+0.000001,"bounded switch memory")
 			if session.recorded_simulation_revision==Replay.SIDE_BY_SIDE_EXPERIMENTAL_SIMULATION_REVISION:
 				check(not c.has(S.KEY),"048 state unchanged")
@@ -195,6 +198,7 @@ func run() -> void:
 			check(int(new.reasons.get("continuous_direction_changes",0))>0,"Suzuka physical overlap survives signed corner transitions")
 			check(str(old.hash)=="1e3a5b9cd7b923d4ef5fa610e6442d4a3d32f4e4e070287ecda906222d5b6bfe","048 Suzuka full historical hash")
 			check(int(new.reasons.get("switch_motion",0))>0,"natural switchback lateral effect in Suzuka")
+			check(int(new.reasons.get("switch_effective_cross",0))>0,"natural switchback actually changes resolved trajectory versus base intent")
 		check(int(new.reverse)==0,"no reverse progress")
 		check(int(new.overlaps)<=int(old.overlaps),"overlap regression")
 		check(int(new.stationary)<=int(old.stationary)+maxi(2,ceili(float(old.stationary)*0.10)),"stationary regression")
