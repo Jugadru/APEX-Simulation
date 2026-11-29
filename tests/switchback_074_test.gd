@@ -200,9 +200,39 @@ func sweep_fixture() -> void:
 	var third: Dictionary=car(3,0.416,2.95)
 	check(not S.safe_corridor(c,d,[c,d,third],2.95,1000.0,5000.0,dry),"third car full horizon veto")
 
+# A real previously observed center crossing may retain passive exit memory
+# below rear reserve. It cannot authorize an overlapping lateral sweep.
+func exit_memory_fixture() -> void:
+	var c: Dictionary=car(1,0.410,1.7)
+	var d: Dictionary=car(2,0.417,-1.6)
+	var dry: Dictionary={"grip_factor":1.0,"wetness_factor":0.0}
+	var intent: Dictionary={"state":"closing","target":2,"defending":-1,"lane":1.7,"goal":1.7,"pace":83.333333,"independent_memory":{"wanted":1.7,"aim":1.7,"velocity":0.0}}
+	c[S.KEY]={"rival":2,"apex":0.4,"direction":1.0,"center_crossed":true,"exit_age_s":0.2,"age_s":2.0,"phase":"CROSS","entry_lane":-1.6,"defender_entry_lane":1.6,"goal":2.95,"last_delta":0.01,"tail_s":0.0}
+	var held: Dictionary=S.decide(c,d,intent,metric(c.progress),[c,d],2.95,false,false,1000.0,5000.0,dry,0.2)
+	check(str(held.get("phase",""))=="EXIT_HOLD" and is_equal_approx(float(held.get("goal",0.0)),1.7),"observed separate exit survives short rear gap")
+	c.race_lane=0.6
+	intent.lane=0.6
+	intent.goal=0.6
+	intent.independent_memory={"wanted":0.6,"aim":0.6,"velocity":0.0}
+	var blocked: Dictionary=S.decide(c,d,intent,metric(c.progress),[c,d],2.95,false,false,1000.0,5000.0,dry,0.2)
+	check(str(blocked.get("phase",""))=="WAIT_EXIT" and str(blocked.get("reason",""))=="rear_reserve_wait","short rear gap cannot authorize fresh sweep")
+	var frozen: PackedByteArray=var_to_bytes(intent)
+	S.apply({1:blocked},{1:intent},0.2,dry)
+	check(var_to_bytes(intent)==frozen,"rear reserve wait never commands motion")
+	var stale: Dictionary=c[S.KEY].duplicate()
+	stale.exit_age_s=3.1
+	c[S.KEY]=stale
+	check(S.decide(c,d,intent,metric(c.progress),[c,d],2.95,false,false,1000.0,5000.0,dry,0.2).is_empty(),"expired exit memory cannot reopen")
+	c[S.KEY].exit_age_s=0.2
+	var wrong: Dictionary=d.duplicate()
+	wrong.id=3
+	intent.target=3
+	check(S.decide(c,wrong,intent,metric(c.progress),[c,wrong],2.95,false,false,1000.0,5000.0,dry,0.2).is_empty(),"short gap memory never transfers to another rival")
+
 func run() -> void:
 	fixture()
 	sweep_fixture()
+	exit_memory_fixture()
 	audit_fixture()
 	handoff_fixture()
 	var positive: Dictionary=handoff_endurance(true,true)

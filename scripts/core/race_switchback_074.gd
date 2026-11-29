@@ -149,6 +149,10 @@ static func handoff(car: Dictionary, intent: Dictionary, dt: float) -> Dictionar
 	p.phase="HANDOFF"
 	p.reason="ordinary_attack_accepted"
 	p.handoff_age_s=age
+	# Wall-clock age must keep running during an accepted attack, so a
+	# cancellation cannot reopen a stale cutback observation.
+	p.age_s=float(old.get("age_s",0.0))+dt
+	p.exit_age_s=float(old.get("exit_age_s",0.0))+dt
 	p.effective_cross=false
 	p.actual_step=0.0
 	p.requested_step=0.0
@@ -157,7 +161,7 @@ static func handoff(car: Dictionary, intent: Dictionary, dt: float) -> Dictionar
 	return p
 
 # Memory may observe a temporary obstruction without commanding motion.
-# All actual crossing requests still pass the original full-corridor forecast.
+# All actual crossing requests still require the rear reserve and forecast.
 static func waiting(state: Dictionary, reason: String) -> Dictionary:
 	var p: Dictionary=state.duplicate()
 	p.phase="WAIT_EXIT"
@@ -189,7 +193,10 @@ static func decide(car: Dictionary, rival: Dictionary, intent: Dictionary, metri
 			corner={"apex":float(old.apex),"direction":direction,"delta":float(old.last_delta)}
 	if corner.is_empty() or absf(direction)<0.5: return {}
 	var gap: float=Merge.relative_gap(float(car.progress),float(rival.progress),length)
-	if gap<BODY+2.0+3.0*wet or gap>30.0 or float(rival.progress)<=float(car.progress) or float(rival.progress)-float(car.progress)>0.5: return {}
+	if gap<=0.0 or gap>30.0 or float(rival.progress)<=float(car.progress) or float(rival.progress)-float(car.progress)>0.5: return {}
+	var rear_reserve: float=BODY+2.0+3.0*wet
+	var exit_observed: bool=same and bool(old.get("center_crossed",false))
+	if gap<rear_reserve and not exit_observed: return {}
 	var lane: float=float(car.race_lane)
 	var other_lane: float=float(rival.race_lane)
 	var skill: float=float(car.get("skill",80.0))
@@ -219,6 +226,9 @@ static func decide(car: Dictionary, rival: Dictionary, intent: Dictionary, metri
 			state.reason="clear_exit_corridor"
 			state.goal=lane
 			return state
+		# A short rear gap invalidates a new crossing, not the fact that
+		# this driver already crossed behind this same rival. Observe only.
+		if gap<rear_reserve: return waiting(state,"rear_reserve_wait")
 	if float(corner.delta)<=0.0:
 		state.phase="ARMED"
 		state.reason="await_apex"
