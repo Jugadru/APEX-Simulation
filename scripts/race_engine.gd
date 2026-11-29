@@ -33,6 +33,7 @@ const LONGITUDINAL_SIM_REVISION := RevisionPolicy.LONGITUDINAL_SIM_REVISION
 const Longitudinal069 = preload("res://scripts/core/race_longitudinal_069.gd")
 const Braking0731 = preload("res://scripts/core/race_braking_intelligence_0731.gd")
 const Side074 = preload("res://scripts/core/race_side_by_side_074.gd")
+const Switch074 = preload("res://scripts/core/race_switchback_074.gd")
 const Powertrain070 = preload("res://scripts/core/race_powertrain_070.gd")
 const GEARBOX_SIM_REVISION := RevisionPolicy.GEARBOX_SIM_REVISION
 const Fuel0701 = preload("res://scripts/core/race_fuel_mass_0701.gd")
@@ -788,6 +789,7 @@ func _advance(dt: float) -> void:
 	var preparation_rules: bool = false
 	var braking_rules: bool = false
 	var side_rules: bool = false
+	var switch_rules: bool = false
 	if command_session != null:
 		var attached_session: Object = command_session.get_ref()
 		if attached_session != null:
@@ -820,6 +822,7 @@ func _advance(dt: float) -> void:
 			preparation_rules = independent_rules and (revision_mask & RevisionPolicy.OVERTAKING_PREPARATION) != 0
 			braking_rules = preparation_rules and longitudinal_rules and (revision_mask & RevisionPolicy.BRAKING_INTELLIGENCE) != 0
 			side_rules = braking_rules and (revision_mask & RevisionPolicy.SIDE_BY_SIDE) != 0
+			switch_rules = side_rules and (revision_mask & RevisionPolicy.SWITCHBACK) != 0
 	# Seed from the last actual legacy displacement, not a new target speed.
 	# The seed is stored in the sporting car state for deterministic seek.
 	var longitudinal_handover: bool = longitudinal_revision and not longitudinal_rules and clock + dt + 0.0000001 >= RacingLine.START_SECONDS
@@ -917,7 +920,7 @@ func _advance(dt: float) -> void:
 		pace_metrics[int(old_car["id"])] = metrics
 	if Perf.enabled: Perf.end(&"race.pace_thermal_drs_kers",perf_pace)
 	var perf_space := Perf.begin() if Perf.enabled else 0
-	var space_plan := RaceSpace.plan(old_order,pace_metrics,dt,track,space_profile,current_weather,driver_traffic_enabled,driver_soul3_enabled,overtaking_rules,competitive_rules,clock,merge_rules,traffic_hotfix_rules,following_rules,completion_rules,independent_rules,aero_wake_rules,corrected_wake_rules,stability_rules,wet_line_rules,coordination_rules,corner_battle_rules,traffic_intelligence_rules,traffic_pack_rules,preparation_rules,braking_rules,side_rules)
+	var space_plan := RaceSpace.plan(old_order,pace_metrics,dt,track,space_profile,current_weather,driver_traffic_enabled,driver_soul3_enabled,overtaking_rules,competitive_rules,clock,merge_rules,traffic_hotfix_rules,following_rules,completion_rules,independent_rules,aero_wake_rules,corrected_wake_rules,stability_rules,wet_line_rules,coordination_rules,corner_battle_rules,traffic_intelligence_rules,traffic_pack_rules,preparation_rules,braking_rules,side_rules,switch_rules)
 	if Perf.enabled: Perf.end(&"race.overtaking",perf_space)
 	var defenders: Dictionary = {}
 	var released_pit_positions: Array = []
@@ -933,6 +936,7 @@ func _advance(dt: float) -> void:
 			if preparation_rules: car.erase("overtaking_preparation_073")
 			if braking_rules: car.erase(Braking0731.KEY)
 			if side_rules: car.erase(Side074.KEY)
+			if switch_rules: car.erase(Switch074.KEY)
 			if traffic_pack_rules and car.has(TrafficPack09201.KEY):car[TrafficPack09201.KEY]=TrafficPack09201.pit_reset(car)
 			if error_rules and car.has(DriverError0921.KEY):car[DriverError0921.KEY]=DriverError0921.pit_reset(car)
 			var exit_clear: bool = true

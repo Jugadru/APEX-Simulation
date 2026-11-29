@@ -1,0 +1,161 @@
+name: APEX - Switchback Intelligence 074 validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/core/race_longitudinal_069.gd'
+      - 'scripts/core/race_switchback_074.gd'
+      - 'tests/switchback_074_test.gd'
+      - 'scripts/core/race_space_0655.gd'
+      - 'scripts/core/race_replay_0660.gd'
+      - 'scripts/core/race_revision_policy_0923.gd'
+      - 'scripts/race_engine.gd'
+      - 'tests/switchback_074_validation.gd'
+      - '.github/workflows/apex-switchback-074.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [ITA, GBR, MON, BEL, SIN, JPN]
+        climate: [Seco, Chuva intensa]
+        seed: [42, 123]
+    env:
+      APEX_SWITCH074_TRACK: ${{ matrix.track }}
+      APEX_SWITCH074_CLIMATE: ${{ matrix.climate }}
+      APEX_SWITCH074_SEED: ${{ matrix.seed }}
+      APEX_SWITCH074_MODE: matrix
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: '4.7.2'
+          use-dotnet: false
+      - run: bash tools/apex_ci_import.sh import.log
+      - name: 048 versus 049 plus replay roundtrip
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh switchback_074_validation.gd 2>&1 | tee switch074.log
+          grep -Fq SWITCHBACK_074_VALIDATION_PASS switch074.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' switch074.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: switch074-matrix-${{ matrix.track }}-${{ matrix.climate }}-${{ matrix.seed }}
+          path: |
+            import.log
+            switch074.log
+          retention-days: 14
+  endurance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {track: ITA, climate: Seco, seed: 42, mode: full}
+          - {track: JPN, climate: Seco, seed: 42, mode: full}
+          - {track: GBR, climate: Chuva intensa, seed: 42, mode: v21}
+    env:
+      APEX_SWITCH074_TRACK: ${{ matrix.track }}
+      APEX_SWITCH074_CLIMATE: ${{ matrix.climate }}
+      APEX_SWITCH074_SEED: ${{ matrix.seed }}
+      APEX_SWITCH074_MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: '4.7.2'
+          use-dotnet: false
+      - run: bash tools/apex_ci_import.sh import.log
+      - name: Fixed 0.2s ticks, full GP or V21 actual entry
+        run: |
+          set -euo pipefail
+          sandbox="$(mktemp -d)"
+          trap 'rm -rf "$sandbox"' EXIT
+          export HOME="$sandbox/home" XDG_DATA_HOME="$sandbox/data" XDG_CONFIG_HOME="$sandbox/config" XDG_CACHE_HOME="$sandbox/cache" XDG_STATE_HOME="$sandbox/state"
+          mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
+          timeout 1800s godot --headless --single-threaded-scene --path . --script res://tests/switchback_074_validation.gd 2>&1 | tee switch074.log
+          grep -Fq SWITCHBACK_074_VALIDATION_PASS switch074.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' switch074.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: switch074-endurance-${{ matrix.track }}-${{ matrix.mode }}
+          path: |
+            import.log
+            switch074.log
+          retention-days: 14
+
+  isolated-performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {track: ITA, climate: Seco, seed: 42, mode: perf_full}
+          - {track: GBR, climate: Seco, seed: 42, mode: perf_short}
+          - {track: MON, climate: Chuva intensa, seed: 123, mode: perf_short}
+          - {track: BEL, climate: Seco, seed: 123, mode: perf_short}
+          - {track: SIN, climate: Chuva intensa, seed: 42, mode: perf_short}
+          - {track: JPN, climate: Seco, seed: 42, mode: perf_short}
+    env:
+      APEX_SWITCH074_TRACK: ${{ matrix.track }}
+      APEX_SWITCH074_CLIMATE: ${{ matrix.climate }}
+      APEX_SWITCH074_SEED: ${{ matrix.seed }}
+      APEX_SWITCH074_MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: '4.7.2'
+          use-dotnet: false
+      - run: bash tools/apex_ci_import.sh import.log
+      - name: Separate Godot processes on same runner
+        run: |
+          set -euo pipefail
+          for revision in 048 049; do
+            sandbox="$(mktemp -d)"
+            (
+              trap 'rm -rf "$sandbox"' EXIT
+              export HOME="$sandbox/home" XDG_DATA_HOME="$sandbox/data" XDG_CONFIG_HOME="$sandbox/config" XDG_CACHE_HOME="$sandbox/cache" XDG_STATE_HOME="$sandbox/state"
+              mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
+              export APEX_SWITCH074_REVISION="$revision"
+              /usr/bin/time -f '%M' -o "rss-$revision.txt" timeout 900s godot --headless --single-threaded-scene --path . --script res://tests/switchback_074_validation.gd 2>&1 | tee "perf-$revision.log"
+              grep -Fq SWITCHBACK_074_VALIDATION_PASS "perf-$revision.log"
+              ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' "perf-$revision.log"
+            )
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          def read(rev):
+              marker = "SWITCH074_ISOLATED_REPORT "
+              report = json.loads(next(line.split(marker, 1)[1] for line in Path(f"perf-{rev}.log").read_text().splitlines() if marker in line))
+              assert report["revision"] == rev
+              report["result"]["peak_rss_kib"] = int(Path(f"rss-{rev}.txt").read_text().strip())
+              return report
+          a, b = read("048"), read("049")
+          assert all(a[k] == b[k] for k in ("track", "climate", "seed", "mode"))
+          fields = ("mean_tick_us", "p95_sample_us", "peak_static_bytes_sampled", "peak_rss_kib")
+          ratios = {k: b["result"][k] / max(1, a["result"][k]) for k in fields}
+          report = {"048": a, "049": b, "ratios": ratios, "timing": "advisory single runner; compare isolated processes, not FPS"}
+          Path("isolated-performance.json").write_text(json.dumps(report, indent=2))
+          print("SWITCH074_ISOLATED_AB_REPORT", json.dumps(report))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: switch074-isolated-perf-${{ matrix.track }}
+          path: |
+            import.log
+            perf-*.log
+            rss-*.txt
+            isolated-performance.json
+          retention-days: 14

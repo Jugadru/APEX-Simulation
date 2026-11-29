@@ -1,0 +1,86 @@
+extends SceneTree
+const S=preload("res://scripts/core/race_switchback_074.gd")
+const L=preload("res://scripts/core/race_longitudinal_069.gd")
+const Space=preload("res://scripts/core/race_space_0655.gd")
+const Race=preload("res://scripts/race_engine.gd")
+const Replay=preload("res://scripts/core/race_replay_0660.gd")
+const Codec=preload("res://scripts/core/race_state_codec_0660.gd")
+var failures: Array[String]=[]
+func _initialize() -> void: call_deferred("run")
+func check(ok: bool,label: String) -> void:
+	if not ok: failures.append(label);printerr("SWITCHBACK_074_FAIL ",label)
+func car(id: int,p: float,lane: float) -> Dictionary:
+	return {"id":id,"progress":p,"race_lane":lane,"pit_left":0.0,"finished":false,"skill":90.0,"spatial_awareness":90.0,"risk_tolerance":55.0,"defense_aggression":0.0,"attack_charge":0.0,"combat_state":"clear","combat_target_id":-1,"combat_attempts":0,"combat_pass_pending":false,"combat_hesitation_s":0.0,"wear":0.0,"combat_cooldown":0.0,"race_defending_against":-1,"race_defense_line":lane,"tire":"Médio",L.KEY:60.0}
+func metric(p: float) -> Dictionary:
+	return {"target":83.333333,"decision_pace":83.333333,"line_load":0.5,"ahead_load":0.3,"line_ratio":-0.5,L.KEY:{"legacy_factor":1.0,"load":0.5,"ahead_load":0.3,"mean":0.3,"progress":p,"corners":[{"apex":0.4,"severity":0.8,"direction":1.0,"brake_bins":16.0,"exit_bins":16.0}]}}
+func fixture() -> void:
+	var c: Dictionary=car(1,0.390,-1.6)
+	var d: Dictionary=car(2,0.406,1.6)
+	var order: Array=[c,d]
+	var intent: Dictionary={"state":"closing","target":2,"defending":-1,"lane":-1.6,"goal":-1.6,"pace":83.333333,"independent_memory":{"wanted":-1.6,"aim":-1.6,"velocity":0.0}}
+	var dry: Dictionary={"grip_factor":1.0,"wetness_factor":0.0}
+	var armed: Dictionary=S.decide(c,d,intent,metric(c.progress),order,2.95,false,false,1000.0,5000.0,dry,0.2)
+	check(str(armed.get("phase",""))=="ARMED","entry observes defender inside")
+	c[S.KEY]=armed
+	# Externally supplied successive observations are a controlled fixture:
+	# opponent has opened the inside exit, no scripted movement inside plan.
+	c.progress=0.410;d.progress=0.426;d.race_lane=-1.6
+	var crossing: Dictionary=S.decide(c,d,intent,metric(c.progress),order,2.95,false,false,1000.0,5000.0,dry,0.2)
+	check(str(crossing.get("phase",""))=="CROSS" and float(crossing.get("goal",0.0))>0.0,"exit opens delayed inside line")
+	check(S.decide(c,d,intent,metric(c.progress),order,2.95,true,false,1000.0,5000.0,dry,0.2).is_empty(),"narrowing veto")
+	check(S.decide(c,d,intent,metric(c.progress),order,2.95,false,true,1000.0,5000.0,dry,0.2).is_empty(),"occupied duel veto")
+	check(S.decide(c,d,intent,metric(c.progress),order,2.95,false,false,1000.0,5000.0,{"wetness_factor":0.8},0.2).is_empty(),"heavy rain veto")
+	var third: Dictionary=car(3,0.408,1.6)
+	check(S.decide(c,d,intent,metric(c.progress),[c,d,third],2.95,false,false,1000.0,5000.0,dry,0.2).is_empty(),"third car veto")
+	var unsafe: Dictionary=d.duplicate();unsafe.progress=0.416
+	check(S.decide(c,unsafe,intent,metric(c.progress),[c,unsafe],2.95,false,false,1000.0,5000.0,dry,0.2).is_empty(),"body clearance veto")
+	var original_pace: float=float(intent.pace)
+	S.apply({1:crossing},{1:intent},0.2,dry)
+	check(float(intent.pace)==original_pace and float(intent.independent_memory.wanted)>-1.6,"bounded lateral movement only")
+	var metrics: Dictionary={1:metric(c.progress),2:metric(d.progress)}
+	var track: Dictionary={"code":"LAB_CUTBACK","lap_km":5.0,"race_width_m":14.0,"overtake_zones":[[0.0,1.0]]}
+	var frozen: PackedByteArray=var_to_bytes([order,metrics])
+	var base: Dictionary=Space.plan(order,metrics,0.2,track,{"length":1000.0},dry,false,false,true,false,30.0,false,false,true,true,true,false,true,false,false,false,false,false,false,true,true,true,false)
+	var candidate: Dictionary=Space.plan(order,metrics,0.2,track,{"length":1000.0},dry,false,false,true,false,30.0,false,false,true,true,true,false,true,false,false,false,false,false,false,true,true,true,true)
+	check(var_to_bytes([order,metrics])==frozen,"frozen inputs")
+	var actual: Dictionary=candidate[1].states.get(S.KEY,{})
+	check(str(actual.get("phase",""))=="CROSS" and float(actual.get("actual_step",0.0))>0.0,"real RaceSpace executes cutback")
+	check(not base[1].states.has(S.KEY),"048 unchanged")
+	check(float(candidate[1].progress)>=float(c.progress) and str(candidate[1].event)!="attack","no fake pass or reverse")
+	print("SWITCHBACK_074_FIXTURE ",JSON.stringify({"armed":armed,"exit":actual,"base_lane":base[1].states.race_lane,"candidate_lane":candidate[1].states.race_lane}))
+func run() -> void:
+	fixture()
+	var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
+	var track: Dictionary={}
+	for t in data.tracks:
+		if str(t.code)=="JPN": track=t;break
+	check(not track.is_empty(),"Suzuka available")
+	if track.is_empty(): quit(1);return
+	var sessions: Array=[]
+	for i in range(3):
+		var session=Replay.new()
+		session.attach(Race.new(data.teams,"Ferrari",74,{},track,{}),{}, {},i==0)
+		session.recorded_simulation_revision=Replay.SWITCHBACK_EXPERIMENTAL_SIMULATION_REVISION if i<2 else Replay.SIDE_BY_SIDE_EXPERIMENTAL_SIMULATION_REVISION
+		sessions.append(session)
+	var observed: int=0
+	var moved: int=0
+	for tick in range(650):
+		for session in sessions:
+			if not session.step_tick(): check(false,"tick rejected")
+		for c in sessions[0].race.cars:
+			var p: Dictionary=c.get(S.KEY,{})
+			if not p.is_empty():
+				observed+=1
+				if absf(float(p.actual_step))>0.000001 and str(p.phase) in ["CROSS","READY"]: moved+=1
+		for c in sessions[2].race.cars: check(not c.has(S.KEY),"048 state unchanged")
+	var expected: String=Codec.sporting_hash(sessions[0].race,sessions[0].policy)
+	check(expected==Codec.sporting_hash(sessions[1].race,sessions[1].policy),"049 record/live")
+	var archive=Replay.new()
+	var loaded: bool=archive.load_data(sessions[0].export_data())
+	check(loaded,"049 archive import")
+	if loaded:
+		check(archive.seek(650) and archive.seek(150) and archive.seek(650) and archive.first_divergence<0,"049 seek")
+		check(Codec.sporting_hash(archive.race,archive.policy)==expected,"049 archive hash")
+	print("SWITCHBACK_074_SMOKE ",JSON.stringify({"observed":observed,"moved":moved,"hash":expected}))
+	if failures.is_empty(): print("SWITCHBACK_074_PASS")
+	quit(0 if failures.is_empty() else 1)
