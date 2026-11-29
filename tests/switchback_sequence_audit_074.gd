@@ -20,7 +20,7 @@ static func observe(pending: Dictionary, c: Dictionary, old: Dictionary, current
 	var rival_id: int=int(p.rival)
 	if not current.has(rival_id) or not before.has(rival_id) or tick-int(p.start)>WINDOW_TICKS:
 		pending.erase(id)
-		return {"event":"expired"}
+		return {"event":"expired","center":bool(p.center),"attack_seen":bool(p.get("attack_seen",false)),"closest_gap_units":float(p.get("closest_gap_units",p.start_gap_units))}
 	var rival: Dictionary=current[rival_id]
 	var rival_old: Dictionary=before[rival_id]
 	for actor in [c,old,rival,rival_old]:
@@ -35,10 +35,13 @@ static func observe(pending: Dictionary, c: Dictionary, old: Dictionary, current
 	var direction: float=float(p.direction)
 	if effective and int(cut.rival)==rival_id and is_equal_approx(float(cut.apex),float(p.apex)) and direction*float(cut.actual_step)>0.0:
 		p.steps=int(p.steps)+1
-		if direction*float(old.race_lane)<=0.0 and direction*float(c.race_lane)>0.0 and prior_gap<=-S.BODY and gap<=-S.BODY:
+		if not bool(p.center) and direction*float(old.race_lane)<=0.0 and direction*float(c.race_lane)>0.0 and prior_gap<=-S.BODY and gap<=-S.BODY:
 			p.center=true
 			p.center_tick=tick
 			return {"event":"center_cross"}
+	p["closest_gap_units"]=maxf(float(p.get("closest_gap_units",p.start_gap_units)),gap)
+	if bool(p.center) and int(c.get("combat_target_id",-1))==rival_id and str(c.get("combat_state","")) in S.ATTACK:
+		p["attack_seen"]=true
 	if not bool(p.center):
 		if gap>0.0:
 			pending.erase(id)

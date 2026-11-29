@@ -10,6 +10,9 @@ const ATTACK := ["preparing","attacking","duel"]
 const MAX_AGE := 8.0
 const RELEASE_S := 1.2
 const MIN_OPENING := 0.25
+const EXIT_MEMORY_S := 3.0
+const MIN_CLOSING_MPS := 0.30
+const MAX_OBSERVED_ADVANTAGE_S := 0.75
 
 static func corner_at(curve: Dictionary) -> Dictionary:
 	var best: float=0.0
@@ -23,7 +26,7 @@ static func corner_at(curve: Dictionary) -> Dictionary:
 			selected={"apex":float(c.apex),"direction":signf(float(c.get("direction",0.0))),"delta":delta,"weight":weight}
 	return selected
 
-static func safe_corridor(car: Dictionary, rival: Dictionary, order: Array, goal: float, length: float, lap_m: float, wet: float) -> bool:
+static func safe_corridor(car: Dictionary, rival: Dictionary, order: Array, goal: float, length: float, lap_m: float, wet: float, clear_rival: bool=false) -> bool:
 	var lane: float=float(car.race_lane)
 	var own_speed: float=float(car.get(L.KEY,-1.0))
 	if own_speed<0.0 or lap_m<=300.0: return false
@@ -33,6 +36,9 @@ static func safe_corridor(car: Dictionary, rival: Dictionary, order: Array, goal
 		if int(other.id)==int(car.id): continue
 		var other_lane: float=float(other.race_lane)
 		if other_lane<minf(lane,goal)-WIDTH or other_lane>maxf(lane,goal)+WIDTH: continue
+		# A longitudinal closing forecast is not a collision forecast when
+		# both ends of the proposed sweep are already in a distinct corridor.
+		if clear_rival and int(other.id)==int(rival.id) and (lane-other_lane)*(goal-other_lane)>0.0 and minf(absf(lane-other_lane),absf(goal-other_lane))>=WIDTH+0.1+0.08*wet: continue
 		var gap: float=Merge.relative_gap(float(car.progress),float(other.progress),length)
 		var speed: float=float(other.get(L.KEY,-1.0))
 		if speed<0.0:
@@ -42,6 +48,31 @@ static func safe_corridor(car: Dictionary, rival: Dictionary, order: Array, goal
 		if gap*future<=0.0 or minf(absf(gap),absf(future))<reserve: return false
 		if int(other.id)==int(rival.id) and minf(gap,future)<reserve: return false
 	return true
+
+# Use actual settled SI velocities ONLY for a transient decision on a
+# physically established cutback exit. Never modify target pace, forces,
+# thresholds, attack charge directly, or any existing safety veto.
+static func exit_advantage(car: Dictionary, rival: Dictionary, metric: Dictionary, gap: float, limit: float, narrow: bool, order: Array, length: float, lap_m: float, weather: Dictionary, nominal: float) -> float:
+	var p: Dictionary=car.get(KEY,{})
+	var wet: float=clampf(float(weather.get("wetness_factor",0.0)),0.0,1.0)
+	if not bool(p.get("center_crossed",false)) or int(p.get("rival",-1))!=int(rival.id) or float(p.get("exit_age_s",INF))>EXIT_MEMORY_S or float(p.get("age_s",INF))>MAX_AGE: return nominal
+	if narrow or wet>=0.65 or gap<BODY+2.0+3.0*wet or gap>30.0 or lap_m<=300.0 or bool(metric.get("driver_error_suppress",false)): return nominal
+	if str(car.get("combat_state","")) in ATTACK: return nominal
+	var lane: float=float(car.race_lane)
+	var direction: float=float(p.direction)
+	var other_lane: float=float(rival.race_lane)
+	if direction*lane<=0.0 or absf(lane)>limit or direction*(lane-other_lane)<WIDTH+0.1+0.08*wet: return nominal
+	if float(car.progress)>=float(rival.progress) or float(rival.progress)-float(car.progress)>0.5: return nominal
+	var curve: Dictionary=metric.get(L.KEY,{})
+	if curve.is_empty() or float(curve.get("ahead_load",1.0))>float(curve.get("load",0.0))+0.04: return nominal
+	var corner: Dictionary=corner_at(curve)
+	if not corner.is_empty() and not is_equal_approx(float(corner.apex),float(p.apex)): return nominal
+	if not safe_corridor(car,rival,order,lane,length,lap_m,wet,true): return nominal
+	var own: float=float(car.get(L.KEY,0.0))
+	var other: float=float(rival.get(L.KEY,0.0))
+	if other<10.0 or own-other<MIN_CLOSING_MPS: return nominal
+	var observed: float=clampf(lap_m/other-lap_m/own,0.0,MAX_OBSERVED_ADVANTAGE_S)
+	return maxf(nominal,observed)
 
 # Memory may observe a temporary obstruction without commanding motion.
 # All actual crossing requests still pass the original full-corridor forecast.
@@ -70,13 +101,13 @@ static func decide(car: Dictionary, rival: Dictionary, intent: Dictionary, metri
 	var tail: float=0.0
 	if same_rival and corner.is_empty():
 		tail=float(old.get("tail_s",0.0))+dt
-		if tail<=RELEASE_S and float(old.get("last_delta",-1.0))>0.0:
+		if tail<=(EXIT_MEMORY_S if bool(old.get("center_crossed",false)) else RELEASE_S) and float(old.get("last_delta",-1.0))>0.0:
 			same=true
 			direction=float(old.direction)
 			corner={"apex":float(old.apex),"direction":direction,"delta":float(old.last_delta)}
 	if corner.is_empty() or absf(direction)<0.5: return {}
 	var gap: float=Merge.relative_gap(float(car.progress),float(rival.progress),length)
-	if gap<BODY+2.0+3.0*wet or gap>30.0: return {}
+	if gap<BODY+2.0+3.0*wet or gap>30.0 or float(rival.progress)<=float(car.progress) or float(rival.progress)-float(car.progress)>0.5: return {}
 	var lane: float=float(car.race_lane)
 	var other_lane: float=float(rival.race_lane)
 	var skill: float=float(car.get("skill",80.0))
@@ -93,6 +124,19 @@ static func decide(car: Dictionary, rival: Dictionary, intent: Dictionary, metri
 	state.requested_step=0.0
 	state.last_delta=float(corner.delta)
 	state.tail_s=tail
+	state.exit_age_s=float(old.get("exit_age_s",0.0))+dt if bool(old.get("center_crossed",false)) else 0.0
+	# After the real center crossing, retain the exit objective while the
+	# same corner/straight and the bounded observation window remain valid.
+	# Once lateral clearance exists, stop steering toward the extreme edge.
+	# A normal committed attack takes over earlier in RaceSpace.
+	if bool(state.get("center_crossed",false)):
+		if float(state.exit_age_s)>EXIT_MEMORY_S or direction*lane<=0.0 or float(corner.delta)<=0.0: return {}
+		if float(curve.get("ahead_load",1.0))>float(curve.get("load",0.0))+0.04: return waiting(state,"load_rising")
+		if direction*(lane-other_lane)>=WIDTH+0.1+0.08*wet and absf(lane)<=limit and safe_corridor(car,rival,order,lane,length,lap_m,wet,true):
+			state.phase="EXIT_HOLD"
+			state.reason="clear_exit_corridor"
+			state.goal=lane
+			return state
 	if float(corner.delta)<=0.0:
 		state.phase="ARMED"
 		state.reason="await_apex"
@@ -137,7 +181,7 @@ static func apply(plans: Dictionary, intents: Dictionary, dt: float, weather: Di
 	var wet: float=clampf(float(weather.get("wetness_factor",0.0)),0.0,1.0)
 	for id in plans:
 		var p: Dictionary=plans[id]
-		if str(p.phase) not in ["ARMED","CROSS","READY"]: continue
+		if str(p.phase) not in ["ARMED","CROSS","READY","EXIT_HOLD"]: continue
 		var a: Dictionary=intents[id]
 		var memory: Dictionary=a.get("independent_memory",{})
 		if memory.is_empty(): continue
@@ -145,7 +189,7 @@ static func apply(plans: Dictionary, intents: Dictionary, dt: float, weather: Di
 		var goal: float=float(p.goal)
 		var rate: float=1.0*(1.0-0.25*wet)
 		var error: float=goal-lane
-		var velocity: float=move_toward(float(memory.get("velocity",0.0)),clampf(error/maxf(dt,0.45),-rate,rate),1.4*dt)
+		var velocity: float=clampf(move_toward(float(memory.get("velocity",0.0)),clampf(error/maxf(dt,0.45),-rate,rate),1.4*dt),-rate,rate)
 		var step: float=clampf(velocity*dt,minf(0.0,error),maxf(0.0,error))
 		p.requested_step=step
 		p.baseline_wanted=float(memory.get("wanted",lane))
@@ -163,5 +207,8 @@ static func settle(car: Dictionary, plans: Dictionary, result: Dictionary) -> Di
 	var lane: float=float(result[id].states.race_lane)
 	p.actual_step=lane-float(car.race_lane)
 	p.effective_cross= str(p.phase)=="CROSS" and p.has("requested_wanted") and absf(float(p.requested_wanted)-float(p.baseline_wanted))>0.000001 and float(p.actual_step)*float(p.direction)>0.000001 and absf(lane-float(p.requested_wanted))<0.000001
+	if bool(p.effective_cross) and float(p.direction)*float(car.race_lane)<=0.0 and float(p.direction)*lane>0.0:
+		p.center_crossed=true
+		p.exit_age_s=0.0
 	if str(p.phase)=="CROSS" and absf(lane-float(p.goal))<0.08: p.phase="READY"
 	return p

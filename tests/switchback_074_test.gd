@@ -91,9 +91,44 @@ func audit_fixture() -> void:
 	out=Audit.observe(pending,c,old,{1:c,2:d},{1:old,2:old_d},1000.0,7)
 	check(str(out.get("event",""))=="interrupted" and pending.is_empty(),"pit interrupts sequence")
 
+# A matched frozen-state handoff: only the candidate may use observed
+# relative SI speed for judgement; the original pace and solver remain.
+func handoff_fixture() -> void:
+	var c: Dictionary=car(1,0.410,1.6)
+	var d: Dictionary=car(2,0.426,-1.6)
+	c[L.KEY]=62.0
+	c.attack_charge=1.5
+	c.combat_target_id=2
+	c["overtaking_preparation_073"]={"target":2,"stable_s":2.0,"relative_pace_s":0.7}
+	c[S.KEY]={"rival":2,"apex":0.4,"direction":1.0,"center_crossed":true,"exit_age_s":0.2,"age_s":2.0,"phase":"CROSS","entry_lane":-1.6,"defender_entry_lane":1.6,"goal":2.95,"last_delta":0.01,"tail_s":0.0}
+	var dry: Dictionary={"grip_factor":1.0,"wetness_factor":0.0}
+	var order: Array=[c,d]
+	var m: Dictionary=metric(c.progress)
+	var advantage: float=S.exit_advantage(c,d,m,16.0,2.95,false,order,1000.0,5000.0,dry,0.0)
+	check(advantage>0.0 and advantage<=S.MAX_OBSERVED_ADVANTAGE_S,"real closing speed supports bounded exit judgement")
+	var slower: Dictionary=c.duplicate(true);slower[L.KEY]=59.0
+	check(S.exit_advantage(slower,d,m,16.0,2.95,false,[slower,d],1000.0,5000.0,dry,0.0)==0.0,"slower driver gets no artificial advantage")
+	check(S.exit_advantage(c,d,m,16.0,2.95,true,order,1000.0,5000.0,dry,0.0)==0.0,"narrowing prevents exit judgement")
+	check(S.exit_advantage(c,d,m,16.0,2.95,false,order,1000.0,5000.0,{"wetness_factor":0.8},0.0)==0.0,"heavy rain prevents exit judgement")
+	var third: Dictionary=car(3,0.408,1.6)
+	check(S.exit_advantage(c,d,m,16.0,2.95,false,[c,d,third],1000.0,5000.0,dry,0.0)==0.0,"third car prevents exit judgement")
+	var intent: Dictionary={"state":"closing","target":2,"defending":-1,"lane":1.6,"goal":0.0,"pace":83.333333,"independent_memory":{"wanted":1.5,"aim":0.0,"velocity":-0.5}}
+	var held: Dictionary=S.decide(c,d,intent,m,order,2.95,false,false,1000.0,5000.0,dry,0.2)
+	check(str(held.get("phase",""))=="EXIT_HOLD" and float(held.get("goal",0.0))==float(c.race_lane),"clear exit corridor holds actual line")
+	var track: Dictionary={"code":"LAB_HANDOFF","lap_km":5.0,"race_width_m":14.0,"overtake_zones":[[0.0,1.0]]}
+	var metrics: Dictionary={1:m,2:metric(d.progress)}
+	var frozen: PackedByteArray=var_to_bytes([order,metrics])
+	var base: Dictionary=Space.plan(order,metrics,0.2,track,{"length":1000.0},dry,false,false,true,false,30.0,false,false,true,true,true,false,true,false,false,false,false,false,false,true,true,true,false)
+	var candidate: Dictionary=Space.plan(order,metrics,0.2,track,{"length":1000.0},dry,false,false,true,false,30.0,false,false,true,true,true,false,true,false,false,false,false,false,false,true,true,true,true)
+	check(var_to_bytes([order,metrics])==frozen,"handoff frozen inputs")
+	check(str(base[1].event)!="attack" and str(candidate[1].event)=="attack" and int(candidate[1].states.combat_target_id)==2,"real attack handoff on same rival through normal gates")
+	check(float(candidate[1].progress)>=float(c.progress),"handoff no reverse")
+	print("SWITCHBACK_074_HANDOFF ",JSON.stringify({"observed_advantage_s":advantage,"base_event":base[1].event,"candidate_event":candidate[1].event,"base_lane":base[1].states.race_lane,"candidate_lane":candidate[1].states.race_lane}))
+
 func run() -> void:
 	fixture()
 	audit_fixture()
+	handoff_fixture()
 	var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
 	var track: Dictionary={}
 	for t in data.tracks:

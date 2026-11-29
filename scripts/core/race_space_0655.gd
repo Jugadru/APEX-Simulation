@@ -364,6 +364,12 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 		var advantage: float = float(d.pace) - float(a.pace)
 		if following_enabled:
 			advantage = float(metrics[rival].get("decision_pace",d.pace))-float(metrics[id].get("decision_pace",a.pace))
+		if switch_enabled:
+			var switch_limit: float=minf(float(lane_here[id]),float(lane_ahead[rival]))
+			var observed_advantage: float=Switch074.exit_advantage(c,ahead,metrics[id],gap,switch_limit,bool(narrowing.get(id,false)) or bool(narrowing.get(rival,false)),order,length,float(track.get("lap_km",0.0))*1000.0,weather,advantage)
+			if observed_advantage>advantage:
+				a["switch_exit_evidence"]=observed_advantage
+				advantage=observed_advantage
 		a.target = rival
 		a.state = "closing"
 		var previous_target: int = int(c.get("combat_target_id", -1))
@@ -766,7 +772,10 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 		if side_enabled:
 			result[id].states[Side074.KEY]=Side074.settle(id,side_pairs,result,length,dt)
 		if switch_enabled:
-			result[id].states[Switch074.KEY]=Switch074.settle(c,switch_plans,result)
+			var switch_state: Dictionary=Switch074.settle(c,switch_plans,result)
+			if intents[id].has("switch_exit_evidence") and not switch_state.is_empty():
+				switch_state["observed_advantage_s"]=float(intents[id].switch_exit_evidence)
+			result[id].states[Switch074.KEY]=switch_state
 		if braking_enabled:
 			var observation: Dictionary=intents[id].get(Longitudinal069.KEY,{}).get(Braking0731.KEY,{}).duplicate()
 			if not observation.is_empty(): observation["attack_veto"]=bool(intents[id].get("braking_attack_veto",false))
