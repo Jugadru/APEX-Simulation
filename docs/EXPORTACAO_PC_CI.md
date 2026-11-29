@@ -23,7 +23,7 @@ executável:
 - Linux Mint x86_64: torne `APEX_Motorsport_Manager.x86_64` executável e abra.
 - Windows x86_64: abra `APEX_Motorsport_Manager.exe`.
 
-A execução manual produz **artefatos temporários (14 dias)**, vinculados ao SHA exportado (`SOURCE_COMMIT.txt`). A publicação de uma GitHub Release é outra etapa, com autorização e validação próprias. A pré-release permanente 9.17.4 permanece disponível; não é a build 9.22.
+A execução manual produz **artefatos temporários (14 dias)**, vinculados ao SHA exportado (`SOURCE_COMMIT.txt`). A publicação de uma GitHub Release é outra etapa, com autorização e validação próprias. A pré-release permanente 9.17.4 permanece histórica; não é a build v0.7.3.1. Confira a versão interna no log APEX_PLAYTEST_SOURCE_VERSION e o SHA em SOURCE_COMMIT.txt. Para jogar o código atual sem exportação, importe o project.godot da main inteira com Godot 4.7.2.
 
 ## Cobertura real dos testes
 - A criação de um arquivo, ainda que seja um EXE, não comprova que o jogo

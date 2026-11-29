@@ -1,5 +1,17 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## v0.7.4 — desenvolvimento experimental (não publicada)
+
+- 048 Side-by-Side Dynamics integrada pela PR #207 (`9869ca5`), FAST pós-merge 46273343071 PASS; 047 continua oficial. 049 Switchback permanece na PR #208, pendente de homologação. [Contrato](docs/APEX_074_SIDE_BY_SIDE.md).
+
+## v0.7.3.1 — Braking Intelligence (047 oficial)
+
+- Promoção pela PR #206, merge `9c7df064788960b56684433f74624feaebb618d2`, FAST pós-merge 46202405024 PASS; matriz específica 27/27 no candidato. Identificação do projeto e documentação sincronizadas com a revisão oficial; sem mudança de física, diretório de saves ou schema. Não implica exportação binária. [Contrato](docs/APEX_0731_BRAKING_INTELLIGENCE.md).
+
+## v0.7.3 — Overtaking Preparation (046 oficial, sucedida por 047)
+
+- Promoção PR #203, merge `c6c58c4b77721c078d63a2d40b9ca7064f44c7db`, FAST pós-merge 46170161143 PASS; preparação de ataque integrada à física 041, sem ativar 042–045. [Contrato](docs/APEX_073_OVERTAKING_PREPARATION.md).
+
 ## Unreleased — v0.7.2.4 Native Batch Optimization Experimental
 
 - Scratch-only two-barrier coast/powered phase batches; original physics and solver authority preserved. Three-arm A/B/C comparison with exact sporting traces, counters and prior 0723 coverage. No runtime activation or claim before CI. [Scope](docs/APEX_0724_NATIVE_BATCH_EXPERIMENTAL.md).
