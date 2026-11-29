@@ -70,9 +70,60 @@ func path_fixture() -> void:
 	check(float(in_motion.speed_mps)<=float(original.speed_mps)+0.000001,"inner never increases physical speed")
 	check(float(out_motion.speed_mps)==float(original.speed_mps) and float(out_pair.path_distance_delta_m)<0.0,"outer longer path not extra speed")
 	print("074_PATH_FIXTURE ",JSON.stringify({"inside":inside,"outside":outside,"inside_motion":in_motion.distance_m,"outside_motion":out_motion.distance_m,"outside_centerline_delta":out_pair.path_distance_delta_m}))
+# Controlled two-car motion through two opposing corners. No scripted
+# progress or lane changes after the initial state; actual RaceSpace plan.
+func outside_fixture(outer_faster: bool) -> Dictionary:
+	var outer: Dictionary=car(1,0.350,-1.6)
+	var inner: Dictionary=car(2,0.351,1.6)
+	outer.tire="Médio";inner.tire="Médio"
+	outer[L.KEY]=70.0 if outer_faster else 60.0
+	inner[L.KEY]=60.0 if outer_faster else 70.0
+	var grid: Array=[outer,inner]
+	var track: Dictionary={"code":"LAB_SUZUKA","lap_km":5.0,"race_width_m":14.0,"overtake_zones":[[0.0,1.0]]}
+	var dry: Dictionary={"grip_factor":1.0,"wetness_factor":0.0}
+	var crossed: bool=false
+	var completed: bool=false
+	var inside_seen: bool=false
+	var outside_seen: bool=false
+	var safe: bool=true
+	var max_overlap: float=0.0
+	for tick in range(80):
+		var metrics: Dictionary={}
+		for c in grid:
+			var id: int=int(c.id)
+			var pace: float=72.0 if (id==1)==outer_faster else 84.0
+			var curve: Dictionary={"legacy_factor":1.0,"load":0.5,"ahead_load":0.5,"mean":0.3,"progress":float(c.progress),"corners":[{"apex":0.37,"severity":0.55,"direction":1.0,"brake_bins":8.0,"exit_bins":8.0},{"apex":0.42,"severity":0.55,"direction":-1.0,"brake_bins":8.0,"exit_bins":8.0}]}
+			curve[B.KEY]=true
+			metrics[id]={"target":pace,"decision_pace":pace,"line_load":0.5,"ahead_load":0.5,"line_ratio":float(c.race_lane)/2.95}
+			metrics[id][L.KEY]=curve
+		var old_gap: float=float(outer.progress)-float(inner.progress)
+		var result: Dictionary=Space.plan(grid,metrics,0.2,track,{"length":1000.0},dry,false,false,true,false,30.0,false,false,true,true,true,false,true,false,false,false,false,false,false,true,true,true)
+		for c in grid:
+			var entry: Dictionary=result[int(c.id)]
+			if float(entry.progress)<float(c.progress)-0.00000001: safe=false
+			c.progress=entry.progress
+			c.merge(entry.states,true)
+		var gap: float=(float(outer.progress)-float(inner.progress))*1000.0
+		var pair: Dictionary=outer.get(S.KEY,{})
+		if not pair.is_empty():
+			max_overlap=maxf(max_overlap,float(pair.overlap_s))
+			inside_seen=inside_seen or str(pair.line)=="inside"
+			outside_seen=outside_seen or str(pair.line)=="outside"
+		if old_gap<=0.0 and gap>0.0 and str(pair.get("line",""))=="outside": crossed=true
+		if crossed and gap>=S.BODY: completed=true
+		if absf(gap)<S.BODY-0.00001 and absf(float(outer.race_lane)-float(inner.race_lane))<S.WIDTH-0.00001: safe=false
+		if absf(gap)>S.RELEASE_GAP+2.0: break
+	return {"crossed_outside":crossed,"completed":completed,"safe":safe,"outside_seen":outside_seen,"inside_seen":inside_seen,"max_overlap_s":max_overlap,"final_gap_units":(float(outer.progress)-float(inner.progress))*1000.0}
+
 func run() -> void:
 	fixture()
 	path_fixture()
+	var fast: Dictionary=outside_fixture(true)
+	var slow: Dictionary=outside_fixture(false)
+	check(bool(fast.safe) and bool(slow.safe),"both pace counterfactuals remain safe")
+	check(bool(fast.crossed_outside) and bool(fast.completed),"faster outside car completes pass via real solver")
+	check(not bool(slow.completed) and float(slow.final_gap_units)<0.0,"outside line does not guarantee a pass")
+	print("074_OUTSIDE_PASS_FIXTURE ",JSON.stringify({"faster":fast,"slower":slow}))
 	var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
 	var track: Dictionary={}
 	for t in data.tracks:

@@ -32,6 +32,8 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 	var stationary: int = 0
 	var samples: int = 0
 	var reasons: Dictionary = {}
+	var pending_outside: Dictionary={}
+	var last_pair_line: Dictionary={}
 	var times: Array[float] = []
 	var memory_peak: int = 0
 	var timed_ticks: int = 0
@@ -52,6 +54,8 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 			if tick%5==0: times.append(float(elapsed))
 		if tick%100==0: memory_peak=maxi(memory_peak,int(Performance.get_monitor(Performance.MEMORY_STATIC)))
 		var active: Array = []
+		var current: Dictionary={}
+		for car in race.cars: current[int(car.id)]=car
 		for c in race.cars:
 			var id: int=int(c.id)
 			var old: Dictionary=before[id]
@@ -68,6 +72,34 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 					var line: String=str(plan.line)+"_motion"
 					reasons[line]=int(reasons.get(line,0))+1
 				reasons[reason]=int(reasons.get(reason,0))+1
+			# Track the same rival and actual order crossing, then body clearance.
+			# Pair observations alone do not establish a completed outside pass.
+			if not plan.is_empty() and current.has(int(plan.rival)) and before.has(int(plan.rival)) and Space.active(c) and Space.active(old):
+				var rival: Dictionary=current[int(plan.rival)]
+				var rival_old: Dictionary=before[int(plan.rival)]
+				if Space.active(rival) and Space.active(rival_old):
+					var signed_gap: float=(float(c.progress)-float(rival.progress))*float(race.space_profile.length)
+					var old_gap: float=float(old.progress)-float(rival_old.progress)
+					if old_gap<=0.0 and signed_gap>0.0 and str(plan.line)=="outside" and float(plan.overlap_s)>0.0:
+						pending_outside[id]={"rival":int(plan.rival),"tick":tick}
+						reasons["outside_crossings"]=int(reasons.get("outside_crossings",0))+1
+					var previous_line: Dictionary=last_pair_line.get(id,{})
+					if float(plan.overlap_s)>0.2 and int(previous_line.get("rival",-1))==int(plan.rival) and str(previous_line.get("line","")) in ["inside","outside"] and str(plan.line) in ["inside","outside"] and str(previous_line.line)!=str(plan.line):
+						reasons["continuous_direction_changes"]=int(reasons.get("continuous_direction_changes",0))+1
+					if float(plan.overlap_s)>0.0 and str(plan.line) in ["inside","outside"]: last_pair_line[id]={"rival":int(plan.rival),"line":str(plan.line)}
+					elif float(plan.overlap_s)<=0.0: last_pair_line.erase(id)
+			else: last_pair_line.erase(id)
+			if pending_outside.has(id):
+				var p: Dictionary=pending_outside[id]
+				var rival: Dictionary=current.get(int(p.rival),{})
+				if rival.is_empty() or not Space.active(c) or not Space.active(rival) or tick-int(p.tick)>50:
+					pending_outside.erase(id)
+				else:
+					var clearance: float=(float(c.progress)-float(rival.progress))*float(race.space_profile.length)
+					if clearance>=P.BODY:
+						reasons["outside_completed"]=int(reasons.get("outside_completed",0))+1
+						pending_outside.erase(id)
+					elif clearance<=0.0: pending_outside.erase(id)
 			if session.recorded_simulation_revision==Replay.BRAKING_INTELLIGENCE_SIMULATION_REVISION:
 				check(not c.has(P.KEY),"legacy state changed")
 			if race.clock<24.0 or not Space.active(c) or not Space.active(old):
@@ -152,6 +184,8 @@ func run() -> void:
 		if code=="JPN" and full:
 			check(int(new.samples)>0 and float(new.reasons.get("max_overlap_s",0.0))>=2.0 and int(new.reasons.get("hold_changed",0))>0,"Suzuka sustained physical overlap")
 			check(int(new.reasons.get("inside_motion",0))>0 and int(new.reasons.get("outside_motion",0))>0,"Suzuka differentiated paths actually active")
+			check(int(new.reasons.get("outside_completed",0))>0,"Suzuka natural outside crossing completed to body clearance")
+			check(int(new.reasons.get("continuous_direction_changes",0))>0,"Suzuka physical overlap survives signed corner transitions")
 			check(str(old.hash)=="8043639a3063c918f13370b1c83fc27bbbca0e0c573d62488bd3431dc157cafe","047 Suzuka full historical hash")
 		check(int(new.reverse)==0,"no reverse progress")
 		check(int(new.overlaps)<=int(old.overlaps),"overlap regression")
