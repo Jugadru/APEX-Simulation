@@ -65,7 +65,9 @@
         "scripts/core/race_replay_0660.gd",
         "scripts/race_engine.gd",
         "tests/overtaking_066912_test.gd",
-        "tests/overtaking_preparation_073_test.gd"
+        "tests/overtaking_preparation_073_test.gd",
+        "scripts/core/race_side_by_side_074.gd",
+        "tests/side_by_side_074_test.gd"
       ],
       "fast_tests": [
         {
@@ -75,6 +77,10 @@
         {
           "script": "overtaking_preparation_073_test.gd",
           "marker": "OVERTAKING_PREPARATION_073_PASS"
+        },
+        {
+          "script": "side_by_side_074_test.gd",
+          "marker": "SIDE_BY_SIDE_074_PASS"
         }
       ],
       "checks": []
