@@ -36,7 +36,46 @@ static func corner_at(curve: Dictionary) -> Dictionary:
 			selected={"apex":float(c.apex),"direction":signf(float(c.get("direction",0.0))),"delta":delta,"weight":weight}
 	return selected
 
-static func safe_corridor(car: Dictionary, rival: Dictionary, order: Array, goal: float, length: float, lap_m: float, wet: float, clear_rival: bool=false) -> bool:
+# REV5-A: time-indexed rival occupancy. Do not require longitudinal
+# clearance AFTER the whole swept substep is in the distinct exit corridor.
+# Constant longitudinal observations and adverse observed lateral drift
+# are a forecast only. The existing swept solver remains authoritative.
+# Third-car forecasts retain the previous conservative full-horizon veto.
+static func rival_sweep_clear(car: Dictionary, rival: Dictionary, goal: float, length: float, lap_m: float, wet: float, horizon: float) -> bool:
+	var lane: float=float(car.race_lane)
+	var rival_lane: float=float(rival.race_lane)
+	var side: float=signf(goal-rival_lane)
+	if side==0.0: return false
+	var lateral_reserve: float=WIDTH+0.1+0.08*wet
+	var reserve: float=BODY+2.0+3.0*wet
+	var gap: float=Merge.relative_gap(float(car.progress),float(rival.progress),length)
+	var own_speed: float=float(car.get(L.KEY,-1.0))
+	var rival_speed: float=float(rival.get(L.KEY,-1.0))
+	if own_speed<0.0 or rival_speed<0.0 or gap<=0.0 or lap_m<=300.0: return false
+	var closing: float=(rival_speed-own_speed)*length/lap_m
+	var rate: float=steering_rate(wet)
+	var velocity: float=float(car.get("racecraft_memory",{}).get("velocity",0.0))
+	# Never rely on the rival continuing to move away; forecast only adverse drift.
+	var drift: float=side*clampf(side*float(rival.get("racecraft_memory",{}).get("velocity",0.0)),0.0,rate)
+	var elapsed: float=0.0
+	while elapsed<horizon-0.000001:
+		var step_dt: float=minf(0.2,horizon-elapsed)
+		var error: float=goal-lane
+		velocity=clampf(move_toward(velocity,clampf(error/maxf(step_dt,0.45),-rate,rate),2.4*step_dt),-rate,rate)
+		var next_lane: float=lane+clampf(velocity*step_dt,minf(0.0,error),maxf(0.0,error))
+		var next_rival: float=rival_lane+drift*step_dt
+		var next_gap: float=gap+closing*step_dt
+		# Independent only if the entire swept substep is separated, not
+		# merely its final sample. Crossing behind still needs full reserve.
+		var separated: bool=side*(minf(lane,next_lane)-maxf(rival_lane,next_rival))>=lateral_reserve if side>0.0 else side*(maxf(lane,next_lane)-minf(rival_lane,next_rival))>=lateral_reserve
+		if not separated and minf(gap,next_gap)<reserve: return false
+		lane=next_lane
+		rival_lane=next_rival
+		gap=next_gap
+		elapsed+=step_dt
+	return side*(lane-rival_lane)>=lateral_reserve
+
+static func safe_corridor(car: Dictionary, rival: Dictionary, order: Array, goal: float, length: float, lap_m: float, wet: float, _clear_rival: bool=false) -> bool:
 	var lane: float=float(car.race_lane)
 	var own_speed: float=float(car.get(L.KEY,-1.0))
 	if own_speed<0.0 or lap_m<=300.0: return false
@@ -47,10 +86,10 @@ static func safe_corridor(car: Dictionary, rival: Dictionary, order: Array, goal
 	for other in order:
 		if int(other.id)==int(car.id): continue
 		var other_lane: float=float(other.race_lane)
+		if int(other.id)==int(rival.id):
+			if not rival_sweep_clear(car,rival,goal,length,lap_m,wet,horizon): return false
+			continue
 		if other_lane<minf(lane,goal)-WIDTH or other_lane>maxf(lane,goal)+WIDTH: continue
-		# A longitudinal closing forecast is not a collision forecast when
-		# both ends of the proposed sweep are already in a distinct corridor.
-		if clear_rival and int(other.id)==int(rival.id) and (lane-other_lane)*(goal-other_lane)>0.0 and minf(absf(lane-other_lane),absf(goal-other_lane))>=WIDTH+0.1+0.08*wet: continue
 		var gap: float=Merge.relative_gap(float(car.progress),float(other.progress),length)
 		var speed: float=float(other.get(L.KEY,-1.0))
 		if speed<0.0:
@@ -58,7 +97,6 @@ static func safe_corridor(car: Dictionary, rival: Dictionary, order: Array, goal
 			continue
 		var future: float=gap+(speed-own_speed)*length/lap_m*horizon
 		if gap*future<=0.0 or minf(absf(gap),absf(future))<reserve: return false
-		if int(other.id)==int(rival.id) and minf(gap,future)<reserve: return false
 	return true
 
 # Use actual settled SI velocities ONLY for a transient decision on a

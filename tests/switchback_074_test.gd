@@ -146,6 +146,8 @@ func handoff_endurance(faster: bool, enabled: bool) -> Dictionary:
 	var completed: bool=false
 	var safe: bool=true
 	var held: int=0
+	var trace: Array=[]
+	var last_phase: String=""
 	for tick in range(75):
 		var metrics: Dictionary={}
 		for actor in grid:
@@ -162,18 +164,45 @@ func handoff_endurance(faster: bool, enabled: bool) -> Dictionary:
 			if float(row.progress)<float(actor.progress)-0.00000001: safe=false
 			actor.progress=row.progress
 			actor.merge(row.states,true)
-		if str(c.get(S.KEY,{}).get("phase",""))=="HANDOFF": held+=1
+		var cut: Dictionary=c.get(S.KEY,{})
+		var phase: String=str(cut.get("phase",""))
+		if phase=="HANDOFF": held+=1
 		var gap: float=(float(c.progress)-float(d.progress))*1000.0
 		var sep: float=absf(float(c.race_lane)-float(d.race_lane))
+		if tick<16 or (phase!=last_phase and trace.size()<30):
+			trace.append({"tick":tick,"gap":gap,"separation":sep,"lane":c.race_lane,"rival_lane":d.race_lane,"own_mps":c.get(L.KEY,0.0),"rival_mps":d.get(L.KEY,0.0),"phase":phase,"reason":cut.get("reason",""),"evidence":cut.get("observed_advantage_s",0.0),"combat":c.combat_state,"target":c.combat_target_id,"charge":c.attack_charge,"preparation":c.get("overtaking_preparation_073",{}),"blocked":c.get("race_space_blocked",false),"event":result[1].event})
+		last_phase=phase
 		if absf(gap)<S.BODY-0.00001 and sep<S.WIDTH-0.00001: safe=false
 		if prev<=0.0 and gap>0.0 and sep>=S.WIDTH-0.000001: crossed=true
 		if crossed and gap>=S.BODY:
 			completed=true
 			break
+	print("SWITCHBACK_074_TICK_TRACE ",JSON.stringify({"faster":faster,"enabled":enabled,"trace":trace}))
 	return {"attacked":attacked,"crossed":crossed,"completed":completed,"safe":safe,"handoff_ticks":held,"final_gap_units":(float(c.progress)-float(d.progress))*1000.0}
+
+# Controlled forecast counterfactual: no motion or race state is modified.
+func sweep_fixture() -> void:
+	var c: Dictionary=car(1,0.410,0.596)
+	var d: Dictionary=car(2,0.4218138941,-1.6)
+	c[L.KEY]=63.07
+	d[L.KEY]=55.76470588
+	c["racecraft_memory"]={"velocity":0.48}
+	var dry: float=0.0
+	var frozen: PackedByteArray=var_to_bytes([c,d])
+	check(S.safe_corridor(c,d,[c,d],2.95,1000.0,5000.0,dry),"phased forecast permits actual lateral clearance before closing reserve")
+	check(var_to_bytes([c,d])==frozen,"phased forecast does not mutate observations")
+	var closing: Dictionary=d.duplicate(true)
+	closing["racecraft_memory"]={"velocity":0.7}
+	check(not S.safe_corridor(c,closing,[c,closing],2.95,1000.0,5000.0,dry),"adverse rival drift veto")
+	var near: Dictionary=d.duplicate(true)
+	near.progress=0.4185
+	check(not S.safe_corridor(c,near,[c,near],2.95,1000.0,5000.0,dry),"insufficient rear reserve veto")
+	var third: Dictionary=car(3,0.416,2.95)
+	check(not S.safe_corridor(c,d,[c,d,third],2.95,1000.0,5000.0,dry),"third car full horizon veto")
 
 func run() -> void:
 	fixture()
+	sweep_fixture()
 	audit_fixture()
 	handoff_fixture()
 	var positive: Dictionary=handoff_endurance(true,true)
@@ -183,6 +212,7 @@ func run() -> void:
 	check(bool(positive.attacked) and bool(positive.completed) and int(positive.handoff_ticks)>0,"observed-speed handoff reaches actual body clearance via real solver")
 	check(not bool(negative.completed),"slower control cannot complete cutback")
 	check(not bool(disabled.attacked),"ordinary equal nominal pace does not authorize an attack")
+	check(not bool(disabled.completed),"disabled matched-state control does not achieve full clearance")
 	print("SWITCHBACK_074_ENDURANCE_FIXTURE ",JSON.stringify({"enabled":positive,"disabled":disabled,"slower":negative}))
 	var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
 	var track: Dictionary={}
