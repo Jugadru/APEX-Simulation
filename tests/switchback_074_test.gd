@@ -45,7 +45,7 @@ func fixture() -> void:
 	c[S.KEY]=wait
 	var partly_open: Dictionary=d.duplicate();partly_open.race_lane=1.0
 	var resumed: Dictionary=S.decide(c,partly_open,intent,metric(c.progress),[c,partly_open],2.95,false,false,1000.0,5000.0,dry,0.2)
-	check(str(resumed.get("phase",""))=="CROSS","real opening need not cross centreline when longitudinally clear")
+	check(str(resumed.get("phase",""))=="WAIT_EXIT" and str(resumed.get("reason",""))=="no_full_exit_corridor","partial opening without full destination corridor must wait")
 	c[S.KEY]=armed
 	var original_pace: float=float(intent.pace)
 	S.apply({1:crossing},{1:intent},0.2,dry)
@@ -125,10 +125,65 @@ func handoff_fixture() -> void:
 	check(float(candidate[1].progress)>=float(c.progress),"handoff no reverse")
 	print("SWITCHBACK_074_HANDOFF ",JSON.stringify({"observed_advantage_s":advantage,"base_event":base[1].event,"candidate_event":candidate[1].event,"base_lane":base[1].states.race_lane,"candidate_lane":candidate[1].states.race_lane}))
 
+# Real swept-solver counterfactual from an explicitly seeded post-center
+# state, no scripted positions or lane changes after initial setup.
+# Both cars retain their real pace ceilings and SI acceleration; sustainable
+# tactical pace is identical, as with a transient energy/exit advantage.
+func handoff_endurance(faster: bool, enabled: bool) -> Dictionary:
+	var c: Dictionary=car(1,0.410,0.5)
+	var d: Dictionary=car(2,0.422,-1.6)
+	c[L.KEY]=62.0 if faster else 59.0
+	d[L.KEY]=60.0
+	c.attack_charge=1.5
+	c.combat_target_id=2
+	c["overtaking_preparation_073"]={"target":2,"stable_s":2.0,"relative_pace_s":0.7}
+	c[S.KEY]={"rival":2,"apex":0.4,"direction":1.0,"center_crossed":true,"exit_age_s":0.2,"age_s":2.0,"phase":"CROSS","entry_lane":-1.6,"defender_entry_lane":1.6,"goal":2.95,"last_delta":0.01,"tail_s":0.0}
+	var grid: Array=[c,d]
+	var dry: Dictionary={"grip_factor":1.0,"wetness_factor":0.0}
+	var track: Dictionary={"code":"LAB_HANDOFF","lap_km":5.0,"race_width_m":14.0,"overtake_zones":[[0.0,1.0]]}
+	var attacked: bool=false
+	var crossed: bool=false
+	var completed: bool=false
+	var safe: bool=true
+	var held: int=0
+	for tick in range(75):
+		var metrics: Dictionary={}
+		for actor in grid:
+			var m: Dictionary=metric(float(actor.progress))
+			m.target=68.0 if int(actor.id)==1 and faster else 90.0
+			m.decision_pace=83.333333
+			m.line_ratio=-0.6
+			metrics[int(actor.id)]=m
+		var prev: float=float(c.progress)-float(d.progress)
+		var result: Dictionary=Space.plan(grid,metrics,0.2,track,{"length":1000.0},dry,false,false,true,false,30.0,false,false,true,true,true,false,true,false,false,false,false,false,false,true,true,true,enabled)
+		attacked=attacked or str(result[1].event)=="attack"
+		for actor in grid:
+			var row: Dictionary=result[int(actor.id)]
+			if float(row.progress)<float(actor.progress)-0.00000001: safe=false
+			actor.progress=row.progress
+			actor.merge(row.states,true)
+		if str(c.get(S.KEY,{}).get("phase",""))=="HANDOFF": held+=1
+		var gap: float=(float(c.progress)-float(d.progress))*1000.0
+		var sep: float=absf(float(c.race_lane)-float(d.race_lane))
+		if absf(gap)<S.BODY-0.00001 and sep<S.WIDTH-0.00001: safe=false
+		if prev<=0.0 and gap>0.0 and sep>=S.WIDTH-0.000001: crossed=true
+		if crossed and gap>=S.BODY:
+			completed=true
+			break
+	return {"attacked":attacked,"crossed":crossed,"completed":completed,"safe":safe,"handoff_ticks":held,"final_gap_units":(float(c.progress)-float(d.progress))*1000.0}
+
 func run() -> void:
 	fixture()
 	audit_fixture()
 	handoff_fixture()
+	var positive: Dictionary=handoff_endurance(true,true)
+	var disabled: Dictionary=handoff_endurance(true,false)
+	var negative: Dictionary=handoff_endurance(false,true)
+	check(bool(positive.safe) and bool(disabled.safe) and bool(negative.safe),"handoff counterfactuals maintain physical safety")
+	check(bool(positive.attacked) and bool(positive.completed) and int(positive.handoff_ticks)>0,"observed-speed handoff reaches actual body clearance via real solver")
+	check(not bool(negative.completed),"slower control cannot complete cutback")
+	check(not bool(disabled.attacked),"ordinary equal nominal pace does not authorize an attack")
+	print("SWITCHBACK_074_ENDURANCE_FIXTURE ",JSON.stringify({"enabled":positive,"disabled":disabled,"slower":negative}))
 	var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
 	var track: Dictionary={}
 	for t in data.tracks:

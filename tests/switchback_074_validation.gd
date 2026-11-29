@@ -113,6 +113,7 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 				var why: String="switch_reason_"+str(cut.get("reason","unknown"))
 				reasons[why]=int(reasons.get(why,0))+1
 				check(float(cut.age_s)<=S.MAX_AGE+0.000001,"bounded switch memory")
+				if phase=="HANDOFF": check(float(cut.handoff_age_s)<=S.HANDOFF_MAX_S+0.000001,"bounded accepted attack handoff")
 			if session.recorded_simulation_revision==Replay.SWITCHBACK_EXPERIMENTAL_SIMULATION_REVISION:
 				var sequence: Dictionary=Audit.observe(pending_switch,c,old,current,before,float(race.space_profile.length),tick)
 				if not sequence.is_empty():
@@ -212,6 +213,8 @@ func run() -> void:
 			check(int(new.reasons.get("continuous_direction_changes",0))>0,"Suzuka physical overlap survives signed corner transitions")
 			if seed==42 and climate=="Seco":
 				check(str(old.hash)=="1e3a5b9cd7b923d4ef5fa610e6442d4a3d32f4e4e070287ecda906222d5b6bfe","048 Suzuka full historical hash")
+			if seed==123 and climate=="Seco":
+				check(str(old.hash)=="322302bcf5b938cf23bb922d002570f4a9f9c88ff568a9c598a6f26e4ce9170c","048 Suzuka seed123 full historical hash")
 				# 049 candidate changed intentionally; 048 reference stays pinned.
 			check(int(new.reasons.get("switch_motion",0))>0,"natural switchback lateral effect in Suzuka")
 			check(int(new.reasons.get("switch_effective_cross",0))>0,"natural switchback actually changes resolved trajectory versus base intent")
