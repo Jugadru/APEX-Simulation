@@ -2,6 +2,7 @@ extends SceneTree
 ## Revision-specific A/B, deterministic archive and full-distance validation.
 const P = preload("res://scripts/core/race_side_by_side_074.gd")
 const S = preload("res://scripts/core/race_switchback_074.gd")
+const Audit = preload("res://tests/switchback_sequence_audit_074.gd")
 const Race = preload("res://scripts/race_engine.gd")
 const Replay = preload("res://scripts/core/race_replay_0660.gd")
 const Codec = preload("res://scripts/core/race_state_codec_0660.gd")
@@ -34,6 +35,8 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 	var samples: int = 0
 	var reasons: Dictionary = {}
 	var pending_outside: Dictionary={}
+	var pending_switch: Dictionary={}
+	var switch_examples: Array=[]
 	var last_pair_line: Dictionary={}
 	var times: Array[float] = []
 	var memory_peak: int = 0
@@ -110,6 +113,12 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 				var why: String="switch_reason_"+str(cut.get("reason","unknown"))
 				reasons[why]=int(reasons.get(why,0))+1
 				check(float(cut.age_s)<=S.MAX_AGE+0.000001,"bounded switch memory")
+			if session.recorded_simulation_revision==Replay.SWITCHBACK_EXPERIMENTAL_SIMULATION_REVISION:
+				var sequence: Dictionary=Audit.observe(pending_switch,c,old,current,before,float(race.space_profile.length),tick)
+				if not sequence.is_empty():
+					var sequence_key: String="switch_sequence_"+str(sequence.event)
+					reasons[sequence_key]=int(reasons.get(sequence_key,0))+1
+					if str(sequence.event)=="completed" and switch_examples.size()<8: switch_examples.append(sequence)
 			if session.recorded_simulation_revision==Replay.SIDE_BY_SIDE_EXPERIMENTAL_SIMULATION_REVISION:
 				check(not c.has(S.KEY),"048 state unchanged")
 			if race.clock<24.0 or not Space.active(c) or not Space.active(old):
@@ -147,7 +156,7 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 		if bool(c.finished): finished+=1
 	times.sort()
 	var p95: float=times[int(floor(0.95*float(times.size()-1)))] if not times.is_empty() else 0.0
-	return {"ticks":session.tick,"hash":Codec.sporting_hash(race,session.policy),"samples":samples,"reasons":reasons,"overlaps":overlaps,"reverse":reverse,"stationary":stationary,"rapid_reversals":rapid,"attempts":attempts,"passes":passes,"finished":race.finished,"finished_cars":finished,"pit_lap":pit_lap,"mean_tick_us":float(timed_us)/maxi(1,timed_ticks),"p95_sample_us":p95,"peak_static_bytes_sampled":memory_peak}
+	return {"ticks":session.tick,"hash":Codec.sporting_hash(race,session.policy),"samples":samples,"reasons":reasons,"switch_examples":switch_examples,"overlaps":overlaps,"reverse":reverse,"stationary":stationary,"rapid_reversals":rapid,"attempts":attempts,"passes":passes,"finished":race.finished,"finished_cars":finished,"pit_lap":pit_lap,"mean_tick_us":float(timed_us)/maxi(1,timed_ticks),"p95_sample_us":p95,"peak_static_bytes_sampled":memory_peak}
 
 func run() -> void:
 	var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
@@ -196,15 +205,20 @@ func run() -> void:
 			check(int(new.reasons.get("inside_motion",0))>0 and int(new.reasons.get("outside_motion",0))>0,"Suzuka differentiated paths actually active")
 			check(int(new.reasons.get("outside_completed",0))>0,"Suzuka natural outside crossing completed to body clearance")
 			check(int(new.reasons.get("continuous_direction_changes",0))>0,"Suzuka physical overlap survives signed corner transitions")
-			check(str(old.hash)=="1e3a5b9cd7b923d4ef5fa610e6442d4a3d32f4e4e070287ecda906222d5b6bfe","048 Suzuka full historical hash")
+			if seed==42 and climate=="Seco":
+				check(str(old.hash)=="1e3a5b9cd7b923d4ef5fa610e6442d4a3d32f4e4e070287ecda906222d5b6bfe","048 Suzuka full historical hash")
+				check(str(new.hash)=="6c8bbe1780aac8986cef2d360e25fa480c6887880d5ae5b0fc2000f3b8e81336","049 unchanged sporting hash after test-only audit")
 			check(int(new.reasons.get("switch_motion",0))>0,"natural switchback lateral effect in Suzuka")
 			check(int(new.reasons.get("switch_effective_cross",0))>0,"natural switchback actually changes resolved trajectory versus base intent")
+			check(int(new.reasons.get("switch_sequence_completed",0))>0,"natural same-rival cutback sequence completed to body clearance")
 		check(int(new.reverse)==0,"no reverse progress")
 		check(int(new.overlaps)<=int(old.overlaps),"overlap regression")
 		check(int(new.stationary)<=int(old.stationary)+maxi(2,ceili(float(old.stationary)*0.10)),"stationary regression")
 		check(int(new.rapid_reversals)<=int(old.rapid_reversals)+maxi(3,ceili(float(old.rapid_reversals)*0.10)),"rapid steering regression")
 		if full:
-			if code=="ITA": check(str(old.hash)=="7cab2de479477f5b39041cf11af02f5561139e410482ad302e3719ddc9766d62","048 Monza full historical hash")
+			if code=="ITA":
+				check(str(old.hash)=="7cab2de479477f5b39041cf11af02f5561139e410482ad302e3719ddc9766d62","048 Monza full historical hash")
+				check(str(new.hash)=="7e32a53a78824f4ff92be3888d86fe3b816d6e458e7d20d3f6dc95edf312a232","049 Monza unchanged sporting hash after test-only audit")
 			check(bool(old.finished) and bool(new.finished) and int(new.finished_cars)==24,"full race to flag")
 		else:
 			var rec = session_for(data,track,climate,seed,Replay.SWITCHBACK_EXPERIMENTAL_SIMULATION_REVISION,true)
@@ -220,10 +234,10 @@ func run() -> void:
 			check(expected==Codec.sporting_hash(live.race,live.policy),"record/live equivalence")
 			var archive=Replay.new()
 			var loaded: bool=archive.load_data(rec.export_data())
-			check(loaded,"048 archive import")
+			check(loaded,"049 archive import")
 			if loaded:
-				check(archive.seek(330) and archive.seek(150) and archive.seek(330) and archive.first_divergence<0,"048 seek roundtrip")
-				check(Codec.sporting_hash(archive.race,archive.policy)==expected,"048 archive sporting hash")
+				check(archive.seek(330) and archive.seek(150) and archive.seek(330) and archive.first_divergence<0,"049 seek roundtrip")
+				check(Codec.sporting_hash(archive.race,archive.policy)==expected,"049 archive sporting hash")
 		print("SWITCH074_AB_REPORT ",JSON.stringify({"track":code,"climate":climate,"seed":seed,"mode":mode,"048":old,"049":new,"mean_ratio":float(new.mean_tick_us)/maxf(1.0,float(old.mean_tick_us)),"timing":"advisory shared runner, no FPS claim"}))
 	if failures.is_empty(): print("SWITCHBACK_074_VALIDATION_PASS")
 	quit(0 if failures.is_empty() else 1)

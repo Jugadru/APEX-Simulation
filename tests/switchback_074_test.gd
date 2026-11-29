@@ -1,5 +1,6 @@
 extends SceneTree
 const S=preload("res://scripts/core/race_switchback_074.gd")
+const Audit=preload("res://tests/switchback_sequence_audit_074.gd")
 const L=preload("res://scripts/core/race_longitudinal_069.gd")
 const Space=preload("res://scripts/core/race_space_0655.gd")
 const Race=preload("res://scripts/race_engine.gd")
@@ -61,8 +62,38 @@ func fixture() -> void:
 	check(not base[1].states.has(S.KEY),"048 unchanged")
 	check(float(candidate[1].progress)>=float(c.progress) and str(candidate[1].event)!="attack","no fake pass or reverse")
 	print("SWITCHBACK_074_FIXTURE ",JSON.stringify({"armed":armed,"exit":actual,"base_lane":base[1].states.race_lane,"candidate_lane":candidate[1].states.race_lane}))
+# Audit classifier fixture only; supplied observations are not an engine pass.
+func audit_fixture() -> void:
+	var c: Dictionary=car(1,0.390,-0.1)
+	var d: Dictionary=car(2,0.400,-1.6)
+	var old: Dictionary=c.duplicate(true)
+	var old_d: Dictionary=d.duplicate(true)
+	c.race_lane=0.1
+	c[S.KEY]={"rival":2,"direction":1.0,"entry_lane":-1.6,"effective_cross":true,"actual_step":0.2,"apex":0.38}
+	var pending: Dictionary={}
+	var out: Dictionary=Audit.observe(pending,c,old,{1:c,2:d},{1:old,2:old_d},1000.0,1)
+	check(str(out.get("event",""))=="center_cross","audit recognizes physical center crossing")
+	old=c.duplicate(true);old_d=d.duplicate(true)
+	c.erase(S.KEY);c.progress=0.401;c.race_lane=1.6
+	out=Audit.observe(pending,c,old,{1:c,2:d},{1:old,2:old_d},1000.0,2)
+	check(str(out.get("event",""))=="order_cross","audit recognizes actual order crossing")
+	old=c.duplicate(true);c.progress=0.408
+	out=Audit.observe(pending,c,old,{1:c,2:d},{1:old,2:old_d},1000.0,3)
+	check(str(out.get("event",""))=="completed" and pending.is_empty(),"audit confirms body clearance once")
+	check(Audit.observe(pending,c,old,{1:c,2:d},{1:old,2:old_d},1000.0,4).is_empty(),"no duplicate completion")
+	c.progress=0.390;c.race_lane=0.1
+	old=c.duplicate(true);old.race_lane=-0.1
+	c[S.KEY]={"rival":2,"direction":1.0,"entry_lane":-1.6,"effective_cross":false,"actual_step":0.2,"apex":0.38}
+	check(Audit.observe(pending,c,old,{1:c,2:d},{1:old,2:old_d},1000.0,5).is_empty(),"ordinary movement cannot start switch sequence")
+	c[S.KEY].effective_cross=true
+	Audit.observe(pending,c,old,{1:c,2:d},{1:old,2:old_d},1000.0,6)
+	d.pit_left=1.0
+	out=Audit.observe(pending,c,old,{1:c,2:d},{1:old,2:old_d},1000.0,7)
+	check(str(out.get("event",""))=="interrupted" and pending.is_empty(),"pit interrupts sequence")
+
 func run() -> void:
 	fixture()
+	audit_fixture()
 	var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
 	var track: Dictionary={}
 	for t in data.tracks:
