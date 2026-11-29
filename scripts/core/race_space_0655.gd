@@ -691,7 +691,11 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 				physical=Braking0731.propose(c,curve,float(a.pace),lap_km*1000.0,float(a.driving_dt),weather)
 			else:
 				physical=Longitudinal069.propose(c,curve,float(a.pace),lap_km*1000.0,float(a.driving_dt),weather)
+			if side_enabled and side_pairs.has(id) and is_equal_approx(wanted,own_lane):
+				physical=Side074.apply_path(c,curve,physical,side_pairs[id],float(a.driving_dt),weather)
+				a["side_path_factor"]=float(side_pairs[id].path_factor)
 			a.next = own_progress+float(physical.distance_m)/(lap_km*1000.0)
+			if a.has("side_path_factor"): a.next=own_progress+float(physical.distance_m)/(lap_km*1000.0*float(a.side_path_factor))
 			a[Longitudinal069.KEY] = physical
 	# Before entering a single corridor, the trailing side yields gradually.
 	# Only the trailing car's existing proposed displacement is reduced.
@@ -754,13 +758,14 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 		result[id].states.combat_pass_pending=bool(c.get("combat_pass_pending",false)) or passed
 		if traffic_pack_enabled:result[id].states[TrafficPack.KEY]=TrafficPack.settle(c,traffic_observations[id],intents[id],float(result[id].progress),dt)
 		if side_enabled:
-			result[id].states[Side074.KEY]=Side074.settle(id,side_pairs,result,length)
+			result[id].states[Side074.KEY]=Side074.settle(id,side_pairs,result,length,dt)
 		if braking_enabled:
 			var observation: Dictionary=intents[id].get(Longitudinal069.KEY,{}).get(Braking0731.KEY,{}).duplicate()
 			if not observation.is_empty(): observation["attack_veto"]=bool(intents[id].get("braking_attack_veto",false))
 			result[id].states[Braking0731.KEY]=observation
 		if intents[id].has(Longitudinal069.KEY):
 			var actual_m: float = maxf(0.0,float(result[id].progress)-float(c.progress))*lap_km*1000.0
+			if side_enabled and intents[id].has("side_path_factor"): actual_m*=float(intents[id].side_path_factor)
 			result[id].states[Longitudinal069.KEY] = Longitudinal069.settle(intents[id][Longitudinal069.KEY],actual_m,dt,float(intents[id].driving_dt))
 			if intents[id][Longitudinal069.KEY].has(Powertrain070.KEY):
 				result[id].states[Powertrain070.KEY]=Powertrain070.settle(intents[id][Longitudinal069.KEY][Powertrain070.KEY],float(result[id].states[Longitudinal069.KEY]))

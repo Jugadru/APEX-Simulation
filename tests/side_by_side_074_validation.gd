@@ -61,6 +61,12 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 				var reason: String="hold_changed" if bool(plan.hold_changed) else "hold_unchanged"
 				reasons["max_duration_s"]=maxf(float(reasons.get("max_duration_s",0.0)),float(plan.duration_s))
 				check(float(plan.gap_units)<=P.RELEASE_GAP+0.000001,"pair releases beyond envelope")
+				check(float(plan.clear_s)<P.CLEAR_GRACE_S+0.000001,"no stale non-overlap lock")
+				reasons["max_clear_s"]=maxf(float(reasons.get("max_clear_s",0.0)),float(plan.clear_s))
+				reasons["max_overlap_s"]=maxf(float(reasons.get("max_overlap_s",0.0)),float(plan.overlap_s))
+				if str(plan.line) in ["inside","outside"] and absf(float(plan.path_distance_delta_m))>0.000001:
+					var line: String=str(plan.line)+"_motion"
+					reasons[line]=int(reasons.get(line,0))+1
 				reasons[reason]=int(reasons.get(reason,0))+1
 			if session.recorded_simulation_revision==Replay.BRAKING_INTELLIGENCE_SIMULATION_REVISION:
 				check(not c.has(P.KEY),"legacy state changed")
@@ -143,7 +149,10 @@ func run() -> void:
 		var ticks: int=45000 if full else 1800
 		var old: Dictionary=drive(baseline,ticks)
 		var new: Dictionary=drive(candidate,ticks)
-		if code=="JPN" and full: check(int(new.samples)>0 and float(new.reasons.get("max_duration_s",0.0))>=2.0 and int(new.reasons.get("hold_changed",0))>0,"Suzuka sustained active corridor retention")
+		if code=="JPN" and full:
+			check(int(new.samples)>0 and float(new.reasons.get("max_overlap_s",0.0))>=2.0 and int(new.reasons.get("hold_changed",0))>0,"Suzuka sustained physical overlap")
+			check(int(new.reasons.get("inside_motion",0))>0 and int(new.reasons.get("outside_motion",0))>0,"Suzuka differentiated paths actually active")
+			check(str(old.hash)=="8043639a3063c918f13370b1c83fc27bbbca0e0c573d62488bd3431dc157cafe","047 Suzuka full historical hash")
 		check(int(new.reverse)==0,"no reverse progress")
 		check(int(new.overlaps)<=int(old.overlaps),"overlap regression")
 		check(int(new.stationary)<=int(old.stationary)+maxi(2,ceili(float(old.stationary)*0.10)),"stationary regression")

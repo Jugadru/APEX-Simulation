@@ -104,6 +104,7 @@ jobs:
           - {track: MON, climate: Chuva intensa, seed: 123, mode: perf_short}
           - {track: BEL, climate: Seco, seed: 123, mode: perf_short}
           - {track: SIN, climate: Chuva intensa, seed: 42, mode: perf_short}
+          - {track: JPN, climate: Seco, seed: 42, mode: perf_short}
     env:
       APEX_074_TRACK: ${{ matrix.track }}
       APEX_074_CLIMATE: ${{ matrix.climate }}

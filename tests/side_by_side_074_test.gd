@@ -1,5 +1,7 @@
 extends SceneTree
 const S=preload("res://scripts/core/race_side_by_side_074.gd")
+const L=preload("res://scripts/core/race_longitudinal_069.gd")
+const B=preload("res://scripts/core/race_braking_intelligence_0731.gd")
 const Space=preload("res://scripts/core/race_space_0655.gd")
 const Race=preload("res://scripts/race_engine.gd")
 const Replay=preload("res://scripts/core/race_replay_0660.gd")
@@ -32,10 +34,45 @@ func fixture() -> void:
 	check(not result[1].states[S.KEY].is_empty() and not result[2].states[S.KEY].is_empty(),"real RaceSpace retains pair")
 	check(float(result[1].states.race_lane)==-1.6 and float(result[2].states.race_lane)==1.6,"real occupied lanes maintained")
 	check(var_to_bytes([grid,metrics])==frozen,"frozen input unchanged")
+	var after: Dictionary={1:{"progress":0.35,"states":{"race_lane":-1.6}},2:{"progress":0.359,"states":{"race_lane":1.6}}}
+	var clear_pair: Dictionary=pairs.duplicate(true)
+	clear_pair[1].clear_s=S.CLEAR_GRACE_S-0.2
+	clear_pair[2].clear_s=S.CLEAR_GRACE_S-0.2
+	check(S.settle(1,clear_pair,after,1000.0,0.2).is_empty() and S.settle(2,clear_pair,after,1000.0,0.2).is_empty(),"non-overlap grace expires symmetrically")
+	a.erase(S.KEY);b.erase(S.KEY)
+	check(S.pair_frame(grid,intents,limits,limits,{},1000.0,0.2).is_empty(),"no reacquisition without physical overlap")
+	b.progress=0.354
+	var third: Dictionary=car(3,0.352,0.0)
+	intents[3]={"state":"clear","target":-1,"defending":-1,"goal":0.0}
+	limits[3]=2.95
+	check(S.pair_frame([a,b,third],intents,limits,limits,{},1000.0,0.2).is_empty(),"three-wide falls back to swept solver")
 	b.progress=0.37
 	check(S.pair_frame(grid,intents,limits,limits,{},1000.0,0.2).is_empty(),"natural separation releases pair")
+
+func path_fixture() -> void:
+	var curve: Dictionary={"legacy_factor":1.0,"load":0.8,"ahead_load":0.8,"mean":0.2,"progress":0.35,"corners":[{"apex":0.35,"severity":1.0,"direction":1.0,"brake_bins":8.0,"exit_bins":8.0}]}
+	var inside: Dictionary=S.path_geometry(curve,1.6)
+	var outside: Dictionary=S.path_geometry(curve,-1.6)
+	check(float(inside.factor)<1.0 and float(outside.factor)>1.0,"opposed path lengths")
+	curve.corners[0].direction=-1.0
+	check(S.path_geometry(curve,1.6).line=="outside" and S.path_geometry(curve,-1.6).line=="inside","corner direction reverses inside/outside")
+	curve.corners[0].direction=1.0
+	var probe: Dictionary=car(1,0.35,1.6)
+	probe[L.KEY]=60.0
+	probe.tire="Médio"
+	curve[B.KEY]=true
+	var dry: Dictionary={"grip_factor":1.0,"wetness_factor":0.0}
+	var original: Dictionary=B.propose(probe,curve,15.0,1000.0,0.2,dry)
+	var in_pair: Dictionary={"lane":1.6}
+	var out_pair: Dictionary={"lane":-1.6}
+	var in_motion: Dictionary=S.apply_path(probe,curve,original.duplicate(true),in_pair,0.2,dry)
+	var out_motion: Dictionary=S.apply_path(probe,curve,original.duplicate(true),out_pair,0.2,dry)
+	check(float(in_motion.speed_mps)<=float(original.speed_mps)+0.000001,"inner never increases physical speed")
+	check(float(out_motion.speed_mps)==float(original.speed_mps) and float(out_pair.path_distance_delta_m)<0.0,"outer longer path not extra speed")
+	print("074_PATH_FIXTURE ",JSON.stringify({"inside":inside,"outside":outside,"inside_motion":in_motion.distance_m,"outside_motion":out_motion.distance_m,"outside_centerline_delta":out_pair.path_distance_delta_m}))
 func run() -> void:
 	fixture()
+	path_fixture()
 	var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
 	var track: Dictionary={}
 	for t in data.tracks:
