@@ -70,11 +70,12 @@ func path_fixture() -> void:
 	check(float(in_motion.speed_mps)<=float(original.speed_mps)+0.000001,"inner never increases physical speed")
 	check(float(out_motion.speed_mps)==float(original.speed_mps) and float(out_pair.path_distance_delta_m)<0.0,"outer longer path not extra speed")
 	print("074_PATH_FIXTURE ",JSON.stringify({"inside":inside,"outside":outside,"inside_motion":in_motion.distance_m,"outside_motion":out_motion.distance_m,"outside_centerline_delta":out_pair.path_distance_delta_m}))
-# Controlled two-car motion through two opposing corners. No scripted
-# progress or lane changes after the initial state; actual RaceSpace plan.
+# Controlled outside-pass counterfactual: both cars start within the
+# same signed corner's apex window, already physically overlapping.
+# No scripted progress or lane changes after the initial state.
 func outside_fixture(outer_faster: bool) -> Dictionary:
 	var outer: Dictionary=car(1,0.350,-1.6)
-	var inner: Dictionary=car(2,0.351,1.6)
+	var inner: Dictionary=car(2,0.3501,1.6)
 	outer.tire="Médio";inner.tire="Médio"
 	outer[L.KEY]=70.0 if outer_faster else 60.0
 	inner[L.KEY]=60.0 if outer_faster else 70.0
@@ -87,16 +88,20 @@ func outside_fixture(outer_faster: bool) -> Dictionary:
 	var outside_seen: bool=false
 	var safe: bool=true
 	var max_overlap: float=0.0
+	var crossing_trace: Array=[]
 	for tick in range(80):
 		var metrics: Dictionary={}
 		for c in grid:
 			var id: int=int(c.id)
 			var pace: float=72.0 if (id==1)==outer_faster else 84.0
-			var curve: Dictionary={"legacy_factor":1.0,"load":0.5,"ahead_load":0.5,"mean":0.3,"progress":float(c.progress),"corners":[{"apex":0.37,"severity":0.55,"direction":1.0,"brake_bins":8.0,"exit_bins":8.0},{"apex":0.42,"severity":0.55,"direction":-1.0,"brake_bins":8.0,"exit_bins":8.0}]}
+			var curve: Dictionary={"legacy_factor":1.0,"load":0.5,"ahead_load":0.5,"mean":0.3,"progress":float(c.progress),"corners":[{"apex":0.355,"severity":0.55,"direction":1.0,"brake_bins":8.0,"exit_bins":8.0},{"apex":0.42,"severity":0.55,"direction":-1.0,"brake_bins":8.0,"exit_bins":8.0}]}
 			curve[B.KEY]=true
 			metrics[id]={"target":pace,"decision_pace":pace,"line_load":0.5,"ahead_load":0.5,"line_ratio":float(c.race_lane)/2.95}
 			metrics[id][L.KEY]=curve
 		var old_gap: float=float(outer.progress)-float(inner.progress)
+		var initial_geometry: Dictionary=S.path_geometry(metrics[1][L.KEY],float(outer.race_lane))
+		if tick==0:
+			check(str(initial_geometry.line)=="outside" and float(initial_geometry.factor)>1.0,"controlled fixture starts within real outside corner window")
 		var result: Dictionary=Space.plan(grid,metrics,0.2,track,{"length":1000.0},dry,false,false,true,false,30.0,false,false,true,true,true,false,true,false,false,false,false,false,false,true,true,true)
 		for c in grid:
 			var entry: Dictionary=result[int(c.id)]
@@ -109,11 +114,13 @@ func outside_fixture(outer_faster: bool) -> Dictionary:
 			max_overlap=maxf(max_overlap,float(pair.overlap_s))
 			inside_seen=inside_seen or str(pair.line)=="inside"
 			outside_seen=outside_seen or str(pair.line)=="outside"
-		if old_gap<=0.0 and gap>0.0 and str(pair.get("line",""))=="outside": crossed=true
+		if old_gap<=0.0 and gap>0.0:
+			crossing_trace.append({"tick":tick,"before_gap_units":old_gap*1000.0,"after_gap_units":gap,"before_line":initial_geometry.line,"solver_line":str(pair.get("line","")),"progress":float(outer.progress),"overlap_s":float(pair.get("overlap_s",0.0))})
+			if str(pair.get("line",""))=="outside" and str(initial_geometry.line)=="outside" and float(pair.get("overlap_s",0.0))>0.0: crossed=true
 		if crossed and gap>=S.BODY: completed=true
 		if absf(gap)<S.BODY-0.00001 and absf(float(outer.race_lane)-float(inner.race_lane))<S.WIDTH-0.00001: safe=false
 		if absf(gap)>S.RELEASE_GAP+2.0: break
-	return {"crossed_outside":crossed,"completed":completed,"safe":safe,"outside_seen":outside_seen,"inside_seen":inside_seen,"max_overlap_s":max_overlap,"final_gap_units":(float(outer.progress)-float(inner.progress))*1000.0}
+	return {"crossed_outside":crossed,"completed":completed,"safe":safe,"outside_seen":outside_seen,"inside_seen":inside_seen,"max_overlap_s":max_overlap,"final_gap_units":(float(outer.progress)-float(inner.progress))*1000.0,"crossing_trace":crossing_trace}
 
 func run() -> void:
 	fixture()
