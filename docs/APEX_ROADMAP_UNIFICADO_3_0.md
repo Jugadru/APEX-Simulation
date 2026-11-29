@@ -57,9 +57,9 @@ Release [NEXT_ENGINE 1.3 RACECRAFT](https://github.com/Jugadru/APEX-Simulation/r
 ## Fase 4 — Inteligência competitiva avançada
 | Referência anterior | Versão | Funcionalidade | Estado |
 |---|---|---|---|
-| 9.29 | v0.7.3 | Overtaking Preparation | Planejada |
-| 9.30 (antes v0.7.4) | v0.7.3.1 | Braking Intelligence | Planejada |
-| 9.31 (antes v0.7.5) | v0.7.4 | Side-by-Side Dynamics | Planejada |
+| 9.29 | v0.7.3 | Overtaking Preparation | Homologada; 046 sucedida por 047 |
+| 9.30 (antes v0.7.4) | v0.7.3.1 | Braking Intelligence | Homologada; 047 oficial |
+| 9.31 (antes v0.7.5) | v0.7.4 | Side-by-Side Dynamics | 048 integrada experimentalmente; 049 em homologação |
 | 9.32 (antes v0.7.6) | v0.7.4.1 | Defensive Intelligence | Planejada |
 | 9.33 (antes v0.7.7) | v0.7.5 | Driver Mistakes & Recovery 2.0 | Planejada |
 | 9.34 (antes v0.7.8) | v0.7.6 | Tyre Thermal Dynamics | Planejada |
