@@ -70,9 +70,9 @@ func path_fixture() -> void:
 	check(float(in_motion.speed_mps)<=float(original.speed_mps)+0.000001,"inner never increases physical speed")
 	check(float(out_motion.speed_mps)==float(original.speed_mps) and float(out_pair.path_distance_delta_m)<0.0,"outer longer path not extra speed")
 	print("074_PATH_FIXTURE ",JSON.stringify({"inside":inside,"outside":outside,"inside_motion":in_motion.distance_m,"outside_motion":out_motion.distance_m,"outside_centerline_delta":out_pair.path_distance_delta_m}))
-# Controlled outside-pass counterfactual: both cars start within the
-# same signed corner's apex window, already physically overlapping.
-# No scripted progress or lane changes after the initial state.
+# Isolate outside-pass causality in a synthetic sustained single-direction
+# arc. The independent full Suzuka gate tests alternating corners.
+# Both counterfactuals share the identical geometry and start; no scripted motion.
 func outside_fixture(outer_faster: bool) -> Dictionary:
 	var outer: Dictionary=car(1,0.350,-1.6)
 	var inner: Dictionary=car(2,0.3501,1.6)
@@ -94,7 +94,7 @@ func outside_fixture(outer_faster: bool) -> Dictionary:
 		for c in grid:
 			var id: int=int(c.id)
 			var pace: float=72.0 if (id==1)==outer_faster else 84.0
-			var curve: Dictionary={"legacy_factor":1.0,"load":0.5,"ahead_load":0.5,"mean":0.3,"progress":float(c.progress),"corners":[{"apex":0.355,"severity":0.55,"direction":1.0,"brake_bins":8.0,"exit_bins":8.0},{"apex":0.42,"severity":0.55,"direction":-1.0,"brake_bins":8.0,"exit_bins":8.0}]}
+			var curve: Dictionary={"legacy_factor":1.0,"load":0.5,"ahead_load":0.5,"mean":0.3,"progress":float(c.progress),"corners":[{"apex":0.40,"severity":0.55,"direction":1.0,"brake_bins":32.0,"exit_bins":32.0}]}
 			curve[B.KEY]=true
 			metrics[id]={"target":pace,"decision_pace":pace,"line_load":0.5,"ahead_load":0.5,"line_ratio":float(c.race_lane)/2.95}
 			metrics[id][L.KEY]=curve
@@ -118,6 +118,8 @@ func outside_fixture(outer_faster: bool) -> Dictionary:
 			crossing_trace.append({"tick":tick,"before_gap_units":old_gap*1000.0,"after_gap_units":gap,"before_line":initial_geometry.line,"solver_line":str(pair.get("line","")),"progress":float(outer.progress),"overlap_s":float(pair.get("overlap_s",0.0))})
 			if str(pair.get("line",""))=="outside" and str(initial_geometry.line)=="outside" and float(pair.get("overlap_s",0.0))>0.0: crossed=true
 		if crossed and gap>=S.BODY: completed=true
+		if not completed and absf(gap)<S.BODY and not pair.is_empty():
+			check(str(pair.line)=="outside","single-direction arc retains outside classification while overlapping")
 		if absf(gap)<S.BODY-0.00001 and absf(float(outer.race_lane)-float(inner.race_lane))<S.WIDTH-0.00001: safe=false
 		if absf(gap)>S.RELEASE_GAP+2.0: break
 	return {"crossed_outside":crossed,"completed":completed,"safe":safe,"outside_seen":outside_seen,"inside_seen":inside_seen,"max_overlap_s":max_overlap,"final_gap_units":(float(outer.progress)-float(inner.progress))*1000.0,"crossing_trace":crossing_trace}
@@ -129,7 +131,7 @@ func run() -> void:
 	var slow: Dictionary=outside_fixture(false)
 	check(bool(fast.safe) and bool(slow.safe),"both pace counterfactuals remain safe")
 	check(bool(fast.crossed_outside) and bool(fast.completed),"faster outside car completes pass via real solver")
-	check(not bool(slow.completed) and float(slow.final_gap_units)<0.0,"outside line does not guarantee a pass")
+	check(not bool(slow.crossed_outside) and not bool(slow.completed) and float(slow.final_gap_units)<=-S.BODY,"outside line does not guarantee a pass")
 	print("074_OUTSIDE_PASS_FIXTURE ",JSON.stringify({"faster":fast,"slower":slow}))
 	var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
 	var track: Dictionary={}
