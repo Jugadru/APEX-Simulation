@@ -3,6 +3,7 @@ extends RefCounted
 const Combat = preload("res://scripts/core/race_combat.gd")
 const Longitudinal069 = preload("res://scripts/core/race_longitudinal_069.gd")
 const Braking0731 = preload("res://scripts/core/race_braking_intelligence_0731.gd")
+const Side074 = preload("res://scripts/core/race_side_by_side_074.gd")
 const Powertrain070 = preload("res://scripts/core/race_powertrain_070.gd")
 const Tyre071 = preload("res://scripts/core/race_tyre_grip_071.gd")
 const Vehicle072 = preload("res://scripts/core/race_vehicle_dynamics_072.gd")
@@ -253,7 +254,7 @@ static func leader_limit(next: float, lane: float, next_lane: float,
 
 static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,shape: Dictionary, weather: Dictionary = {}, traffic_enabled: bool = true, soul3_enabled: bool = false,
 		overtaking_enabled: bool = false, competitive_start_enabled: bool = false,
-		start_clock_s: float = 0.0, merge_traffic_enabled: bool = false, traffic_hotfix_enabled: bool = false, following_enabled: bool = false, completion_enabled: bool = false, independent_enabled: bool = false, aero_wake_enabled: bool = false, aero_wake_corrected: bool = true, wake_stability: bool = false, wet_line_stability: bool = false, coordination_enabled: bool = false, corner_battle_enabled: bool = false, traffic_intelligence_enabled: bool = false, traffic_pack_enabled: bool = false, preparation_enabled: bool = false, braking_enabled: bool = false) -> Dictionary:
+		start_clock_s: float = 0.0, merge_traffic_enabled: bool = false, traffic_hotfix_enabled: bool = false, following_enabled: bool = false, completion_enabled: bool = false, independent_enabled: bool = false, aero_wake_enabled: bool = false, aero_wake_corrected: bool = true, wake_stability: bool = false, wet_line_stability: bool = false, coordination_enabled: bool = false, corner_battle_enabled: bool = false, traffic_intelligence_enabled: bool = false, traffic_pack_enabled: bool = false, preparation_enabled: bool = false, braking_enabled: bool = false, side_enabled: bool = false) -> Dictionary:
 	var length: float=shape.length
 	following_enabled = following_enabled and start_clock_s>=24.0
 	completion_enabled = completion_enabled and following_enabled
@@ -266,6 +267,7 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 	traffic_pack_enabled = traffic_pack_enabled and traffic_intelligence_enabled and start_clock_s>=24.0
 	preparation_enabled = preparation_enabled and independent_enabled and overtaking_enabled
 	braking_enabled = braking_enabled and preparation_enabled
+	side_enabled = side_enabled and braking_enabled
 	var hotfix: bool = merge_traffic_enabled and traffic_hotfix_enabled
 	# 06686: RaceEngine normally supplies a sorted frozen sporting snapshot.
 	# Filtering out inactive cars preserves its order. Avoid sorting 24
@@ -616,6 +618,12 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 			a["traffic_policy"]=policy
 			a["traffic_kers_skipped"]=bool(metrics[id].get("traffic_kers_skipped",false))
 			a.pace=float(a.pace)*(1.0+float(policy.lift))
+	# 048: pair already occupied legal corridors symmetrically. No new
+	# attack, pace adjustment or sporting position is manufactured.
+	var side_pairs: Dictionary={}
+	if side_enabled:
+		side_pairs=Side074.pair_frame(order,intents,lane_here,lane_ahead,narrowing,length,dt)
+		Side074.hold(side_pairs,intents)
 	# Hold lateral occupancy through overlap, including a recently passed car.
 	for c in order:
 		var id := int(c.id)
@@ -745,6 +753,8 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 		if result.has(target):passed=float(result[id].progress)>float(result[target].progress) and float(c.progress)<=float(by_id[target].progress)
 		result[id].states.combat_pass_pending=bool(c.get("combat_pass_pending",false)) or passed
 		if traffic_pack_enabled:result[id].states[TrafficPack.KEY]=TrafficPack.settle(c,traffic_observations[id],intents[id],float(result[id].progress),dt)
+		if side_enabled:
+			result[id].states[Side074.KEY]=Side074.settle(id,side_pairs,result,length)
 		if braking_enabled:
 			var observation: Dictionary=intents[id].get(Longitudinal069.KEY,{}).get(Braking0731.KEY,{}).duplicate()
 			if not observation.is_empty(): observation["attack_veto"]=bool(intents[id].get("braking_attack_veto",false))
