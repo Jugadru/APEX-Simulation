@@ -1,4 +1,4 @@
-# APEX Motorsport Manager — Core 2 v0.6.8
+# APEX Motorsport Manager — Core 2 v0.7.3.1
 
 Simulador de gerenciamento de equipes automobilísticas em **Godot 4.7.2**. O jogador administra pilotos, funcionários, estratégia, engenharia e operações; as corridas de 24 carros são simuladas pelo Core 2, com apresentação 2D/3D. Temporada histórica inicial: Fórmula 1 de 2012. O APEX 2 Next Engine continua experimental e separado.
 
@@ -6,30 +6,37 @@ Simulador de gerenciamento de equipes automobilísticas em **Godot 4.7.2**. O jo
 
 | Item | Versão / situação |
 | --- | --- |
-| Código integrado à main | **v0.6.8 — Race Randomness & Simulation Integrity 1.0** |
-| Integração 0.6.8 | [PR #169](https://github.com/Jugadru/APEX-Simulation/pull/169) · `8e9046a0` |
-| FAST 0.6.8 | [PASS](https://github.com/Jugadru/APEX-Simulation/actions/runs/45905916295), 40 testes roteados, 3.344 verificações de RNG |
-| Complemento Living Factory | [PR #170](https://github.com/Jugadru/APEX-Simulation/pull/170) · [FAST PASS 36 checks](https://github.com/Jugadru/APEX-Simulation/actions/runs/45904821800) |
-| Motor esportivo / replay | Core 2, revisão 040 (preservada da 9.21) |
-| Integração dos 11 incrementos | PRs #154–[#164](https://github.com/Jugadru/APEX-Simulation/pull/164) · `841cf72b` |
-| Integração Living Factory | [PR #166](https://github.com/Jugadru/APEX-Simulation/pull/166) · `2abe40cf` |
-| FAST do candidato Living Factory | [PASS](https://github.com/Jugadru/APEX-Simulation/actions/runs/45896250747), 28 testes roteados e 23 verificações novas |
-| Validação específica do incremento 11 | [1.322 verificações PASS](https://github.com/Jugadru/APEX-Simulation/actions/runs/45891658057) |
-| Último binário permanente de teste | [v0.6.6.9.17.4 (pré-release)](https://github.com/Jugadru/APEX-Simulation/releases/tag/v0.6.6.9.17.4) |
-| Última release estável | [v0.6.6.9.9](https://github.com/Jugadru/APEX-Simulation/releases/tag/v0.6.6.9.9) |
+| Versão jogável oficial do código-fonte | **v0.7.3.1 — Braking Intelligence** |
+| Motor esportivo padrão / novos replays | `047_braking_intelligence_v1` |
+| Promoção oficial | [PR #206](https://github.com/Jugadru/APEX-Simulation/pull/206) · `9c7df064788960b56684433f74624feaebb618d2` |
+| FAST pós-promoção | [PASS 46202405024](https://github.com/Jugadru/APEX-Simulation/actions/runs/46202405024) |
+| Preparação de ultrapassagens | v0.7.3 / 046, incorporada ao padrão 047 |
+| Side-by-Side Dynamics v0.7.4 | 048 experimental integrada ([PR #207](https://github.com/Jugadru/APEX-Simulation/pull/207)); não é o padrão |
+| Switchback v0.7.4 | 049 em [PR #208](https://github.com/Jugadru/APEX-Simulation/pull/208); não faz parte da main enquanto a PR estiver aberta |
+| Native Core / 042–045 | Experimentos isolados; não ativados por padrão |
+| Base esportiva integrada verificada | [`9869ca5`](https://github.com/Jugadru/APEX-Simulation/commit/9869ca56399803bf062a5b19940d9968091e7535) · [FAST pós-merge 46273343071 PASS](https://github.com/Jugadru/APEX-Simulation/actions/runs/46273343071) |
 
-A versão integrada não é automaticamente uma release de executáveis. Os resultados acima referem-se aos SHAs testados, não a uma exportação da v0.6.8. FULL, desempenho nativo sustentado e revisão independente da v0.6.8 não comprovados.
+A identificação de versão acompanha a última revisão **oficial**, não a numeração mais alta dos experimentos. Código-fonte integrado não equivale a uma release binária. Confira [GitHub Releases](https://github.com/Jugadru/APEX-Simulation/releases) para executáveis publicados; as releases históricas não contêm automaticamente a física atual.
 
-## O que há de novo — v0.6.8
+## Evolução esportiva recente
+
+- **v0.6.9 / 041:** [física longitudinal](docs/APEX_069_LONGITUDINAL_PHYSICS.md) com aceleração e frenagem finitas; incorporada à 047.
+- **v0.7.0–0.7.2 / 042–045:** [câmbio](docs/APEX_070_POWERTRAIN.md), [massa/combustível](docs/APEX_0701_FUEL_MASS.md), [aderência](docs/APEX_071_TYRE_GRIP.md) e [dinâmica veicular](docs/APEX_072_VEHICLE_DYNAMICS.md) experimentais; não confundir com funcionalidades ativas.
+- **v0.7.2.1–0.7.2.4:** [pesquisa](docs/APEX_0721_NATIVE_CORE_RESEARCH.md), [GDExtension](docs/APEX_0722_GDEXTENSION_EXPERIMENTAL.md), [benchmark](docs/APEX_0723_NATIVE_CORE_BENCHMARK.md) e [batch nativo](docs/APEX_0724_NATIVE_BATCH_EXPERIMENTAL.md); GDScript permanece oficial.
+- **v0.7.3 / 046:** [Overtaking Preparation](docs/APEX_073_OVERTAKING_PREPARATION.md), observação de ritmo e oportunidade antes de comprometer ataque.
+- **v0.7.3.1 / 047:** [Braking Intelligence](docs/APEX_0731_BRAKING_INTELLIGENCE.md), planejamento individual de frenagem com limites físicos preservados; aprovado e padrão.
+- **v0.7.4 / 048:** [Side-by-Side](docs/APEX_074_SIDE_BY_SIDE.md) integrado experimentalmente; 049 permanece em homologação na PR #208. A v0.7.4 ainda não é uma versão oficial.
+
+## Funcionalidades preservadas — v0.6.8
 
 - Seeds automáticas na preparação e regeneração manual; preservação das seeds de temporada, cenários e replays.
 - Contratos determinísticos centralizados de clima e erro, sequência legada preservada, API independente de eventos futuros (não ativa em novos incidentes).
-- [Contrato técnico e homologação](docs/APEX_068_RANDOMNESS_INTEGRITY.md). Próxima atualização: v0.6.9 — Braking & Acceleration Physics 1.0.
+- [Contrato técnico e homologação](docs/APEX_068_RANDOMNESS_INTEGRITY.md).
 
 ## Funcionalidades preservadas — v0.6.7
 
 - Reserva exclusiva de destino de substituição, proteção de instalação manual, persistência e recuperação de ordens antigas com destino divergente. Sem novo schema ou mudança esportiva.
-- Nova numeração curta: v0.6.7, v0.6.8, v0.6.9, v0.7.0 e seguintes. [Roadmap Unificado 3.0](docs/APEX_ROADMAP_UNIFICADO_3_0.md) conserva todas as funcionalidades e sua ordem; números de versões históricas permanecem imutáveis. A sequência continua em v0.6.9.
+- Nova numeração curta: v0.6.7, v0.6.8, v0.6.9, v0.7.0 e seguintes. [Roadmap Unificado 3.0](docs/APEX_ROADMAP_UNIFICADO_3_0.md) conserva todas as funcionalidades e sua ordem; números de versões históricas permanecem imutáveis. A sequência histórica e o planejamento atualizado estão no roadmap.
 
 ## Funcionalidades preservadas — 9.23
 
@@ -47,21 +54,18 @@ A versão integrada não é automaticamente uma release de executáveis. Os resu
 
 [Notas técnicas, evidências e limitações da 9.22](docs/APEX_RELEASE_v0.6.6.9.22_RACE_ENGINEER.md). FULL/endurance, GPU física, qualidade de áudio real e exportação da 9.22 não foram comprovados por estes testes.
 
-## Downloads e execução
+## Baixar e jogar a versão atual
 
-- **Código-fonte:** [main atual](https://github.com/Jugadru/APEX-Simulation/archive/refs/heads/main.zip); [base de código Living Factory homologada](https://github.com/Jugadru/APEX-Simulation/archive/2abe40cfdd86f161ef2dbe64fb2f12f8fd6f7822.zip) (antes da sincronização do identificador). Não são executáveis.
-- **Pré-release jogável 9.17.4:** [Linux e Windows x86_64, manifesto e hashes](https://github.com/Jugadru/APEX-Simulation/releases/tag/v0.6.6.9.17.4).
-- **Release estável 9.9:** [Linux e Windows x86_64](https://github.com/Jugadru/APEX-Simulation/releases/tag/v0.6.6.9.9).
-- **Todos os downloads:** [GitHub Releases](https://github.com/Jugadru/APEX-Simulation/releases). Para gerar uma prévia atual, consulte [exportação PC via CI](docs/EXPORTACAO_PC_CI.md); exportação é opcional e não equivale a publicação.
+**Código-fonte (recomendado para jogar a versão integrada):** [baixar ZIP da main](https://github.com/Jugadru/APEX-Simulation/archive/refs/heads/main.zip). Para uma referência esportiva imutável, [ZIP do merge 048 com padrão 047](https://github.com/Jugadru/APEX-Simulation/archive/9869ca56399803bf062a5b19940d9968091e7535.zip) — este snapshot antecede a atualização de identificação e ainda exibe v0.6.8.
 
-Extraia o ZIP específico do seu sistema e mantenha o executável e o arquivo `.pck` juntos. No Linux, se necessário, execute `chmod +x APEX_Motorsport_Manager.x86_64`. No Windows, abra `APEX_Motorsport_Manager.exe`. A exportação cruzada não prova execução nativa ou FPS no computador do jogador.
+1. Extraia **todo** o ZIP em uma pasta nova; não copie somente `project.godot` nem misture arquivos de versões antigas.
+2. Instale/abra Godot **4.7.2**, importe `project.godot` da pasta extraída, aguarde a importação e pressione **F5**.
+3. No Linux Mint, também é possível executar `sh linux/run_apex.sh` ou `GODOT_BIN=/caminho/para/godot sh linux/run_apex.sh`. Para GPU sem Vulkan, utilize `sh linux/run_apex_compatibility.sh`.
+4. Faça backup dos saves e replays antes da troca. O diretório de usuário continua `APEX_0650_SOUL_STAFF` (Linux: normalmente `~/.local/share/APEX_0650_SOUL_STAFF`; Windows: normalmente `%APPDATA%\\APEX_0650_SOUL_STAFF`, sujeito às variáveis de ambiente). Não apague os dados antigos.
 
-## Abrir o jogo
+Para atualização de um clone Git limpo, execute `git switch main` e `git pull --ff-only`, depois importe/execute no Godot. Não descarte alterações locais.
 
-1. Instale Godot **4.7.2**.
-2. Importe [project.godot](project.godot), aguarde a importação e pressione F5.
-3. No Linux, use `./linux/run_apex.sh` ou informe o binário local com `GODOT_BIN=/caminho/para/godot`. Para o renderer Compatibility, use `./linux/run_apex_compatibility.sh`.
-4. Faça backup de saves e replays antes de trocar de versão. O diretório de usuário estável permanece `APEX_0650_SOUL_STAFF`.
+**Executáveis:** as [releases históricas](https://github.com/Jugadru/APEX-Simulation/releases) não são builds da versão atual. Para gerar uma build PC atual, siga [exportação Linux e Windows via CI](docs/EXPORTACAO_PC_CI.md). Mantenha executável e `.pck` juntos após extrair. Uma exportação bem-sucedida não prova FPS, GPU ou funcionamento em todo hardware.
 
 ## Evolução recente
 
