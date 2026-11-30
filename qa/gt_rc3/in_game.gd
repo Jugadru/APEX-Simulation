@@ -4,6 +4,7 @@ extends SceneTree
 const GTPreview = preload("res://scripts/presentation/gt_rc3_preview.gd")
 const C02Preview = preload("res://scripts/presentation/monoposto_2012_c02_preview.gd")
 const M01Preview = preload("res://scripts/presentation/monoposto_moderno_m01_preview.gd")
+const E04Preview = preload("res://scripts/presentation/endurance_e04_preview.gd")
 const Replay = preload("res://scripts/core/race_replay_0660.gd")
 const Codec = preload("res://scripts/core/race_state_codec_0660.gd")
 const SEED := 660
@@ -60,9 +61,14 @@ func _check_model(host: Node, model: Node3D) -> Dictionary:
 		func(variant): return variant.find_children("*", "MeshInstance3D", true, false).size())}
 
 
-func _check_openwheel_imports(preview_scenes: Array[PackedScene], modern: bool) -> Dictionary:
+func _check_imports(preview_scenes: Array[PackedScene], mode: String) -> Dictionary:
+	var modern := mode == "m01"
+	var endurance := mode == "e04"
 	var directory := M01Preview.M01_DIR if modern else C02Preview.C02_DIR
 	var asset := "monoposto-moderno" if modern else "monoposto-2012"
+	if endurance:
+		directory = E04Preview.E04_DIR
+		asset = "endurance"
 	var contract: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(
 		directory + "legacy-%s-contract.json" % asset))
 	var counts: Array[int] = []
@@ -79,8 +85,9 @@ func _check_openwheel_imports(preview_scenes: Array[PackedScene], modern: bool) 
 			var rest := Transform3D(Basis(Quaternion(q[0], q[1], q[2], q[3]).normalized()),
 				Vector3(t[0], t[1], t[2]))
 			_check(part.transform.is_equal_approx(rest), "Historical transform " + part_name)
-		var flap := variant.get_node("DRS_Flap") as MeshInstance3D
-		_check(flap != null and flap.position.distance_to((Vector3(0, 1.01, 2.235) if modern else Vector3(0, 1, 2.22))) < .00001, "DRS pivot")
+		if not endurance:
+			var flap := variant.get_node("DRS_Flap") as MeshInstance3D
+			_check(flap != null and flap.position.distance_to((Vector3(0, 1.01, 2.235) if modern else Vector3(0, 1, 2.22))) < .00001, "DRS pivot")
 		var triangles := 0
 		for item: MeshInstance3D in variant.find_children("*", "MeshInstance3D", true, false):
 			for index in item.mesh.get_surface_count():
@@ -91,8 +98,10 @@ func _check_openwheel_imports(preview_scenes: Array[PackedScene], modern: bool) 
 				triangles += int(item.mesh.surface_get_array_index_len(index) / 3.0)
 		counts.append(triangles)
 		variant.free()
-	_check(counts == ([15912,12112,8364,5320] if modern else [15724,11812,7320,4340]),
-		"Exact open-wheel triangle distribution")
+	var expected := [15912,12112,8364,5320] if modern else [15724,11812,7320,4340]
+	if endurance:
+		expected = [13160,9440,5900,3448]
+	_check(counts == expected, "Exact triangle distribution")
 	return {"historical_pivots_per_lod": contract.nodes.size(), "triangles": counts}
 
 
@@ -224,7 +233,7 @@ func _run() -> void:
 	var out := args[0]
 	var code := args[1]
 	var mode := args[2]
-	var use_preview := mode in ["rc3", "c02", "m01"]
+	var use_preview := mode in ["rc3", "c02", "m01", "e04"]
 	var capture := "--capture" in args
 	var host := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(host)
@@ -267,7 +276,7 @@ func _run() -> void:
 		preview_count += int(car is GTPreview)
 		if car is GTPreview:
 			_check((car is C02Preview) == (mode in ["c02", "m01"]) and
-				(car is M01Preview) == (mode == "m01"), "Expected exact preview type")
+				(car is M01Preview) == (mode == "m01") and (car is E04Preview) == (mode == "e04"), "Expected exact preview type")
 	_check(preview_count == (24 if use_preview else 0), "Expected preview or original live models")
 	var details := {}
 	var model := cars.get(host.focused_id) as Node3D
@@ -277,8 +286,9 @@ func _run() -> void:
 		evidence = await _capture(host, out, mode)
 	if model is GTPreview:
 		details = _check_model(host, model)
+	if model is C02Preview or model is E04Preview:
+		details["asset_contract"] = _check_imports(host.world_view.preview_scenes, mode)
 	if model is C02Preview:
-		details["asset_contract"] = _check_openwheel_imports(host.world_view.preview_scenes, mode == "m01")
 		details["drs_and_upright"] = _check_c02_visual_state(host, model)
 	_check(original_state == snapshot and Codec.sporting_hash(host.race, replay.policy) == snapshot,
 		"Visual operations preserve sporting state")

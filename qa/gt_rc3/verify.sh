@@ -3,7 +3,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 project="$(realpath "$here/../..")"
 if [[ $# -lt 2 || $# -gt 3 ]]; then
-    echo "Uso: $0 /caminho/godot /diretorio/de/evidencias [rc3|c02|m01]" >&2
+    echo "Uso: $0 /caminho/godot /diretorio/de/evidencias [rc3|c02|m01|e04]" >&2
     exit 2
 fi
 engine="$(realpath "$1")"
@@ -16,6 +16,7 @@ case "$candidate" in
     rc3) preview_flag=--gt-rc3-preview; staging_dir=qa/gt_rc3/local_assets ;;
     c02) preview_flag=--monoposto-2012-c02-preview; staging_dir=qa/monoposto_2012_c02/local_assets ;;
     m01) preview_flag=--monoposto-moderno-m01-preview; staging_dir=qa/monoposto_moderno_m01/local_assets ;;
+    e04) preview_flag=--endurance-e04-preview; staging_dir=qa/endurance_e04/local_assets ;;
     *) echo "Modo inválido: $candidate" >&2; exit 2 ;;
 esac
 
