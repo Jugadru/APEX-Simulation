@@ -10,6 +10,9 @@ var pose_anchors: Dictionary = {}
 var visual_lanes: Dictionary = {}
 
 const CarModelScript = preload("res://scripts/car_model_3d.gd")
+const GTPreview = preload("res://scripts/presentation/gt_rc3_preview.gd")
+var gt_preview_scenes: Array[PackedScene] = []
+var gt_preview_ember: Texture2D
 const PitComplexScript = preload("res://scripts/pit_complex_3d.gd")
 const CircuitSceneryScript = preload("res://scripts/apex_circuit_scenery_0628.gd")
 const CircuitDetailScript = preload("res://scripts/apex_circuit_detail_0629.gd")
@@ -53,6 +56,10 @@ var camera_look_target: Vector3 = Vector3.ZERO
 var free_camera_offset: Vector3 = Vector3(0.0, 110.0, 90.0)
 
 func _ready() -> void:
+	if "--gt-rc3-preview" in OS.get_cmdline_user_args():
+		gt_preview_scenes = GTPreview.load_scenes()
+		if not gt_preview_scenes.is_empty():
+			gt_preview_ember = load(GTPreview.ASSET_DIR + "livery-ember.png") as Texture2D
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		get_viewport().use_taa = true
 	# Separate sub-viewport world with its own ambient and directional light.
@@ -804,7 +811,11 @@ func _box(parent: Node3D, dims: Vector3, offset: Vector3, material: StandardMate
 	return m
 
 func _create_car(color_hex: String, team: String, number: int) -> Node3D:
-	var model: Node3D = CarModelScript.new(color_hex, team, number)
+	var model: Node3D
+	if gt_preview_scenes.is_empty():
+		model = CarModelScript.new(color_hex, team, number)
+	else:
+		model = GTPreview.new(color_hex, team, number, gt_preview_scenes, gt_preview_ember)
 	model.scale = Vector3.ONE * 0.78
 	car_root.add_child(model)
 	models_created += 1

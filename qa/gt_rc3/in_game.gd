@@ -1,0 +1,161 @@
+extends SceneTree
+## Drives the real main scene and compares its sporting history with the normal vehicle path.
+
+const GTPreview = preload("res://scripts/presentation/gt_rc3_preview.gd")
+const Replay = preload("res://scripts/core/race_replay_0660.gd")
+const Codec = preload("res://scripts/core/race_state_codec_0660.gd")
+const SEED := 660
+const FRAMES := 540
+const STEP := 1.0 / 30.0
+var errors: Array[String] = []
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _check(ok: bool, label: String) -> void:
+	if not ok:
+		errors.append(label)
+
+
+func _check_model(host: Node, model: Node3D) -> Dictionary:
+	var preview := model as GTPreview
+	var active := host.world_view.camera_3d as Camera3D
+	var initial := active.global_transform
+	var observations: Array[int] = []
+	for distance in [0.0, 19.0, 20.0, 31.0, 32.0, 45.0, 47.0, 44.0, 43.0, 28.0, 16.0, 100.0, 0.0]:
+		active.global_position = model.global_position + Vector3.UP * float(distance)
+		preview._process(0.0)
+		observations.append(preview.level)
+		var visible := 0
+		for variant in preview.levels:
+			visible += int(variant.visible)
+		_check(visible == 1, "Exactly one locally visible explicit LOD")
+	active.global_transform = initial
+	_check(observations == [0,0,1,1,2,2,3,3,2,1,0,3,0], "LOD hysteresis and teleport")
+	var before := preview.wheel_spins[0].transform
+	var front_basis := preview.wheel_spins[0].basis.y
+	var rear_basis := preview.wheel_spins[2].basis.y
+	preview.update_motion(.42, .23, .10)
+	_check(preview.wheel_spins[0].transform != before, "Wheel spin and travel")
+	_check(preview.wheel_spins[0].basis.y.distance_to(front_basis) > 0.001, "Front steers")
+	_check(preview.wheel_spins[2].basis.y.distance_to(rear_basis) < 0.0001, "Rear axle stays straight")
+	var pose := preview.wheel_spins[0].transform
+	preview.update_lod(60.0)
+	_check(preview.wheel_spins[0].transform.is_equal_approx(pose), "Wheel pose survives LOD swap")
+	preview.set_tire_compound("Chuva")
+	_check(preview.rubber[0].albedo_color == preview.rubber.back().albedo_color, "Tire update through all LODs")
+	preview.set_pit_wheel_swap(.52, .40, .70)
+	_check(not preview.wheel_spins[0].visible, "Wheels hidden during service window")
+	preview.update_lod(0.0)
+	_check(not preview.wheel_spins[0].visible, "Wheel service persists across LOD")
+	preview.set_pit_wheel_swap(-1.0, .40, .70)
+	_check(preview.wheel_spins[0].visible, "Wheels return after service")
+	_check(preview.get_node_or_null("FocusDisc") != null and preview.get_node_or_null("NumberTag") != null,
+		"Selection markers preserve the Track3D contract")
+	return {"levels": observations, "meshes_by_lod": preview.levels.map(
+		func(variant): return variant.find_children("*", "MeshInstance3D", true, false).size())}
+
+
+func _capture(host: Node, output: String, mode: String) -> Dictionary:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var camera := host.world_view.camera_3d as Camera3D
+	var model := host.world_view.live_cars[host.focused_id] as Node3D
+	var basis := model.global_transform.basis.orthonormalized()
+	camera.global_position = model.global_position + basis * Vector3(6.0, 3.6, -8.8)
+	camera.look_at(model.global_position + Vector3.UP * .52)
+	if model is GTPreview:
+		model.update_lod(camera.global_position.distance_to(model.global_position))
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	var stem := RenderingServer.get_current_rendering_method() + "-" + mode
+	_check(image.save_png(output.path_join("captures/" + stem + ".png")) == OK, "Root screenshot")
+	_check(host.world_viewport.get_texture().get_image().save_png(
+		output.path_join("captures/" + stem + "-track.png")) == OK, "Track viewport screenshot")
+	var timings: Array[float] = []
+	var last := Time.get_ticks_usec()
+	for i in 160:
+		await RenderingServer.frame_post_draw
+		var now := Time.get_ticks_usec()
+		if i >= 40:
+			timings.append((now-last)/1000.0)
+		last = now
+	var sorted := timings.duplicate()
+	sorted.sort()
+	return {"resolution": [image.get_width(),image.get_height()], "frames": timings,
+		"p50_ms": (sorted[59]+sorted[60])/2.0, "p95_ms": sorted[113],
+		"adapter": RenderingServer.get_video_adapter_name(), "vsync": DisplayServer.window_get_vsync_mode(),
+		"renderer": RenderingServer.get_current_rendering_method()}
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() < 3:
+		quit(2)
+		return
+	var out := args[0]
+	var code := args[1]
+	var mode := args[2]
+	var use_gt := mode == "rc3"
+	var capture := "--capture" in args
+	var host := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(host)
+	host.set_process(false)
+	await process_frame
+	var track_index := -1
+	for i in host.season_tracks.size():
+		if host.season_tracks[i].get("code") == code:
+			track_index = i
+			break
+	if track_index < 0:
+		push_error("Missing historic circuit " + code)
+		quit(2)
+		return
+	host.selected_track_index = track_index
+	host.seed_picker.value = SEED
+	host._start_race()
+	host._change_visual_setting(2)
+	host.race_hud_0620._change_hud_mode(1)
+	host.race.running = true
+	for i in FRAMES:
+		host._process(STEP)
+		if capture and i % 40 == 0:
+			await process_frame
+	var replay = host.replay_session
+	var hashes: Array = Array(replay.hashes)
+	var snapshot: String = Codec.sporting_hash(host.race, replay.policy)
+	var archive: Dictionary = replay.export_data()
+	var playback = Replay.new()
+	_check(playback.load_data(archive), "Load recorded replay")
+	_check(playback.seek(replay.tick / 2), "Seek to middle")
+	_check(playback.seek(replay.tick), "Seek to live tick")
+	_check(playback.first_divergence == -1 and Codec.sporting_hash(playback.race, playback.policy) == snapshot,
+		"Replay sporting hash")
+	_check(host.render_mode == 1 and host.world_viewport.own_world_3d, "Real game 3D mode")
+	var cars: Dictionary = host.world_view.live_cars
+	_check(cars.size() == 24 and hashes.size() > 70, "24 cars and at least 71 real ticks")
+	var preview_count := 0
+	for car in cars.values():
+		preview_count += int(car is GTPreview)
+	_check(preview_count == (24 if use_gt else 0), "Expected preview or original live models")
+	var details := {}
+	var model := cars.get(host.focused_id) as Node3D
+	if model is GTPreview:
+		details = _check_model(host, model)
+	var original_state: String = Codec.sporting_hash(host.race, replay.policy)
+	var evidence := {}
+	if capture and model:
+		evidence = await _capture(host, out, mode)
+	_check(original_state == snapshot and Codec.sporting_hash(host.race, replay.policy) == snapshot,
+		"Visual operations preserve sporting state")
+	var filename := "%s-%s%s.json" % [code, mode, "-" + evidence.get("renderer", "") if capture else ""]
+	var file := FileAccess.open(out.path_join("reports/" + filename), FileAccess.WRITE)
+	file.store_string(JSON.stringify({"status": "PASS" if errors.is_empty() else "FAIL",
+		"seed": SEED, "circuit": code, "cars": cars.size(), "preview_cars": preview_count,
+		"ticks": replay.tick, "hashes": hashes, "sporting_hash": snapshot, "lod_proof": details,
+		"capture": evidence, "issues": errors}, "  ") + "\n")
+	for error in errors:
+		push_error(error)
+	quit(0 if errors.is_empty() else 1)
