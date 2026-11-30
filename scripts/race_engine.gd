@@ -64,8 +64,6 @@ var traffic_hotfix_enabled: bool = true
 var merge_traffic_enabled: bool = true
 var command_session: WeakRef
 var space_profile: Dictionary = {}
-# Optional external observer, never serialized or consulted for movement.
-var switchback_diagnostics: Dictionary = {}
 # Session-only replay compatibility: older sporting traces use pre-9.3 traffic logic.
 var driver_traffic_enabled: bool = true
 # Excluded from checkpoints; old replays must keep their Soul 2.0 sporting rules.
@@ -922,7 +920,7 @@ func _advance(dt: float) -> void:
 		pace_metrics[int(old_car["id"])] = metrics
 	if Perf.enabled: Perf.end(&"race.pace_thermal_drs_kers",perf_pace)
 	var perf_space := Perf.begin() if Perf.enabled else 0
-	var space_plan := RaceSpace.plan(old_order,pace_metrics,dt,track,space_profile,current_weather,driver_traffic_enabled,driver_soul3_enabled,overtaking_rules,competitive_rules,clock,merge_rules,traffic_hotfix_rules,following_rules,completion_rules,independent_rules,aero_wake_rules,corrected_wake_rules,stability_rules,wet_line_rules,coordination_rules,corner_battle_rules,traffic_intelligence_rules,traffic_pack_rules,preparation_rules,braking_rules,side_rules,switch_rules,switchback_diagnostics)
+	var space_plan := RaceSpace.plan(old_order,pace_metrics,dt,track,space_profile,current_weather,driver_traffic_enabled,driver_soul3_enabled,overtaking_rules,competitive_rules,clock,merge_rules,traffic_hotfix_rules,following_rules,completion_rules,independent_rules,aero_wake_rules,corrected_wake_rules,stability_rules,wet_line_rules,coordination_rules,corner_battle_rules,traffic_intelligence_rules,traffic_pack_rules,preparation_rules,braking_rules,side_rules,switch_rules,get_meta(&"switchback_diagnostics",{}) if switch_rules else {})
 	if Perf.enabled: Perf.end(&"race.overtaking",perf_space)
 	var defenders: Dictionary = {}
 	var released_pit_positions: Array = []

@@ -67,7 +67,7 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 						trace_start=tick
 						trace_rows=[]
 						break
-			race.switchback_diagnostics={"target_id":trace_id} if trace_id>=0 else {}
+			race.set_meta(&"switchback_diagnostics",{"target_id":trace_id} if trace_id>=0 else {})
 		var start: int = Time.get_ticks_usec()
 		if not session.step_tick():
 			check(false,"tick rejected");break
@@ -80,7 +80,7 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 		var current: Dictionary={}
 		for car in race.cars: current[int(car.id)]=car
 		if trace_enabled and trace_id>=0 and current.has(trace_id) and current.has(trace_rival):
-			var diag: Dictionary=race.switchback_diagnostics
+			var diag: Dictionary=race.get_meta(&"switchback_diagnostics",{})
 			var own: Dictionary=current[trace_id]
 			var rival: Dictionary=current[trace_rival]
 			var cut_now: Dictionary=own.get(S.KEY,{})
@@ -189,7 +189,7 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 				check(false,"manual V21 lost");break
 			if bool(player.finished) or lap>21: break
 	if trace_enabled:
-		race.switchback_diagnostics={}
+		race.remove_meta(&"switchback_diagnostics")
 		print("SWITCH074_NATURAL_TRACE ",JSON.stringify({"counts":trace_counts,"samples":trace_samples,"coverage":"one selected post-center episode at a time; first 12 completed traces, no claim of exhaustive sampling"}))
 	var attempts: int=0
 	var passes: int=0
