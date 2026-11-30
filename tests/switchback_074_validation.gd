@@ -52,6 +52,7 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 	var trace_counts: Dictionary={}
 	var trace_rows: Array=[]
 	var trace_samples: Array=[]
+	var matched_rows: Array=[]
 	var trace_enabled: bool=OS.get_environment("APEX_SWITCH074_TRACK")=="JPN" and OS.get_environment("APEX_SWITCH074_MODE")=="full" and session.recorded_simulation_revision==Replay.SWITCHBACK_EXPERIMENTAL_SIMULATION_REVISION
 	for tick in range(ticks):
 		if race.finished: break
@@ -67,7 +68,7 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 						trace_start=tick
 						trace_rows=[]
 						break
-			race.set_meta(&"switchback_diagnostics",{"target_id":trace_id} if trace_id>=0 else {})
+			race.set_meta(&"switchback_diagnostics",{"target_id":trace_id,"rival_id_expected":trace_rival,"counterfactual":matched_rows.size()<180 and tick%5==0} if trace_id>=0 else {})
 		var start: int = Time.get_ticks_usec()
 		if not session.step_tick():
 			check(false,"tick rejected");break
@@ -84,6 +85,8 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 			var own: Dictionary=current[trace_id]
 			var rival: Dictionary=current[trace_rival]
 			var cut_now: Dictionary=own.get(S.KEY,{})
+			if diag.has("matched_tick") and not diag.matched_tick.is_empty():
+				matched_rows.append({"tick":tick,"driver":trace_id,"rival":trace_rival,"prior_gap_units":(float(before[trace_id].progress)-float(before[trace_rival].progress))*float(race.space_profile.length),"prior_phase":before[trace_id].get(S.KEY,{}).get("phase",""),"arms":diag.matched_tick.duplicate(true)})
 			var why: String=str(diag.get("exit_evidence_reason","no_tactical_target"))
 			trace_counts[why]=int(trace_counts.get(why,0))+1
 			var prep: Dictionary=diag.get("preparation",{})
@@ -191,6 +194,7 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 	if trace_enabled:
 		race.remove_meta(&"switchback_diagnostics")
 		print("SWITCH074_NATURAL_TRACE ",JSON.stringify({"counts":trace_counts,"samples":trace_samples,"coverage":"one selected post-center episode at a time; first 12 completed traces, no claim of exhaustive sampling"}))
+		print("SWITCH074_MATCHED_TICKS ",JSON.stringify({"samples":matched_rows,"coverage":"every fifth tick of selected post-center episodes; at most 180; same frozen inputs; one tick only, not an enduring causal pass"}))
 	var attempts: int=0
 	var passes: int=0
 	var finished: int=0

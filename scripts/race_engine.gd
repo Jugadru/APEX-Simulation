@@ -920,7 +920,26 @@ func _advance(dt: float) -> void:
 		pace_metrics[int(old_car["id"])] = metrics
 	if Perf.enabled: Perf.end(&"race.pace_thermal_drs_kers",perf_pace)
 	var perf_space := Perf.begin() if Perf.enabled else 0
-	var space_plan := RaceSpace.plan(old_order,pace_metrics,dt,track,space_profile,current_weather,driver_traffic_enabled,driver_soul3_enabled,overtaking_rules,competitive_rules,clock,merge_rules,traffic_hotfix_rules,following_rules,completion_rules,independent_rules,aero_wake_rules,corrected_wake_rules,stability_rules,wet_line_rules,coordination_rules,corner_battle_rules,traffic_intelligence_rules,traffic_pack_rules,preparation_rules,braking_rules,side_rules,switch_rules,get_meta(&"switchback_diagnostics",{}) if switch_rules else {})
+	var switch_diagnostic: Dictionary=get_meta(&"switchback_diagnostics",{}) if switch_rules else {}
+	# Test-only matched-state counterfactual. Copy every input before the
+	# authoritative call; the disabled proposal is discarded, never applied.
+	var shadow_inputs: Array=[]
+	if bool(switch_diagnostic.get("counterfactual",false)):
+		shadow_inputs=[old_order.duplicate(true),pace_metrics.duplicate(true),track.duplicate(true),space_profile.duplicate(true),current_weather.duplicate(true)]
+	var space_plan := RaceSpace.plan(old_order,pace_metrics,dt,track,space_profile,current_weather,driver_traffic_enabled,driver_soul3_enabled,overtaking_rules,competitive_rules,clock,merge_rules,traffic_hotfix_rules,following_rules,completion_rules,independent_rules,aero_wake_rules,corrected_wake_rules,stability_rules,wet_line_rules,coordination_rules,corner_battle_rules,traffic_intelligence_rules,traffic_pack_rules,preparation_rules,braking_rules,side_rules,switch_rules,switch_diagnostic)
+	if not shadow_inputs.is_empty():
+		var shadow_plan: Dictionary = RaceSpace.plan(shadow_inputs[0],shadow_inputs[1],dt,shadow_inputs[2],shadow_inputs[3],shadow_inputs[4],driver_traffic_enabled,driver_soul3_enabled,overtaking_rules,competitive_rules,clock,merge_rules,traffic_hotfix_rules,following_rules,completion_rules,independent_rules,aero_wake_rules,corrected_wake_rules,stability_rules,wet_line_rules,coordination_rules,corner_battle_rules,traffic_intelligence_rules,traffic_pack_rules,preparation_rules,braking_rules,side_rules,false)
+		var comparison: Dictionary={}
+		for actor_id in [int(switch_diagnostic.get("target_id",-1)),int(switch_diagnostic.get("rival_id_expected",-1))]:
+			if not space_plan.has(actor_id) or not shadow_plan.has(actor_id): continue
+			var arms: Dictionary={}
+			for arm in ["enabled","disabled"]:
+				var output: Dictionary=space_plan[actor_id] if arm=="enabled" else shadow_plan[actor_id]
+				var state: Dictionary=output.states
+				var traffic: Dictionary=state.get(TrafficPack09201.KEY,{})
+				arms[arm]={"progress":output.progress,"lane":state.race_lane,"mps":state.get(Longitudinal069.KEY,0.0),"combat":state.combat_state,"target":state.combat_target_id,"blocked":state.race_space_blocked,"wake":state.get("aero_wake_032",{}).duplicate(true),"lift":traffic.get("lift",0.0),"traffic_reason":traffic.get("reason",""),"braking":state.get(Braking0731.KEY,{}).duplicate(true)}
+			comparison[str(actor_id)]=arms
+		switch_diagnostic["matched_tick"]=comparison
 	if Perf.enabled: Perf.end(&"race.overtaking",perf_space)
 	var defenders: Dictionary = {}
 	var released_pit_positions: Array = []

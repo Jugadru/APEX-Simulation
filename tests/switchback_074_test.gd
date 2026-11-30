@@ -311,15 +311,25 @@ func run() -> void:
 		sessions.append(session)
 	var observed: int=0
 	var moved: int=0
+	var shadow_samples: int=0
 	for tick in range(650):
+		if tick>=150 and tick%10==0:
+			sessions[0].race.set_meta(&"switchback_diagnostics",{"target_id":1,"rival_id_expected":2,"counterfactual":true})
+		else:
+			sessions[0].race.remove_meta(&"switchback_diagnostics")
 		for session in sessions:
 			if not session.step_tick(): check(false,"tick rejected")
+		if sessions[0].race.has_meta(&"switchback_diagnostics"):
+			var observer: Dictionary=sessions[0].race.get_meta(&"switchback_diagnostics")
+			if observer.has("matched_tick") and not observer.matched_tick.is_empty(): shadow_samples+=1
 		for c in sessions[0].race.cars:
 			var p: Dictionary=c.get(S.KEY,{})
 			if not p.is_empty():
 				observed+=1
 				if bool(p.get("effective_cross",false)): moved+=1
 		for c in sessions[2].race.cars: check(not c.has(S.KEY),"048 state unchanged")
+	sessions[0].race.remove_meta(&"switchback_diagnostics")
+	check(shadow_samples>0,"matched-state observer executed on live race")
 	var expected: String=Codec.sporting_hash(sessions[0].race,sessions[0].policy)
 	check(expected==Codec.sporting_hash(sessions[1].race,sessions[1].policy),"049 record/live")
 	var archive=Replay.new()
