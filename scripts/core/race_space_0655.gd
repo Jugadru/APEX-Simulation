@@ -372,11 +372,18 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 		if trace_target: diagnostics["nominal_advantage_s"]=advantage
 		if switch_enabled:
 			var switch_limit: float=minf(float(lane_here[id]),float(lane_ahead[rival]))
-			var observed_advantage: float=Switch074.exit_advantage(c,ahead,metrics[id],gap,switch_limit,bool(narrowing.get(id,false)) or bool(narrowing.get(rival,false)),order,length,float(track.get("lap_km",0.0))*1000.0,weather,advantage)
+			var observed_advantage: float=Switch074.exit_advantage(c,ahead,metrics[id],gap,switch_limit,bool(narrowing.get(id,false)) or bool(narrowing.get(rival,false)),order,length,float(track.get("lap_km",0.0))*1000.0,weather,advantage,diagnostics if trace_target else {})
 			if observed_advantage>advantage:
 				a["switch_exit_evidence"]=observed_advantage
 				advantage=observed_advantage
-		if trace_target: diagnostics["decision_advantage_s"]=advantage
+		if trace_target:
+			diagnostics["decision_advantage_s"]=advantage
+			diagnostics["rival_id"]=rival
+			diagnostics["gap_units"]=gap
+			diagnostics["own_limit"]=lane_here[id]
+			diagnostics["rival_ahead_limit"]=lane_ahead[rival]
+			diagnostics["nominal_own_target_s"]=metrics[id].target
+			diagnostics["nominal_rival_target_s"]=metrics[rival].target
 		a.target = rival
 		a.state = "closing"
 		var previous_target: int = int(c.get("combat_target_id", -1))
@@ -778,6 +785,7 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 		var id := int(c.id)
 		var target := int(result[id].states.combat_target_id)
 		if switch_enabled and int(diagnostics.get("target_id",-1))==id:
+			diagnostics["coordination_reason"]=intents[id].get("coordination_reason","")
 			var physical: Dictionary=intents[id].get(Longitudinal069.KEY,{})
 			diagnostics["proposal"]={"speed_mps":physical.get("speed_mps",-1.0),"distance_m":physical.get("distance_m",-1.0),"pace_s":intents[id].pace,"next":intents[id].next,"actual":result[id].progress,"wanted_lane":intents[id].next_lane,"actual_lane":result[id].states.race_lane,"state":intents[id].state,"target":target}
 		var passed := false

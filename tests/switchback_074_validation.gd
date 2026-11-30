@@ -45,10 +45,29 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 	var rapid: int = 0
 	var last_dir: Dictionary = {}
 	var last_tick: Dictionary = {}
+	# One bounded observed episode at a time, no changes to sporting inputs.
+	var trace_id: int=-1
+	var trace_rival: int=-1
+	var trace_start: int=-1
+	var trace_counts: Dictionary={}
+	var trace_rows: Array=[]
+	var trace_samples: Array=[]
+	var trace_enabled: bool=OS.get_environment("APEX_SWITCH074_TRACK")=="JPN" and OS.get_environment("APEX_SWITCH074_MODE")=="full" and session.recorded_simulation_revision==Replay.SWITCHBACK_EXPERIMENTAL_SIMULATION_REVISION
 	for tick in range(ticks):
 		if race.finished: break
 		var before: Dictionary = {}
 		for c in race.cars: before[c.id]=c.duplicate(false)
+		if trace_enabled:
+			if trace_id<0:
+				for actor_id in pending_switch:
+					var episode: Dictionary=pending_switch[actor_id]
+					if bool(episode.center):
+						trace_id=int(actor_id)
+						trace_rival=int(episode.rival)
+						trace_start=tick
+						trace_rows=[]
+						break
+			race.switchback_diagnostics={"target_id":trace_id} if trace_id>=0 else {}
 		var start: int = Time.get_ticks_usec()
 		if not session.step_tick():
 			check(false,"tick rejected");break
@@ -60,6 +79,18 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 		var active: Array = []
 		var current: Dictionary={}
 		for car in race.cars: current[int(car.id)]=car
+		if trace_enabled and trace_id>=0 and current.has(trace_id) and current.has(trace_rival):
+			var diag: Dictionary=race.switchback_diagnostics
+			var own: Dictionary=current[trace_id]
+			var rival: Dictionary=current[trace_rival]
+			var cut_now: Dictionary=own.get(S.KEY,{})
+			var why: String=str(diag.get("exit_evidence_reason","no_tactical_target"))
+			trace_counts[why]=int(trace_counts.get(why,0))+1
+			var prep: Dictionary=diag.get("preparation",{})
+			var final_tactic: Dictionary=diag.get("final_tactic",{})
+			var label: String=why+"|"+str(prep.get("reason",""))+"|"+str(final_tactic.get("commit",false))+"|"+str(cut_now.get("phase",""))+"|"+str(diag.has("voluntary_cap"))+"|"+str(diag.has("swept_cap"))
+			if trace_rows.size()<24 and (trace_rows.is_empty() or str(trace_rows.back().label)!=label or tick%10==0):
+				trace_rows.append({"tick":tick,"label":label,"gap":(float(own.progress)-float(rival.progress))*float(race.space_profile.length),"sep":absf(float(own.race_lane)-float(rival.race_lane)),"own_mps":own.get("longitudinal_069_mps",0.0),"rival_mps":rival.get("longitudinal_069_mps",0.0),"charge":own.get("attack_charge",0.0),"combat":own.get("combat_state",""),"diag":diag.duplicate(true)})
 		for c in race.cars:
 			var id: int=int(c.id)
 			var old: Dictionary=before[id]
@@ -138,6 +169,10 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 				var direction: float=signf(lane_delta)
 				if last_dir.has(id) and float(last_dir[id])!=direction and tick-int(last_tick[id])<=10: rapid+=1
 				last_dir[id]=direction;last_tick[id]=tick
+		if trace_enabled and trace_id>=0 and (not pending_switch.has(trace_id) or tick-trace_start>=75):
+			if trace_samples.size()<12: trace_samples.append({"driver":trace_id,"rival":trace_rival,"start":trace_start,"end":tick,"rows":trace_rows})
+			trace_id=-1
+			trace_rival=-1
 		for i in range(active.size()):
 			for j in range(i+1,active.size()):
 				var gap: float=absf(Merge.relative_gap(float(active[i].progress),float(active[j].progress),float(race.space_profile.length)))
@@ -153,6 +188,9 @@ func drive(session, ticks: int, stop_at_v21: bool=false) -> Dictionary:
 			if tick>=3 and int(player.pit_scheduled_lap)!=21:
 				check(false,"manual V21 lost");break
 			if bool(player.finished) or lap>21: break
+	if trace_enabled:
+		race.switchback_diagnostics={}
+		print("SWITCH074_NATURAL_TRACE ",JSON.stringify({"counts":trace_counts,"samples":trace_samples,"coverage":"one selected post-center episode at a time; first 12 completed traces, no claim of exhaustive sampling"}))
 	var attempts: int=0
 	var passes: int=0
 	var finished: int=0

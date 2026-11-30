@@ -102,37 +102,42 @@ static func safe_corridor(car: Dictionary, rival: Dictionary, order: Array, goal
 # Use actual settled SI velocities ONLY for a transient decision on a
 # physically established cutback exit. Never modify target pace, forces,
 # thresholds, attack charge directly, or any existing safety veto.
-static func exit_advantage(car: Dictionary, rival: Dictionary, metric: Dictionary, gap: float, limit: float, narrow: bool, order: Array, length: float, lap_m: float, weather: Dictionary, nominal: float) -> float:
+static func no_exit_evidence(nominal: float, diagnostic: Dictionary, reason: String) -> float:
+	if not diagnostic.is_empty(): diagnostic["exit_evidence_reason"]=reason
+	return nominal
+
+static func exit_advantage(car: Dictionary, rival: Dictionary, metric: Dictionary, gap: float, limit: float, narrow: bool, order: Array, length: float, lap_m: float, weather: Dictionary, nominal: float, diagnostic: Dictionary = {}) -> float:
 	var p: Dictionary=car.get(KEY,{})
 	var wet: float=clampf(float(weather.get("wetness_factor",0.0)),0.0,1.0)
 	var established: bool=str(p.get("phase",""))=="HANDOFF" and str(car.get("combat_state","")) in ATTACK and int(car.get("combat_target_id",-1))==int(rival.id)
-	if not bool(p.get("center_crossed",false)) or int(p.get("rival",-1))!=int(rival.id): return nominal
+	if not bool(p.get("center_crossed",false)) or int(p.get("rival",-1))!=int(rival.id): return no_exit_evidence(nominal,diagnostic,"no_same_rival_center")
 	if established:
-		if float(p.get("handoff_age_s",INF))>=HANDOFF_MAX_S: return nominal
+		if float(p.get("handoff_age_s",INF))>=HANDOFF_MAX_S: return no_exit_evidence(nominal,diagnostic,"handoff_expired")
 	else:
-		if float(p.get("exit_age_s",INF))>EXIT_MEMORY_S or float(p.get("age_s",INF))>MAX_AGE: return nominal
-	if narrow or wet>=0.65 or gap<=0.0 or gap>30.0 or lap_m<=300.0 or bool(metric.get("driver_error_suppress",false)): return nominal
-	if float(car.get("combat_cooldown",0.0))>0.0: return nominal
+		if float(p.get("exit_age_s",INF))>EXIT_MEMORY_S or float(p.get("age_s",INF))>MAX_AGE: return no_exit_evidence(nominal,diagnostic,"exit_memory_expired")
+	if narrow or wet>=0.65 or gap<=0.0 or gap>30.0 or lap_m<=300.0 or bool(metric.get("driver_error_suppress",false)): return no_exit_evidence(nominal,diagnostic,"weather_geometry_gap_or_error")
+	if float(car.get("combat_cooldown",0.0))>0.0: return no_exit_evidence(nominal,diagnostic,"cooldown")
 	var lane: float=float(car.race_lane)
 	var direction: float=float(p.direction)
 	var other_lane: float=float(rival.race_lane)
-	if direction*lane<=0.0 or absf(lane)>limit: return nominal
-	if float(car.progress)>=float(rival.progress) or float(rival.progress)-float(car.progress)>0.5: return nominal
+	if direction*lane<=0.0 or absf(lane)>limit: return no_exit_evidence(nominal,diagnostic,"lane_or_side")
+	if float(car.progress)>=float(rival.progress) or float(rival.progress)-float(car.progress)>0.5: return no_exit_evidence(nominal,diagnostic,"not_forward_same_lap")
 	var goal: float=exit_goal(direction,other_lane,limit,wet)
-	if is_inf(goal): return nominal
+	if is_inf(goal): return no_exit_evidence(nominal,diagnostic,"no_full_exit_corridor")
 	var separated: bool=direction*(lane-other_lane)>=WIDTH+0.1+0.08*wet
-	if not separated and gap<BODY+2.0+3.0*wet: return nominal
+	if not separated and gap<BODY+2.0+3.0*wet: return no_exit_evidence(nominal,diagnostic,"rear_reserve")
 	var curve: Dictionary=metric.get(L.KEY,{})
-	if curve.is_empty(): return nominal
+	if curve.is_empty(): return no_exit_evidence(nominal,diagnostic,"no_curve")
 	if not established:
-		if float(curve.get("ahead_load",1.0))>float(curve.get("load",0.0))+0.04: return nominal
+		if float(curve.get("ahead_load",1.0))>float(curve.get("load",0.0))+0.04: return no_exit_evidence(nominal,diagnostic,"load_rising")
 		var corner: Dictionary=corner_at(curve)
-		if not corner.is_empty() and not is_equal_approx(float(corner.apex),float(p.apex)): return nominal
-	if not safe_corridor(car,rival,order,lane if separated else goal,length,lap_m,wet,separated): return nominal
+		if not corner.is_empty() and not is_equal_approx(float(corner.apex),float(p.apex)): return no_exit_evidence(nominal,diagnostic,"different_apex")
+	if not safe_corridor(car,rival,order,lane if separated else goal,length,lap_m,wet,separated): return no_exit_evidence(nominal,diagnostic,"forecast_blocked")
 	var own: float=float(car.get(L.KEY,0.0))
 	var other: float=float(rival.get(L.KEY,0.0))
-	if other<10.0 or own-other<MIN_CLOSING_MPS: return nominal
+	if other<10.0 or own-other<MIN_CLOSING_MPS: return no_exit_evidence(nominal,diagnostic,"no_observed_closing")
 	var observed: float=clampf(lap_m/other-lap_m/own,0.0,MAX_OBSERVED_ADVANTAGE_S)
+	if not diagnostic.is_empty(): diagnostic["exit_evidence_reason"]="observed_closing"
 	return maxf(nominal,observed)
 
 # Store only a commitment actually accepted by the existing tactical pipeline.
