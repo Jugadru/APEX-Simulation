@@ -252,8 +252,37 @@ func steering_consistency_fixture() -> void:
 	check(not settled.has("sweep_start_velocity"),"transient controller input excluded from persisted memory")
 	check(not bool(settled.effective_cross),"solver blocked movement cannot count as crossing")
 
+# Preserve the existing global observation limit even if an ordinary
+# attack is accepted late. Never clamp/freeze time or cancel that attack.
+func handoff_age_fixture() -> void:
+	var c: Dictionary=car(1,0.410,1.7)
+	var d: Dictionary=car(2,0.426,-1.6)
+	c[L.KEY]=62.0
+	c.combat_state="duel"
+	c.combat_target_id=2
+	c[S.KEY]={"rival":2,"apex":0.4,"direction":1.0,"center_crossed":true,"exit_age_s":0.2,"age_s":7.8,"phase":"CROSS","entry_lane":-1.6,"defender_entry_lane":1.6,"goal":2.95,"last_delta":0.01,"tail_s":0.0}
+	var intent: Dictionary={"state":"duel","target":2,"goal":2.95,"pace":83.333333}
+	var frozen: PackedByteArray=var_to_bytes([c,intent])
+	var accepted: Dictionary=S.handoff(c,intent,0.2)
+	check(not accepted.is_empty() and is_equal_approx(float(accepted.get("age_s",0.0)),S.MAX_AGE),"late handoff allowed only through original wall-clock boundary")
+	check(var_to_bytes([c,intent])==frozen,"handoff does not mutate source or ordinary attack")
+	if accepted.is_empty(): return
+	c[S.KEY]=accepted
+	check(S.handoff(c,intent,0.2).is_empty(),"late established handoff cannot exceed total memory budget")
+	var diagnostic: Dictionary={"target_id":1}
+	check(S.exit_advantage(c,d,metric(c.progress),16.0,2.95,false,[c,d],1000.0,5000.0,{"wetness_factor":0.0},0.1,diagnostic)==0.1 and str(diagnostic.get("exit_evidence_reason",""))=="handoff_expired","expired handoff supplies no extra decision evidence")
+	check(str(intent.state)=="duel" and float(intent.pace)==83.333333,"ordinary accepted attack remains untouched")
+	c[S.KEY].phase="CROSS"
+	c[S.KEY].age_s=7.9
+	check(S.handoff(c,intent,0.2).is_empty(),"fresh acceptance cannot overflow original memory budget")
+	c[S.KEY].phase="HANDOFF"
+	c[S.KEY].age_s=3.0
+	c[S.KEY].handoff_age_s=8.0
+	check(S.handoff(c,intent,0.2).is_empty(),"independent handoff bound still enforced")
+
 func run() -> void:
 	fixture()
+	handoff_age_fixture()
 	steering_consistency_fixture()
 	sweep_fixture()
 	exit_memory_fixture()

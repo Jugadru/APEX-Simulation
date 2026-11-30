@@ -116,7 +116,7 @@ static func exit_advantage(car: Dictionary, rival: Dictionary, metric: Dictionar
 	var established: bool=str(p.get("phase",""))=="HANDOFF" and str(car.get("combat_state","")) in ATTACK and int(car.get("combat_target_id",-1))==int(rival.id)
 	if not bool(p.get("center_crossed",false)) or int(p.get("rival",-1))!=int(rival.id): return no_exit_evidence(nominal,diagnostic,"no_same_rival_center")
 	if established:
-		if float(p.get("handoff_age_s",INF))>=HANDOFF_MAX_S: return no_exit_evidence(nominal,diagnostic,"handoff_expired")
+		if float(p.get("handoff_age_s",INF))>=HANDOFF_MAX_S or float(p.get("age_s",INF))>=MAX_AGE-0.000001: return no_exit_evidence(nominal,diagnostic,"handoff_expired")
 	else:
 		if float(p.get("exit_age_s",INF))>EXIT_MEMORY_S or float(p.get("age_s",INF))>MAX_AGE: return no_exit_evidence(nominal,diagnostic,"exit_memory_expired")
 	if narrow or wet>=0.65 or gap<=0.0 or gap>30.0 or lap_m<=300.0 or bool(metric.get("driver_error_suppress",false)): return no_exit_evidence(nominal,diagnostic,"weather_geometry_gap_or_error")
@@ -153,14 +153,17 @@ static func handoff(car: Dictionary, intent: Dictionary, dt: float) -> Dictionar
 	var already: bool=str(old.get("phase",""))=="HANDOFF"
 	if not already and (float(old.get("exit_age_s",INF))>EXIT_MEMORY_S or float(old.get("age_s",INF))>MAX_AGE): return {}
 	var age: float=float(old.get("handoff_age_s",0.0))+dt if already else dt
-	if age>HANDOFF_MAX_S: return {}
+	var total_age: float=float(old.get("age_s",INF))+dt
+	# The accepted ordinary attack may continue under its own controller;
+	# the switchback observation cannot outlive its original total budget.
+	if age>HANDOFF_MAX_S or total_age>MAX_AGE+0.000001: return {}
 	var p: Dictionary=old.duplicate()
 	p.phase="HANDOFF"
 	p.reason="ordinary_attack_accepted"
 	p.handoff_age_s=age
 	# Wall-clock age must keep running during an accepted attack, so a
 	# cancellation cannot reopen a stale cutback observation.
-	p.age_s=float(old.get("age_s",0.0))+dt
+	p.age_s=total_age
 	p.exit_age_s=float(old.get("exit_age_s",0.0))+dt
 	p.effective_cross=false
 	p.actual_step=0.0
