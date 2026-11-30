@@ -157,7 +157,8 @@ func handoff_endurance(faster: bool, enabled: bool) -> Dictionary:
 			m.line_ratio=-0.6
 			metrics[int(actor.id)]=m
 		var prev: float=float(c.progress)-float(d.progress)
-		var result: Dictionary=Space.plan(grid,metrics,0.2,track,{"length":1000.0},dry,false,false,true,false,30.0,false,false,true,true,true,false,true,false,false,false,false,false,false,true,true,true,enabled)
+		var diagnosis: Dictionary={"target_id":1}
+		var result: Dictionary=Space.plan(grid,metrics,0.2,track,{"length":1000.0},dry,false,false,true,false,30.0,false,false,true,true,true,false,true,false,false,false,false,false,false,true,true,true,enabled,diagnosis)
 		attacked=attacked or str(result[1].event)=="attack"
 		for actor in grid:
 			var row: Dictionary=result[int(actor.id)]
@@ -170,7 +171,7 @@ func handoff_endurance(faster: bool, enabled: bool) -> Dictionary:
 		var gap: float=(float(c.progress)-float(d.progress))*1000.0
 		var sep: float=absf(float(c.race_lane)-float(d.race_lane))
 		if tick<16 or (phase!=last_phase and trace.size()<30):
-			trace.append({"tick":tick,"gap":gap,"separation":sep,"lane":c.race_lane,"rival_lane":d.race_lane,"own_mps":c.get(L.KEY,0.0),"rival_mps":d.get(L.KEY,0.0),"phase":phase,"reason":cut.get("reason",""),"evidence":cut.get("observed_advantage_s",0.0),"combat":c.combat_state,"target":c.combat_target_id,"charge":c.attack_charge,"preparation":c.get("overtaking_preparation_073",{}),"blocked":c.get("race_space_blocked",false),"event":result[1].event})
+			trace.append({"tick":tick,"gap":gap,"separation":sep,"lane":c.race_lane,"rival_lane":d.race_lane,"own_mps":c.get(L.KEY,0.0),"rival_mps":d.get(L.KEY,0.0),"phase":phase,"reason":cut.get("reason",""),"evidence":cut.get("observed_advantage_s",0.0),"combat":c.combat_state,"target":c.combat_target_id,"charge":c.attack_charge,"preparation":c.get("overtaking_preparation_073",{}),"blocked":c.get("race_space_blocked",false),"event":result[1].event,"diagnosis":diagnosis})
 		last_phase=phase
 		if absf(gap)<S.BODY-0.00001 and sep<S.WIDTH-0.00001: safe=false
 		if prev<=0.0 and gap>0.0 and sep>=S.WIDTH-0.000001: crossed=true
