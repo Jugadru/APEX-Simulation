@@ -12,6 +12,8 @@ var visual_lanes: Dictionary = {}
 const CarModelScript = preload("res://scripts/car_model_3d.gd")
 const GTPreview = preload("res://scripts/presentation/gt_rc3_preview.gd")
 const C02Preview = preload("res://scripts/presentation/monoposto_2012_c02_preview.gd")
+const M01Preview = preload("res://scripts/presentation/monoposto_moderno_m01_preview.gd")
+var use_m01_preview := false
 var preview_scenes: Array[PackedScene] = []
 var preview_ember: Texture2D
 var use_c02_preview := false
@@ -61,8 +63,13 @@ func _ready() -> void:
 	var flags := OS.get_cmdline_user_args()
 	use_c02_preview = "--monoposto-2012-c02-preview" in flags
 	var use_gt_preview := "--gt-rc3-preview" in flags
-	if use_gt_preview and use_c02_preview:
+	use_m01_preview = "--monoposto-moderno-m01-preview" in flags
+	if int(use_gt_preview) + int(use_c02_preview) + int(use_m01_preview) > 1:
 		push_warning("Select one vehicle preview. Using the standard game vehicles.")
+	elif use_m01_preview:
+		preview_scenes = GTPreview.load_staged_scenes(M01Preview.M01_DIR, "apex-monoposto-moderno")
+		if not preview_scenes.is_empty():
+			preview_ember = load(M01Preview.M01_DIR + "livery-ember.png") as Texture2D
 	elif use_c02_preview:
 		preview_scenes = GTPreview.load_staged_scenes(C02Preview.C02_DIR, "apex-monoposto-2012")
 		if not preview_scenes.is_empty():
@@ -825,6 +832,8 @@ func _create_car(color_hex: String, team: String, number: int) -> Node3D:
 	var model: Node3D
 	if preview_scenes.is_empty():
 		model = CarModelScript.new(color_hex, team, number)
+	elif use_m01_preview:
+		model = M01Preview.new(color_hex, team, number, preview_scenes, preview_ember)
 	elif use_c02_preview:
 		model = C02Preview.new(color_hex, team, number, preview_scenes, preview_ember)
 	else:
