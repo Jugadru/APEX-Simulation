@@ -16,18 +16,24 @@ var rubber: Array[StandardMaterial3D] = []
 var level := 0
 var spin_angle := 0.0
 var suspension_travel := 0.0
+var moving_parts: Array
+var wheel_radius: float
 
 
 static func load_scenes() -> Array[PackedScene]:
+	return load_staged_scenes(ASSET_DIR, "apex-gt")
+
+
+static func load_staged_scenes(directory: String, stem: String) -> Array[PackedScene]:
 	var result: Array[PackedScene] = []
 	for index in 4:
-		var path := ASSET_DIR + "apex-gt-lod%d.glb" % index
+		var path := directory + "%s-lod%d.glb" % [stem, index]
 		if not ResourceLoader.exists(path):
-			push_warning("GT RC3 assets unavailable. Run qa/gt_rc3/stage.sh and import the project.")
+			push_warning("Preview assets unavailable: " + path + ". Stage the local asset and import the project.")
 			return []
 		var scene := load(path) as PackedScene
 		if scene == null:
-			push_warning("GT RC3 scene could not be loaded: " + path)
+			push_warning("Preview scene could not be loaded: " + path)
 			return []
 		result.append(scene)
 	return result
@@ -35,6 +41,8 @@ static func load_scenes() -> Array[PackedScene]:
 
 func _init(color_code: String, team: String, number: int, scenes: Array[PackedScene], ember: Texture2D) -> void:
 	super(color_code, team, number)
+	moving_parts = _moving_parts()
+	wheel_radius = _wheel_radius()
 	for scene in scenes:
 		var variant := scene.instantiate() as Node3D
 		add_child(variant)
@@ -43,7 +51,7 @@ func _init(color_code: String, team: String, number: int, scenes: Array[PackedSc
 		_apply_paint(variant, ember if number % 2 == 0 else null)
 		var parts := {}
 		for corner in CORNERS:
-			for prefix in STEER_PARTS:
+			for prefix in moving_parts:
 				var key: String = prefix + "_" + corner
 				var part := variant.get_node(NodePath(key)) as Node3D
 				parts[key] = [part, part.transform]
@@ -53,6 +61,14 @@ func _init(color_code: String, team: String, number: int, scenes: Array[PackedSc
 			rubber.append(material)
 		mechanical.append(parts)
 	_bind_active_wheels()
+
+
+func _moving_parts() -> Array:
+	return STEER_PARTS
+
+
+func _wheel_radius() -> float:
+	return GT_RADIUS
 
 
 func _build_model(number: int) -> void:
@@ -106,7 +122,7 @@ func update_motion(traveled_distance: float, steering: float, delta: float) -> v
 	var rate := 1.0 - exp(-8.0 * delta)
 	steer_value = lerpf(steer_value, clampf(steering, -0.27, 0.27), rate)
 	var distance := maxf(0.0, traveled_distance) / scale.x
-	spin_angle = fposmod(spin_angle - distance / GT_RADIUS, TAU)
+	spin_angle = fposmod(spin_angle - distance / wheel_radius, TAU)
 	driven_meters += distance
 	var travel := 0.009 * sin(driven_meters * 3.5) * clampf(distance / delta / 6.0, 0, 1)
 	suspension_travel = lerpf(suspension_travel, travel, rate)
@@ -123,7 +139,7 @@ func _apply_mechanics() -> void:
 	var parts := mechanical[level]
 	for corner in CORNERS:
 		var steer := Basis(Vector3.UP, steer_value if corner.ends_with("_F") else 0.0)
-		for prefix in STEER_PARTS:
+		for prefix in moving_parts:
 			var key: String = prefix + "_" + corner
 			var part := parts[key][0] as Node3D
 			var rest: Transform3D = parts[key][1]

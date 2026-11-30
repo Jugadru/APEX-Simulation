@@ -2,6 +2,7 @@ extends SceneTree
 ## Drives the real main scene and compares its sporting history with the normal vehicle path.
 
 const GTPreview = preload("res://scripts/presentation/gt_rc3_preview.gd")
+const C02Preview = preload("res://scripts/presentation/monoposto_2012_c02_preview.gd")
 const Replay = preload("res://scripts/core/race_replay_0660.gd")
 const Codec = preload("res://scripts/core/race_state_codec_0660.gd")
 const SEED := 660
@@ -58,6 +59,89 @@ func _check_model(host: Node, model: Node3D) -> Dictionary:
 		func(variant): return variant.find_children("*", "MeshInstance3D", true, false).size())}
 
 
+func _check_c02_imports(preview_scenes: Array[PackedScene]) -> Dictionary:
+	var contract: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(
+		C02Preview.C02_DIR + "legacy-monoposto-2012-contract.json"))
+	var counts: Array[int] = []
+	for scene in preview_scenes:
+		var variant := scene.instantiate() as Node3D
+		for part_name in contract.nodes:
+			var part := variant.get_node_or_null(part_name) as Node3D
+			_check(part != null, "Missing pivot " + part_name)
+			if part == null:
+				continue
+			var node: Dictionary = contract.nodes[part_name]
+			var t: Array = node.position
+			var q: Array = node.rotation
+			var rest := Transform3D(Basis(Quaternion(q[0], q[1], q[2], q[3]).normalized()),
+				Vector3(t[0], t[1], t[2]))
+			_check(part.transform.is_equal_approx(rest), "Historical transform " + part_name)
+		var flap := variant.get_node("DRS_Flap") as MeshInstance3D
+		_check(flap != null and flap.position.distance_to(Vector3(0, 1, 2.22)) < .00001, "DRS pivot")
+		var triangles := 0
+		for item: MeshInstance3D in variant.find_children("*", "MeshInstance3D", true, false):
+			for index in item.mesh.get_surface_count():
+				var raw := RenderingServer.mesh_get_surface(item.mesh.get_rid(), index)
+				_check(raw.get("lods", []).is_empty(), "Import generated implicit LODs")
+				var material := item.mesh.surface_get_material(index) as StandardMaterial3D
+				_check(material.ao_enabled and material.ao_on_uv2 and material.ao_texture != null, "Baked AO on UV2")
+				triangles += int(item.mesh.surface_get_array_index_len(index) / 3.0)
+		counts.append(triangles)
+		variant.free()
+	_check(counts == [15724,11812,7320,4340], "Exact C02 triangle distribution")
+	return {"historical_pivots_per_lod": contract.nodes.size(), "triangles": counts}
+
+
+func _check_c02_visual_state(host: Node, preview: Node3D) -> Dictionary:
+	# Present a copied snapshot through the same Track3D entry point the game uses.
+	var draw: Array = host.presentation.build(host.race.cars, host.selected_team,
+		host.map_view, 0.0, false, -1.0).duplicate(true)
+	var track := host.world_view as Node3D
+	var focus: int = host.focused_id
+	var driver: Dictionary
+	for car in draw:
+		if car.get("id") == focus:
+			driver = car
+			break
+	if driver.is_empty():
+		_check(false, "Focused driver missing from visual snapshot")
+		return {}
+	driver["pit_left"] = 0.0
+	driver["drs_active"] = true
+	preview.update_lod(0.0)
+	track.set_race_cars(draw, focus, 1.0)
+	var angle: float = preview.drs_hinges[0].rotation.x
+	_check(absf(angle - C02Preview.DRS_OPEN) < .001, "Track3D activates DRS")
+	var upright_pose: Transform3D = preview.mechanical[0]["Upright_L_F"][0].transform
+	var hinge_angles: Array[float] = []
+	for distance in [0.0,21.0,33.0,60.0]:
+		preview.update_lod(distance)
+		var hinge := preview.drs_hinges[preview.level] as Node3D
+		hinge_angles.append(hinge.rotation.x)
+		_check(absf(hinge.rotation.x-angle) < .00001, "DRS persists across LOD")
+		_check(preview.mechanical[preview.level]["Upright_L_F"][0].transform.is_equal_approx(upright_pose),
+			"Upright pose persists across LOD")
+	driver["pit_left"] = 1.0
+	driver["pit_phase"] = .52
+	driver["pit_stage"] = "service"
+	track.set_race_cars(draw, focus, 1.0)
+	var pit_angle: float = preview.drs_hinges[preview.level].rotation.x
+	_check(absf(pit_angle) < .001, "Track3D closes the flap in pit even while DRS is set in visual state")
+	var alternate := track.preview_ember as Texture2D
+	var alternate_count := 0
+	var cars: Dictionary = track.live_cars
+	for id in cars:
+		if int(id) % 2 == 0:
+			continue
+		alternate_count += 1
+		for variant in cars[id].levels:
+			for name in C02Preview.PAINT_TARGETS:
+				var part := variant.get_node(name) as MeshInstance3D
+				_check(part.get_active_material(0).albedo_texture == alternate, "C02 alternate livery across LOD")
+	_check(alternate_count == 12, "Alternate livery on half the QA grid")
+	return {"open_angles_rad": hinge_angles, "pit_angle_rad": pit_angle, "alternate_cars": alternate_count}
+
+
 func _capture(host: Node, output: String, mode: String) -> Dictionary:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var camera := host.world_view.camera_3d as Camera3D
@@ -98,7 +182,7 @@ func _run() -> void:
 	var out := args[0]
 	var code := args[1]
 	var mode := args[2]
-	var use_gt := mode == "rc3"
+	var use_preview := mode in ["rc3", "c02"]
 	var capture := "--capture" in args
 	var host := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(host)
@@ -139,15 +223,20 @@ func _run() -> void:
 	var preview_count := 0
 	for car in cars.values():
 		preview_count += int(car is GTPreview)
-	_check(preview_count == (24 if use_gt else 0), "Expected preview or original live models")
+		if car is GTPreview:
+			_check((car is C02Preview) == (mode == "c02"), "Expected exact preview type")
+	_check(preview_count == (24 if use_preview else 0), "Expected preview or original live models")
 	var details := {}
 	var model := cars.get(host.focused_id) as Node3D
-	if model is GTPreview:
-		details = _check_model(host, model)
 	var original_state: String = Codec.sporting_hash(host.race, replay.policy)
 	var evidence := {}
 	if capture and model:
 		evidence = await _capture(host, out, mode)
+	if model is GTPreview:
+		details = _check_model(host, model)
+	if model is C02Preview:
+		details["asset_contract"] = _check_c02_imports(host.world_view.preview_scenes)
+		details["drs_and_upright"] = _check_c02_visual_state(host, model)
 	_check(original_state == snapshot and Codec.sporting_hash(host.race, replay.policy) == snapshot,
 		"Visual operations preserve sporting state")
 	var filename := "%s-%s%s.json" % [code, mode, "-" + evidence.get("renderer", "") if capture else ""]

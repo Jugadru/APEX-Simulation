@@ -11,8 +11,10 @@ var visual_lanes: Dictionary = {}
 
 const CarModelScript = preload("res://scripts/car_model_3d.gd")
 const GTPreview = preload("res://scripts/presentation/gt_rc3_preview.gd")
-var gt_preview_scenes: Array[PackedScene] = []
-var gt_preview_ember: Texture2D
+const C02Preview = preload("res://scripts/presentation/monoposto_2012_c02_preview.gd")
+var preview_scenes: Array[PackedScene] = []
+var preview_ember: Texture2D
+var use_c02_preview := false
 const PitComplexScript = preload("res://scripts/pit_complex_3d.gd")
 const CircuitSceneryScript = preload("res://scripts/apex_circuit_scenery_0628.gd")
 const CircuitDetailScript = preload("res://scripts/apex_circuit_detail_0629.gd")
@@ -56,10 +58,19 @@ var camera_look_target: Vector3 = Vector3.ZERO
 var free_camera_offset: Vector3 = Vector3(0.0, 110.0, 90.0)
 
 func _ready() -> void:
-	if "--gt-rc3-preview" in OS.get_cmdline_user_args():
-		gt_preview_scenes = GTPreview.load_scenes()
-		if not gt_preview_scenes.is_empty():
-			gt_preview_ember = load(GTPreview.ASSET_DIR + "livery-ember.png") as Texture2D
+	var flags := OS.get_cmdline_user_args()
+	use_c02_preview = "--monoposto-2012-c02-preview" in flags
+	var use_gt_preview := "--gt-rc3-preview" in flags
+	if use_gt_preview and use_c02_preview:
+		push_warning("Select one vehicle preview. Using the standard game vehicles.")
+	elif use_c02_preview:
+		preview_scenes = GTPreview.load_staged_scenes(C02Preview.C02_DIR, "apex-monoposto-2012")
+		if not preview_scenes.is_empty():
+			preview_ember = load(C02Preview.C02_DIR + "livery-ember.png") as Texture2D
+	elif use_gt_preview:
+		preview_scenes = GTPreview.load_scenes()
+		if not preview_scenes.is_empty():
+			preview_ember = load(GTPreview.ASSET_DIR + "livery-ember.png") as Texture2D
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		get_viewport().use_taa = true
 	# Separate sub-viewport world with its own ambient and directional light.
@@ -812,10 +823,12 @@ func _box(parent: Node3D, dims: Vector3, offset: Vector3, material: StandardMate
 
 func _create_car(color_hex: String, team: String, number: int) -> Node3D:
 	var model: Node3D
-	if gt_preview_scenes.is_empty():
+	if preview_scenes.is_empty():
 		model = CarModelScript.new(color_hex, team, number)
+	elif use_c02_preview:
+		model = C02Preview.new(color_hex, team, number, preview_scenes, preview_ember)
 	else:
-		model = GTPreview.new(color_hex, team, number, gt_preview_scenes, gt_preview_ember)
+		model = GTPreview.new(color_hex, team, number, preview_scenes, preview_ember)
 	model.scale = Vector3.ONE * 0.78
 	car_root.add_child(model)
 	models_created += 1
