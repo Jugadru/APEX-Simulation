@@ -1,0 +1,120 @@
+{
+  "source": "https://github.com/TUMFTM/racetrack-database",
+  "commit": "e59595d1f3573b30d1ded6a08984935b957688e0",
+  "license": "LGPL-3.0; upstream centreline derived from OpenStreetMap; verify applicable data terms before distribution",
+  "quality": "satellite_width_estimate_historical_layout_unverified",
+  "missing": [
+    "MON",
+    "EUR",
+    "SIN",
+    "KOR",
+    "IND"
+  ],
+  "tracks": [
+    {
+      "code": "AUS",
+      "file": "Melbourne.csv",
+      "blob_sha": "ca5d938ec7e40be7f325519762999230f7339f52",
+      "declared_m": 5303,
+      "rows": 1060
+    },
+    {
+      "code": "MAL",
+      "file": "Sepang.csv",
+      "blob_sha": "eab62c0259dce5b8530e1070a18a60094a114bb6",
+      "declared_m": 5543,
+      "rows": 1108
+    },
+    {
+      "code": "CHN",
+      "file": "Shanghai.csv",
+      "blob_sha": "27aea8baf84c3fff646461abea5ed5e10279f3a6",
+      "declared_m": 5451,
+      "rows": 1090
+    },
+    {
+      "code": "BHR",
+      "file": "Sakhir.csv",
+      "blob_sha": "121af5054639648772df168d50004cdd0e72ec83",
+      "declared_m": 5412,
+      "rows": 1082
+    },
+    {
+      "code": "ESP",
+      "file": "Catalunya.csv",
+      "blob_sha": "dc5d9e0c68a6006a1df7eb579794bdddc85553c8",
+      "declared_m": 4655,
+      "rows": 931
+    },
+    {
+      "code": "CAN",
+      "file": "Montreal.csv",
+      "blob_sha": "2f995fc8217e7449fbf903bf2896d4d7056227d8",
+      "declared_m": 4361,
+      "rows": 872
+    },
+    {
+      "code": "GBR",
+      "file": "Silverstone.csv",
+      "blob_sha": "fd8720941d71fa25709c1a0a2677a1d3cabbe7d6",
+      "declared_m": 5891,
+      "rows": 1178
+    },
+    {
+      "code": "GER",
+      "file": "Hockenheim.csv",
+      "blob_sha": "8cefb7a3539bf88f4c8b699dc746145eb6854d00",
+      "declared_m": 4574,
+      "rows": 914
+    },
+    {
+      "code": "HUN",
+      "file": "Budapest.csv",
+      "blob_sha": "153ce884fcdea708430414575782ea01ac868250",
+      "declared_m": 4381,
+      "rows": 876
+    },
+    {
+      "code": "BEL",
+      "file": "Spa.csv",
+      "blob_sha": "b83cc99d4b344f8af2e6a8f28c5749291953eb6d",
+      "declared_m": 7004,
+      "rows": 1401
+    },
+    {
+      "code": "ITA",
+      "file": "Monza.csv",
+      "blob_sha": "6d32bc7bb35d5fc8e85222dd499af11442562f82",
+      "declared_m": 5793,
+      "rows": 1159
+    },
+    {
+      "code": "JPN",
+      "file": "Suzuka.csv",
+      "blob_sha": "5ee9a14be77f1dffe07fb6f17f163c382987190c",
+      "declared_m": 5807,
+      "rows": 1161
+    },
+    {
+      "code": "UAE",
+      "file": "YasMarina.csv",
+      "blob_sha": "a9971070826ea6d116d3450b261fea9d38be9956",
+      "declared_m": 5554,
+      "rows": 1110
+    },
+    {
+      "code": "USA",
+      "file": "Austin.csv",
+      "blob_sha": "cf2c4b3c629540859ac44106615074fb0aa67223",
+      "declared_m": 5513,
+      "rows": 1102
+    },
+    {
+      "code": "BRA",
+      "file": "SaoPaulo.csv",
+      "blob_sha": "4abe7ed043f78a621279a3cceb5dfb2d196332dc",
+      "declared_m": 4309,
+      "rows": 862
+    }
+  ]
+}

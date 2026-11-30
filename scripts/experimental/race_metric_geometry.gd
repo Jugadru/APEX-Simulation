@@ -279,3 +279,46 @@ static func traversal(path: Dictionary, entry_mps: float, exit_mps: float, maxim
 		if sum<=0.0: return {}
 		duration+=2.0*(dist[i]-dist[i-1])/sum
 	return {"time_s":duration,"speed_mps":speed,"caps_mps":caps,"length_m":path.length_m,"entry_mps":entry_mps,"exit_mps":exit_mps}
+
+# Import a metric centreline and BOTH asymmetric edge offsets without
+# stretching coordinates or guessing unknown historical configuration.
+# Expected CSV schema is the TUMFTM research source format.
+# Source length tolerance is a research diagnostic, not a sport gate.
+static func import_metric_csv(csv: String, declared_m: float, provenance: String) -> Dictionary:
+	if not is_finite(declared_m) or declared_m<=0.0 or provenance.is_empty(): return {}
+	var lines: PackedStringArray=csv.strip_edges().split("\n",false)
+	if lines.size()<5 or lines[0].strip_edges()!="# x_m,y_m,w_tr_right_m,w_tr_left_m": return {}
+	var rows: Array=[]
+	for i in range(1,lines.size()):
+		var line: String=lines[i].strip_edges()
+		var fields: PackedStringArray=line.split(",",true)
+		if fields.size()!=4: return {}
+		var values: Array[float]=[]
+		for field in fields:
+			var token: String=field.strip_edges()
+			if not token.is_valid_float(): return {}
+			var value: float=token.to_float()
+			if not is_finite(value): return {}
+			values.append(value)
+		if values[2]<=0.0 or values[3]<=0.0: return {}
+		rows.append(values)
+	# Remove exact repeated closure only if edge metadata agrees.
+	if rows[0][0]==rows[-1][0] and rows[0][1]==rows[-1][1]:
+		if rows[0][2]!=rows[-1][2] or rows[0][3]!=rows[-1][3]: return {}
+		rows.pop_back()
+	if rows.size()<4: return {}
+	var points: Array[Vector2]=[]
+	var samples: Array=[]
+	var total: float=0.0
+	for i in range(rows.size()):
+		var a: Array=rows[i]
+		var b: Array=rows[(i+1)%rows.size()]
+		var segment: float=sqrt(pow(float(b[0])-float(a[0]),2.0)+pow(float(b[1])-float(a[1]),2.0))
+		if not is_finite(segment) or segment<=0.0: return {}
+		points.append(Vector2(float(a[0]),float(a[1])))
+		samples.append({"s":total,"left":a[3],"right":a[2]})
+		total+=segment
+	if not is_finite(total) or total<=0.0: return {}
+	var edges: Dictionary=width_profile(total,samples,provenance)
+	if edges.is_empty(): return {}
+	return {"points_m":points,"edges":edges,"length_m":total,"declared_length_m":declared_m,"relative_length_error":absf(total-declared_m)/declared_m,"source":provenance,"width_status":"satellite_estimate_unverified","historical_layout_verified":false,"sporting_ready":false}

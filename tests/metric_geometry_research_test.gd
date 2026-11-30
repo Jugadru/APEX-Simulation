@@ -127,7 +127,48 @@ func calendar_fixture(tracks: Array) -> void:
 	check(M.calendar_profiles([{"code":"INVALID","lap_km":5.0,"points":[]}]).is_empty(),"invalid centreline rejected")
 	print("METRIC_CALENDAR_REPORT ",JSON.stringify({"count":profiles.size(),"reference_count":referenced,"provisional":provisional,"tracks":reports,"historical_layout_certified":false,"local_widths_certified":false}))
 
+
+func external_geometry_fixture() -> void:
+	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
+	var p: Dictionary=M.import_metric_csv(sample,400.0,"synthetic CSV")
+	check(not p.is_empty(),"metric CSV schema valid")
+	if not p.is_empty():
+		check(is_equal_approx(float(p.length_m),400.0),"metric source length not rescaled")
+		check(M.edges_at(p.edges,0.0).is_equal_approx(Vector2(6.0,4.0)),"source asymmetric offsets preserved")
+		check(M.edges_at(p.edges,50.0).is_equal_approx(Vector2(6.5,4.5)),"source edge interpolation")
+		check(not bool(p.sporting_ready) and not bool(p.historical_layout_verified),"source remains research only")
+	check(M.import_metric_csv(sample.replace("100,0,5,7","100,0,-5,7"),400.0,"synthetic CSV").is_empty(),"negative width rejected")
+	check(M.import_metric_csv(sample.replace("100,0,5,7","0,0,5,7"),400.0,"synthetic CSV").is_empty(),"duplicate point rejected")
+	check(M.import_metric_csv(sample.replace("100,0,5,7","100,0,nan,7"),400.0,"synthetic CSV").is_empty(),"invalid numeric rejected")
+	check(M.import_metric_csv(sample,400.0,"").is_empty(),"missing provenance rejected")
+	var directory: String=OS.get_environment("APEX_METRIC_SOURCE_DIR")
+	if directory.is_empty():
+		print("METRIC_EXTERNAL_SOURCE_NOT_RUN local source directory absent")
+		return
+	var manifest: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/research/metric_source_manifest.json"))
+	var reports: Array=[]
+	for row in manifest.tracks:
+		var path: String=directory.path_join(str(row.file))
+		check(FileAccess.file_exists(path),"pinned external source available "+str(row.code))
+		if not FileAccess.file_exists(path): continue
+		var source: Dictionary=M.import_metric_csv(FileAccess.get_file_as_string(path),float(row.declared_m),str(manifest.source)+"@"+str(manifest.commit)+"/tracks/"+str(row.file))
+		check(not source.is_empty(),"metric source imported "+str(row.code))
+		if source.is_empty(): continue
+		check(source.points_m.size()==int(row.rows),"pinned source row count "+str(row.code))
+		check(float(source.relative_length_error)<0.005,"source length matches season within research tolerance "+str(row.code))
+		check(not bool(source.sporting_ready),"source not activated "+str(row.code))
+		var min_width: float=INF
+		var max_width: float=0.0
+		for knot in source.edges.knots:
+			var width: float=float(knot.left)+float(knot.right)
+			min_width=minf(min_width,width)
+			max_width=maxf(max_width,width)
+		reports.append({"code":row.code,"rows":source.points_m.size(),"length_m":source.length_m,"relative_error":source.relative_length_error,"min_width_m":min_width,"max_width_m":max_width,"sporting_ready":false})
+	check(reports.size()==15,"all 15 pinned research profiles imported")
+	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
+
 func run() -> void:
+	external_geometry_fixture()
 	corridor_fixture()
 	trajectory_fixture()
 	var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
