@@ -69,6 +69,9 @@ func _check_imports(preview_scenes: Array[PackedScene], mode: String) -> Diction
 	if endurance:
 		directory = E04Preview.E04_DIR
 		asset = "endurance"
+	elif mode == "rc3":
+		directory = GTPreview.ASSET_DIR
+		asset = "gt"
 	var contract: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(
 		directory + "legacy-%s-contract.json" % asset))
 	var counts: Array[int] = []
@@ -85,7 +88,7 @@ func _check_imports(preview_scenes: Array[PackedScene], mode: String) -> Diction
 			var rest := Transform3D(Basis(Quaternion(q[0], q[1], q[2], q[3]).normalized()),
 				Vector3(t[0], t[1], t[2]))
 			_check(part.transform.is_equal_approx(rest), "Historical transform " + part_name)
-		if not endurance:
+		if mode in ["m01", "c02"]:
 			var flap := variant.get_node("DRS_Flap") as MeshInstance3D
 			_check(flap != null and flap.position.distance_to((Vector3(0, 1.01, 2.235) if modern else Vector3(0, 1, 2.22))) < .00001, "DRS pivot")
 		var triangles := 0
@@ -101,6 +104,8 @@ func _check_imports(preview_scenes: Array[PackedScene], mode: String) -> Diction
 	var expected := [15912,12112,8364,5320] if modern else [15724,11812,7320,4340]
 	if endurance:
 		expected = [13160,9440,5900,3448]
+	elif mode == "rc3":
+		expected = [14496,10088,5936,3320]
 	_check(counts == expected, "Exact triangle distribution")
 	return {"historical_pivots_per_lod": contract.nodes.size(), "triangles": counts}
 
@@ -286,7 +291,7 @@ func _run() -> void:
 		evidence = await _capture(host, out, mode)
 	if model is GTPreview:
 		details = _check_model(host, model)
-	if model is C02Preview or model is E04Preview:
+	if model is GTPreview:
 		details["asset_contract"] = _check_imports(host.world_view.preview_scenes, mode)
 	if model is C02Preview:
 		details["drs_and_upright"] = _check_c02_visual_state(host, model)

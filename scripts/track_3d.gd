@@ -14,11 +14,15 @@ const GTPreview = preload("res://scripts/presentation/gt_rc3_preview.gd")
 const C02Preview = preload("res://scripts/presentation/monoposto_2012_c02_preview.gd")
 const M01Preview = preload("res://scripts/presentation/monoposto_moderno_m01_preview.gd")
 const E04Preview = preload("res://scripts/presentation/endurance_e04_preview.gd")
-var use_e04_preview := false
-var use_m01_preview := false
+const VEHICLE_PREVIEW_FLAGS := {
+	"--gt-rc3-preview": "rc3",
+	"--monoposto-2012-c02-preview": "c02",
+	"--monoposto-moderno-m01-preview": "m01",
+	"--endurance-e04-preview": "e04",
+}
+var vehicle_preview := ""
 var preview_scenes: Array[PackedScene] = []
 var preview_ember: Texture2D
-var use_c02_preview := false
 const PitComplexScript = preload("res://scripts/pit_complex_3d.gd")
 const CircuitSceneryScript = preload("res://scripts/apex_circuit_scenery_0628.gd")
 const CircuitDetailScript = preload("res://scripts/apex_circuit_detail_0629.gd")
@@ -61,30 +65,45 @@ var broadcast_focus_id: int = -1
 var camera_look_target: Vector3 = Vector3.ZERO
 var free_camera_offset: Vector3 = Vector3(0.0, 110.0, 90.0)
 
+static func select_vehicle_preview(flags: PackedStringArray) -> String:
+	var selection := ""
+	for flag in flags:
+		var candidate: String = VEHICLE_PREVIEW_FLAGS.get(flag, "")
+		if flag.begins_with("--vehicle-preview="):
+			candidate = flag.trim_prefix("--vehicle-preview=")
+			if candidate not in VEHICLE_PREVIEW_FLAGS.values():
+				push_warning("Unknown vehicle preview. Using the standard game vehicles.")
+				return ""
+		elif candidate.is_empty():
+			continue
+		if not selection.is_empty() and selection != candidate:
+			push_warning("Select one vehicle preview. Using the standard game vehicles.")
+			return ""
+		selection = candidate
+	return selection
+
+
 func _ready() -> void:
-	var flags := OS.get_cmdline_user_args()
-	use_c02_preview = "--monoposto-2012-c02-preview" in flags
-	var use_gt_preview := "--gt-rc3-preview" in flags
-	use_m01_preview = "--monoposto-moderno-m01-preview" in flags
-	use_e04_preview = "--endurance-e04-preview" in flags
-	if int(use_gt_preview) + int(use_c02_preview) + int(use_m01_preview) + int(use_e04_preview) > 1:
-		push_warning("Select one vehicle preview. Using the standard game vehicles.")
-	elif use_e04_preview:
-		preview_scenes = GTPreview.load_staged_scenes(E04Preview.E04_DIR, "apex-endurance")
+	vehicle_preview = select_vehicle_preview(OS.get_cmdline_user_args())
+	var directory := ""
+	var stem := ""
+	match vehicle_preview:
+		"rc3":
+			directory = GTPreview.ASSET_DIR
+			stem = "apex-gt"
+		"c02":
+			directory = C02Preview.C02_DIR
+			stem = "apex-monoposto-2012"
+		"m01":
+			directory = M01Preview.M01_DIR
+			stem = "apex-monoposto-moderno"
+		"e04":
+			directory = E04Preview.E04_DIR
+			stem = "apex-endurance"
+	if not directory.is_empty():
+		preview_scenes = GTPreview.load_staged_scenes(directory, stem)
 		if not preview_scenes.is_empty():
-			preview_ember = load(E04Preview.E04_DIR + "livery-ember.png") as Texture2D
-	elif use_m01_preview:
-		preview_scenes = GTPreview.load_staged_scenes(M01Preview.M01_DIR, "apex-monoposto-moderno")
-		if not preview_scenes.is_empty():
-			preview_ember = load(M01Preview.M01_DIR + "livery-ember.png") as Texture2D
-	elif use_c02_preview:
-		preview_scenes = GTPreview.load_staged_scenes(C02Preview.C02_DIR, "apex-monoposto-2012")
-		if not preview_scenes.is_empty():
-			preview_ember = load(C02Preview.C02_DIR + "livery-ember.png") as Texture2D
-	elif use_gt_preview:
-		preview_scenes = GTPreview.load_scenes()
-		if not preview_scenes.is_empty():
-			preview_ember = load(GTPreview.ASSET_DIR + "livery-ember.png") as Texture2D
+			preview_ember = load(directory + "livery-ember.png") as Texture2D
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		get_viewport().use_taa = true
 	# Separate sub-viewport world with its own ambient and directional light.
@@ -839,11 +858,11 @@ func _create_car(color_hex: String, team: String, number: int) -> Node3D:
 	var model: Node3D
 	if preview_scenes.is_empty():
 		model = CarModelScript.new(color_hex, team, number)
-	elif use_e04_preview:
+	elif vehicle_preview == "e04":
 		model = E04Preview.new(color_hex, team, number, preview_scenes, preview_ember)
-	elif use_m01_preview:
+	elif vehicle_preview == "m01":
 		model = M01Preview.new(color_hex, team, number, preview_scenes, preview_ember)
-	elif use_c02_preview:
+	elif vehicle_preview == "c02":
 		model = C02Preview.new(color_hex, team, number, preview_scenes, preview_ember)
 	else:
 		model = GTPreview.new(color_hex, team, number, preview_scenes, preview_ember)

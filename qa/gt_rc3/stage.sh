@@ -18,3 +18,4 @@ for level in 0 1 2 3; do
     cp "$source/src/next_gen/godot/import-profile.txt" "$assets/$file.import"
 done
 cp "$source/textures/livery-ember.png" "$assets/"
+cp "$source/src/next_gen/godot/legacy-gt-contract.json" "$assets/"
