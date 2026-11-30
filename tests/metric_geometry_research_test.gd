@@ -89,10 +89,49 @@ func trajectory_fixture() -> void:
 	check(times.has("crossover") and times.has("mirror") and is_equal_approx(float(times.get("crossover",0.0)),float(times.get("mirror",-1.0))),"mirrored traversal time")
 	print("METRIC_TRAJECTORY_REPORT ",JSON.stringify({"quality":"constant-curvature synthetic laboratory","distance_m":{"centre":centre.length_m,"inside":inside.length_m,"outside":outside.length_m,"crossover":crossover.length_m,"straight_crossover":straight.length_m},"time_s":times,"dry_s":dry.get("time_s",-1.0),"reduced_grip_s":wet.get("time_s",-1.0)}))
 
+
+func calendar_fixture(tracks: Array) -> void:
+	var expected: Array=["AUS","MAL","CHN","BHR","ESP","MON","CAN","EUR","GBR","GER","HUN","BEL","ITA","SIN","JPN","KOR","IND","UAE","USA","BRA"]
+	var frozen: PackedByteArray=var_to_bytes(tracks)
+	var profiles: Dictionary=M.calendar_profiles(tracks)
+	check(profiles.keys()==expected,"all 20 season circuits in original calendar order")
+	check(var_to_bytes(tracks)==frozen,"calendar input unchanged")
+	var reports: Array=[]
+	var provisional: Array=[]
+	var referenced: int=0
+	for track in tracks:
+		var code: String=str(track.code)
+		check(profiles.has(code),"metric profile "+code)
+		if not profiles.has(code): continue
+		var p: Dictionary=profiles[code]
+		var pts: Array=p.points_m
+		var distances: PackedFloat64Array=p.distances_m
+		var measured: float=0.0
+		var minimum: float=INF
+		var monotonic: bool=distances.size()==pts.size() and distances[0]==0.0
+		for i in range(pts.size()):
+			var segment: float=pts[i].distance_to(pts[(i+1)%pts.size()])
+			measured+=segment
+			minimum=minf(minimum,segment)
+			if i>0: monotonic=monotonic and distances[i]>distances[i-1]
+		var declared: float=float(track.lap_km)*1000.0
+		check(absf(float(p.length_m)-declared)<0.001 and absf(measured-declared)<0.02,"metric lap closure "+code)
+		check(monotonic and minimum>0.0 and distances[-1]<float(p.length_m),"positive periodic arc lengths "+code)
+		check(str(p.source_quality)==str(track.geometry_quality) and str(p.source)==str(track.geometry_source),"source provenance preserved "+code)
+		check(str(p.width_status)=="unknown" and not p.has("width_m") and not bool(p.historical_layout_verified) and not bool(p.sporting_ready),"unknown local geometry cannot activate "+code)
+		if str(p.source_quality)=="schematic_not_historical": provisional.append(code)
+		elif str(p.source_quality)=="licensed_geojson_reference": referenced+=1
+		reports.append({"code":code,"declared_m":declared,"measured_m":measured,"scale":p.scale,"minimum_segment_m":minimum,"source_quality":p.source_quality,"width_status":p.width_status,"sporting_ready":p.sporting_ready})
+	check(provisional==["EUR","KOR","IND"] and referenced==17,"source inventory identifies three placeholders and 17 references")
+	if not tracks.is_empty(): check(M.calendar_profiles([tracks[0],tracks[0]]).is_empty(),"duplicate circuit code rejected")
+	check(M.calendar_profiles([{"code":"INVALID","lap_km":5.0,"points":[]}]).is_empty(),"invalid centreline rejected")
+	print("METRIC_CALENDAR_REPORT ",JSON.stringify({"count":profiles.size(),"reference_count":referenced,"provisional":provisional,"tracks":reports,"historical_layout_certified":false,"local_widths_certified":false}))
+
 func run() -> void:
 	corridor_fixture()
 	trajectory_fixture()
 	var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
+	calendar_fixture(data.tracks)
 	var track: Dictionary={}
 	for t in data.tracks:
 		if str(t.code)=="JPN": track=t;break
