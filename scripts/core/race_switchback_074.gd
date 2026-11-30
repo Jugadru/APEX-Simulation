@@ -24,6 +24,10 @@ static func exit_goal(direction: float, rival_lane: float, limit: float, wet: fl
 	var goal: float=direction*limit
 	return goal if direction*(goal-rival_lane)>=WIDTH+0.1+0.08*wet else INF
 
+static func crossing_velocity(prior: float, error: float, dt: float, wet: float) -> float:
+	var rate: float=steering_rate(wet)
+	return clampf(move_toward(prior,clampf(error/maxf(dt,0.45),-rate,rate),2.4*dt),-rate,rate)
+
 static func corner_at(curve: Dictionary) -> Dictionary:
 	var best: float=0.0
 	var selected: Dictionary={}
@@ -61,7 +65,7 @@ static func rival_sweep_clear(car: Dictionary, rival: Dictionary, goal: float, l
 	while elapsed<horizon-0.000001:
 		var step_dt: float=minf(0.2,horizon-elapsed)
 		var error: float=goal-lane
-		velocity=clampf(move_toward(velocity,clampf(error/maxf(step_dt,0.45),-rate,rate),2.4*step_dt),-rate,rate)
+		velocity=crossing_velocity(velocity,error,step_dt,wet)
 		var next_lane: float=lane+clampf(velocity*step_dt,minf(0.0,error),maxf(0.0,error))
 		var next_rival: float=rival_lane+drift*step_dt
 		var next_gap: float=gap+closing*step_dt
@@ -260,6 +264,9 @@ static func decide(car: Dictionary, rival: Dictionary, intent: Dictionary, metri
 	state.phase="CROSS"
 	state.reason="exit_open"
 	state.goal=goal
+	# Forecast and execution must start at the same physically settled
+	# lateral velocity, not the already advanced or reset baseline intent.
+	state["sweep_start_velocity"]=float(car.get("racecraft_memory",{}).get("velocity",0.0))
 	return state
 
 static func plan(order: Array, intents: Dictionary, metrics: Dictionary, here: Dictionary, ahead: Dictionary, narrowing: Dictionary, pairs: Dictionary, length: float, lap_m: float, weather: Dictionary, dt: float) -> Dictionary:
@@ -292,7 +299,7 @@ static func apply(plans: Dictionary, intents: Dictionary, dt: float, weather: Di
 		var rate: float=steering_rate(wet) if str(p.phase)=="CROSS" else 1.0*(1.0-0.25*wet)
 		var error: float=goal-lane
 		var accel: float=2.4 if str(p.phase)=="CROSS" else 1.4
-		var velocity: float=clampf(move_toward(float(memory.get("velocity",0.0)),clampf(error/maxf(dt,0.45),-rate,rate),accel*dt),-rate,rate)
+		var velocity: float=crossing_velocity(float(p.get("sweep_start_velocity",0.0)),error,dt,wet) if str(p.phase)=="CROSS" else clampf(move_toward(float(memory.get("velocity",0.0)),clampf(error/maxf(dt,0.45),-rate,rate),accel*dt),-rate,rate)
 		var step: float=clampf(velocity*dt,minf(0.0,error),maxf(0.0,error))
 		p.requested_step=step
 		p.baseline_wanted=float(memory.get("wanted",lane))
@@ -307,6 +314,9 @@ static func settle(car: Dictionary, plans: Dictionary, result: Dictionary) -> Di
 	var id: int=int(car.id)
 	if not plans.has(id): return {}
 	var p: Dictionary=plans[id].duplicate()
+	# A transient plan input is not sporting memory; the solver's actual
+	# displacement is already recorded in racecraft_memory.velocity.
+	p.erase("sweep_start_velocity")
 	var lane: float=float(result[id].states.race_lane)
 	p.actual_step=lane-float(car.race_lane)
 	p.effective_cross= str(p.phase)=="CROSS" and p.has("requested_wanted") and absf(float(p.requested_wanted)-float(p.baseline_wanted))>0.000001 and float(p.actual_step)*float(p.direction)>0.000001 and absf(lane-float(p.requested_wanted))<0.000001

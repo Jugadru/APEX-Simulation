@@ -230,8 +230,31 @@ func exit_memory_fixture() -> void:
 	intent.target=3
 	check(S.decide(c,wrong,intent,metric(c.progress),[c,wrong],2.95,false,false,1000.0,5000.0,dry,0.2).is_empty(),"short gap memory never transfers to another rival")
 
+# The independent baseline may brake/reset its steering proposal. The
+# switchback forecast and requested crossing share the actual prior speed.
+func steering_consistency_fixture() -> void:
+	var dry: Dictionary={"wetness_factor":0.0}
+	var lane: float=0.5
+	var goal: float=2.95
+	var plan: Dictionary={"phase":"CROSS","goal":goal,"direction":1.0,"sweep_start_velocity":0.48}
+	var intent: Dictionary={"lane":lane,"goal":lane,"pace":90.0,"independent_memory":{"wanted":lane,"aim":lane,"velocity":0.0}}
+	S.apply({1:plan},{1:intent},0.2,dry)
+	check(is_equal_approx(float(intent.independent_memory.velocity),0.96),"crossing starts from settled velocity despite baseline reset")
+	check(is_equal_approx(float(intent.independent_memory.wanted),lane+0.192),"crossing advances once under existing acceleration")
+	var other: Dictionary={"lane":lane,"goal":goal,"pace":90.0,"independent_memory":{"wanted":lane+0.36,"aim":goal,"velocity":1.8}}
+	S.apply({1:plan.duplicate(true)},{1:other},0.2,dry)
+	check(is_equal_approx(float(other.independent_memory.wanted),float(intent.independent_memory.wanted)),"forecast and command independent of baseline proposal")
+	check(is_equal_approx(float(other.pace),90.0),"steering correction does not change pace")
+	check(is_equal_approx(S.crossing_velocity(1.8,2.0,0.2,0.0),1.8),"existing dry steering speed cap")
+	check(is_equal_approx(S.crossing_velocity(-0.48,2.0,0.2,0.0),0.0),"opposite settled velocity must brake before reversal")
+	var car_before: Dictionary=car(1,0.41,lane)
+	var settled: Dictionary=S.settle(car_before,{1:plan},{1:{"states":{"race_lane":lane}}})
+	check(not settled.has("sweep_start_velocity"),"transient controller input excluded from persisted memory")
+	check(not bool(settled.effective_cross),"solver blocked movement cannot count as crossing")
+
 func run() -> void:
 	fixture()
+	steering_consistency_fixture()
 	sweep_fixture()
 	exit_memory_fixture()
 	audit_fixture()
