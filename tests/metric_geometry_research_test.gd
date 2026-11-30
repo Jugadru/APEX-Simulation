@@ -42,8 +42,56 @@ func corridor_fixture() -> void:
 	check(M.swept_conflict(sweep(50.0,49.0,0.0,0.0),sweep(80.0,81.0,0.0,0.0),1000.0,0.5,0.5),"invalid reverse proposal fails closed")
 	print("METRIC_CORRIDOR_REPORT ",JSON.stringify({"quality":"synthetic laboratory","four_parallel":wide,"narrowing":pinch,"three_crossing":conflict}))
 
+
+func trajectory_fixture() -> void:
+	var start: Dictionary=M.smooth_offset(0.0,80.0,-3.0,3.0)
+	var finish: Dictionary=M.smooth_offset(80.0,80.0,-3.0,3.0)
+	check(float(start.d)==-3.0 and float(finish.d)==3.0 and float(start.slope)==0.0 and float(finish.slope)==0.0 and float(start.second)==0.0 and float(finish.second)==0.0,"smooth offset joins without first or second derivative jump")
+	check(is_equal_approx(M.trajectory_curvature(0.01,0.0,2.0,0.0,0.0),M.constant_offset_curvature(0.01,2.0)),"variable formula reduces to constant-offset curvature")
+	check(is_equal_approx(M.trajectory_curvature(0.0,0.0,0.0,0.2,0.01),0.01/pow(1.04,1.5)),"straight lane change curvature includes lateral second derivative")
+	check(is_inf(M.trajectory_curvature(0.5,0.0,2.0,0.0,0.0)),"singular trajectory rejected")
+	var centre: Dictionary=M.trajectory_segment(120.0,0.01,0.0,0.0,120)
+	var inside: Dictionary=M.trajectory_segment(120.0,0.01,2.0,2.0,120)
+	var outside: Dictionary=M.trajectory_segment(120.0,0.01,-2.0,-2.0,120)
+	var crossover: Dictionary=M.trajectory_segment(120.0,0.01,-3.0,3.0,120)
+	var mirror: Dictionary=M.trajectory_segment(120.0,-0.01,3.0,-3.0,120)
+	var straight: Dictionary=M.trajectory_segment(120.0,0.0,-3.0,3.0,120)
+	check(not centre.is_empty() and not inside.is_empty() and not outside.is_empty() and not crossover.is_empty() and not mirror.is_empty() and not straight.is_empty(),"all laboratory candidates construct")
+	if centre.is_empty() or inside.is_empty() or outside.is_empty() or crossover.is_empty() or mirror.is_empty() or straight.is_empty(): return
+	check(absf(float(centre.length_m)-120.0)<0.000001 and absf(float(inside.length_m)-117.6)<0.000001 and absf(float(outside.length_m)-122.4)<0.000001,"analytic constant-offset distances")
+	check(float(straight.length_m)>120.0,"smooth lane change adds physical distance on straight")
+	check(absf(float(crossover.length_m)-float(mirror.length_m))<0.000001,"left-right mirrored path distance")
+	check(is_equal_approx(float(crossover.nodes[30].curvature),-float(mirror.nodes[30].curvature)),"left-right mirrored signed curvature")
+	var refined: Dictionary=M.trajectory_segment(120.0,0.01,-3.0,3.0,240)
+	check(absf(float(refined.length_m)-float(crossover.length_m))<0.0001,"distance integration convergence at doubled resolution")
+	var times: Dictionary={}
+	for item in [["centre",centre],["inside",inside],["outside",outside],["crossover",crossover],["mirror",mirror]]:
+		var path: Dictionary=item[1]
+		var envelope: Dictionary=M.traversal(path,30.0,30.0,85.0,20.0,5.0,12.0)
+		check(not envelope.is_empty(),"feasible equal entry-exit laboratory speed envelope "+str(item[0]))
+		if envelope.is_empty(): continue
+		var speeds: PackedFloat64Array=envelope.speed_mps
+		var dist: PackedFloat64Array=path.distance_m
+		var caps: PackedFloat64Array=envelope.caps_mps
+		var bounded: bool=true
+		for i in range(1,speeds.size()):
+			var ds: float=dist[i]-dist[i-1]
+			var ax: float=(speeds[i]*speeds[i]-speeds[i-1]*speeds[i-1])/(2.0*ds)
+			bounded=bounded and ax<=5.000001 and ax>=-12.000001 and speeds[i]<=caps[i]+0.000001
+		check(bounded and is_equal_approx(speeds[0],30.0) and is_equal_approx(speeds[-1],30.0),"envelope obeys sampled caps and longitudinal bounds "+str(item[0]))
+		times[str(item[0])]=envelope.time_s
+	var dry: Dictionary=M.traversal(crossover,25.0,25.0,85.0,20.0,5.0,12.0)
+	var wet: Dictionary=M.traversal(crossover,25.0,25.0,85.0,12.0,3.0,7.0)
+	check(not dry.is_empty() and not wet.is_empty() and float(wet.time_s)>float(dry.time_s),"reduced laboratory grip increases traversal time")
+	check(M.traversal(inside,80.0,30.0,85.0,20.0,5.0,12.0).is_empty(),"impossible high entry rejected rather than teleported")
+	check(M.traversal(centre,0.0,40.0,85.0,20.0,0.1,12.0).is_empty(),"unreachable requested exit speed rejected")
+	check(M.traversal(centre,40.0,0.0,85.0,20.0,5.0,0.1).is_empty(),"unreachable braking target rejected")
+	check(times.has("crossover") and times.has("mirror") and is_equal_approx(float(times.get("crossover",0.0)),float(times.get("mirror",-1.0))),"mirrored traversal time")
+	print("METRIC_TRAJECTORY_REPORT ",JSON.stringify({"quality":"constant-curvature synthetic laboratory","distance_m":{"centre":centre.length_m,"inside":inside.length_m,"outside":outside.length_m,"crossover":crossover.length_m,"straight_crossover":straight.length_m},"time_s":times,"dry_s":dry.get("time_s",-1.0),"reduced_grip_s":wet.get("time_s",-1.0)}))
+
 func run() -> void:
 	corridor_fixture()
+	trajectory_fixture()
 	var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
 	var track: Dictionary={}
 	for t in data.tracks:

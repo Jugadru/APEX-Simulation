@@ -161,3 +161,92 @@ static func validate_frame(profile: Dictionary, cars: Array, edge: float, longit
 		for j in range(i+1,cars.size()):
 			if swept_conflict(a,cars[j],float(profile.lap_m),longitudinal_gap,lateral_gap): pairs.append([i,j])
 	return {"safe":edges.is_empty() and pairs.is_empty(),"edges":edges,"pairs":pairs}
+
+# Signed curvature of a variable-offset path in a differentiable Frenet
+# frame. k'=dk/ds, d'=dd/ds, d''=d^2d/ds^2, s in centreline metres.
+# Analytic local geometry only; it does not authorize a sporting action.
+static func trajectory_curvature(k: float, k_prime: float, d: float, slope: float, second: float) -> float:
+	for v in [k,k_prime,d,slope,second]:
+		if not is_finite(float(v)): return INF
+	var a: float=1.0-k*d
+	if a<=0.0: return INF
+	var a_prime: float=-k_prime*d-k*slope
+	var metric: float=sqrt(a*a+slope*slope)
+	return (k*metric*metric+a*second-slope*a_prime)/(metric*metric*metric)
+
+# Quintic blend with zero first and second offset derivatives at both
+# endpoints. Consecutive segments may join without a steering discontinuity
+# when the underlying centreline curvature is itself continuous.
+static func smooth_offset(s: float, span: float, from_d: float, to_d: float) -> Dictionary:
+	if not is_finite(s) or not is_finite(span) or not is_finite(from_d) or not is_finite(to_d) or span<=0.0 or s<0.0 or s>span: return {}
+	var u: float=s/span
+	var delta: float=to_d-from_d
+	return {"d":from_d+delta*u*u*u*(10.0+u*(-15.0+6.0*u)), "slope":delta*30.0*u*u*(1.0-u)*(1.0-u)/span,"second":delta*60.0*u*(1.0-u)*(1.0-2.0*u)/(span*span)}
+
+# Laboratory arc with constant centreline curvature, sampled smooth offset.
+# Simpson integration uses exact endpoint/midpoint metric. Speed envelopes
+# use node and midpoint samples, NOT a continuous proof between samples.
+# No surveyed geometry, collision resolution, energy or runtime activation.
+static func trajectory_segment(span: float, k: float, from_d: float, to_d: float, steps: int) -> Dictionary:
+	if not is_finite(span) or not is_finite(k) or not is_finite(from_d) or not is_finite(to_d) or span<=0.0 or steps<2 or steps>4096: return {}
+	var ds: float=span/float(steps)
+	var nodes: Array=[]
+	var distances: PackedFloat64Array=PackedFloat64Array()
+	var interval_curvature: PackedFloat64Array=PackedFloat64Array()
+	var length: float=0.0
+	for i in range(steps+1):
+		var off: Dictionary=smooth_offset(span*float(i)/float(steps),span,from_d,to_d)
+		var factor: float=path_factor(k,float(off.d),float(off.slope))
+		var curv: float=trajectory_curvature(k,0.0,float(off.d),float(off.slope),float(off.second))
+		if not is_finite(factor) or not is_finite(curv): return {}
+		nodes.append({"s":span*float(i)/float(steps),"d":off.d,"slope":off.slope,"second":off.second,"curvature":curv,"factor":factor})
+		if i==0:
+			distances.append(0.0)
+			continue
+		var mid: Dictionary=smooth_offset(span*(float(i)-0.5)/float(steps),span,from_d,to_d)
+		var mid_factor: float=path_factor(k,float(mid.d),float(mid.slope))
+		var mid_curv: float=trajectory_curvature(k,0.0,float(mid.d),float(mid.slope),float(mid.second))
+		if not is_finite(mid_factor) or not is_finite(mid_curv): return {}
+		var prev: Dictionary=nodes[i-1]
+		length+=ds*(float(prev.factor)+4.0*mid_factor+factor)/6.0
+		distances.append(length)
+		interval_curvature.append(maxf(absf(float(prev.curvature)),maxf(absf(mid_curv),absf(curv))))
+	return {"nodes":nodes,"distance_m":distances,"interval_curvature":interval_curvature,"length_m":length,"centre_length_m":span}
+
+# Sampled minimum-time envelope with fixed entry and exit speeds.
+# Constant independent longitudinal/lateral capacities are illustrative
+# test inputs. NOT combined tyre friction or actual powertrain physics.
+# Midpoint curvature caps both adjacent nodes conservatively at sample level.
+static func traversal(path: Dictionary, entry_mps: float, exit_mps: float, maximum_mps: float, lateral_accel: float, accel: float, brake: float) -> Dictionary:
+	for v in [entry_mps,exit_mps,maximum_mps,lateral_accel,accel,brake]:
+		if not is_finite(float(v)): return {}
+	if path.is_empty() or entry_mps<0.0 or exit_mps<0.0 or maximum_mps<=0.0 or lateral_accel<=0.0 or accel<=0.0 or brake<=0.0: return {}
+	var dist: PackedFloat64Array=path.distance_m
+	var curves: PackedFloat64Array=path.interval_curvature
+	if dist.size()<3 or curves.size()!=dist.size()-1: return {}
+	var caps: PackedFloat64Array=PackedFloat64Array()
+	caps.resize(dist.size())
+	caps.fill(maximum_mps)
+	for i in range(curves.size()):
+		if not is_finite(curves[i]) or not is_finite(dist[i]) or not is_finite(dist[i+1]) or dist[i+1]<=dist[i]: return {}
+		var cap: float=minf(maximum_mps,curvature_speed_cap(curves[i],lateral_accel))
+		caps[i]=minf(caps[i],cap)
+		caps[i+1]=minf(caps[i+1],cap)
+	if entry_mps>caps[0] or exit_mps>caps[-1]: return {}
+	var speed: PackedFloat64Array=caps.duplicate()
+	speed[0]=entry_mps
+	speed[-1]=exit_mps
+	for i in range(1,speed.size()):
+		var ds: float=dist[i]-dist[i-1]
+		speed[i]=minf(speed[i],sqrt(speed[i-1]*speed[i-1]+2.0*accel*ds))
+	if speed[-1]<exit_mps-0.000001: return {}
+	for i in range(speed.size()-2,-1,-1):
+		var ds: float=dist[i+1]-dist[i]
+		speed[i]=minf(speed[i],sqrt(speed[i+1]*speed[i+1]+2.0*brake*ds))
+	if speed[0]<entry_mps-0.000001: return {}
+	var duration: float=0.0
+	for i in range(1,speed.size()):
+		var sum: float=speed[i]+speed[i-1]
+		if sum<=0.0: return {}
+		duration+=2.0*(dist[i]-dist[i-1])/sum
+	return {"time_s":duration,"speed_mps":speed,"caps_mps":caps,"length_m":path.length_m,"entry_mps":entry_mps,"exit_mps":exit_mps}
