@@ -1198,6 +1198,9 @@ static func source_tube_audit(loop: Dictionary, candidate: Dictionary, car_width
 
 static func evaluate_lateral_candidate(loop: Dictionary, mode: String, amplitude: float, car_width: float=2.0, edge: float=0.5, phase_m: float=0.0, exit_bias: float=0.0) -> Dictionary:
 	var curve: Dictionary=lateral_candidate(loop,mode,amplitude,30.0,phase_m,exit_bias)
+	return evaluate_candidate_curve(loop,curve,car_width,edge)
+
+static func evaluate_candidate_curve(loop: Dictionary, curve: Dictionary, car_width: float=2.0, edge: float=0.5) -> Dictionary:
 	if curve.is_empty(): return {"accepted":false,"reason":"candidate_geometry","sporting_ready":false}
 	var tube: Dictionary=source_tube_audit(loop,curve,car_width,edge)
 	if not bool(tube.get("accepted",false)): return {"accepted":false,"reason":tube.get("reason","invalid_tube"),"tube":tube,"sporting_ready":false}
@@ -1272,3 +1275,96 @@ static func corner_exit_weight(loop: Dictionary, s: float, support_m: float) -> 
 	var ahead: Dictionary=station_frame(loop,s+20.0,support_m)
 	if behind.is_empty() or ahead.is_empty(): return -1.0
 	return exit_weight_from_curvature(float(behind.curvature),float(ahead.curvature))
+
+# A finite local lateral pulse around one station. Plateau +/-20m and
+# quintic transitions to zero at +/-60m; smooth periodic seam wrapping.
+# This reserves a spatial corridor, not a timed passing maneuver.
+static func attack_pulse(s: float, center: float, lap: float) -> float:
+	if not is_finite(s) or not is_finite(center) or not is_finite(lap) or lap<=120.0: return -1.0
+	var distance: float=absf(fposmod(s-center+lap*0.5,lap)-lap*0.5)
+	var u: float=clampf((60.0-distance)/40.0,0.0,1.0)
+	return u*u*u*(10.0+u*(-15.0+6.0*u))
+
+static func offensive_candidate(loop: Dictionary, incumbent: Dictionary, center: float, side: int, amplitude: float=2.75) -> Dictionary:
+	if loop.is_empty() or incumbent.is_empty() or not side in [-1,1] or not is_finite(amplitude) or amplitude<=0.0 or amplitude>4.0: return {}
+	var n: int=loop.points_m.size()
+	if incumbent.curves.size()!=n: return {}
+	var offsets: PackedFloat64Array=incumbent.get("offsets_m",PackedFloat64Array())
+	if not offsets.is_empty() and offsets.size()!=n: return {}
+	var points: Array[Vector2]=[]
+	var shifted: PackedFloat64Array=PackedFloat64Array()
+	for i in range(n):
+		var station: float=loop.stations_m[i]
+		var pulse: float=attack_pulse(station,center,float(loop.length_m))
+		if pulse<0.0: return {}
+		var frame: Dictionary=station_frame(loop,station,30.0)
+		if frame.is_empty(): return {}
+		var offset: float=(0.0 if offsets.is_empty() else offsets[i])+float(side)*amplitude*pulse
+		if not is_finite(offset) or 1.0-float(frame.curvature)*offset<=0.0: return {}
+		var p: Vector2=loop.points_m[i]
+		var normal: Vector2=frame.normal
+		points.append(p+normal*offset)
+		shifted.append(offset)
+	var candidate: Dictionary=periodic_c2_centerline({"points_m":points,"stations_m":loop.stations_m,"length_m":loop.length_m})
+	if candidate.is_empty(): return {}
+	candidate["offsets_m"]=shifted
+	candidate["attack_center_m"]=fposmod(center,float(loop.length_m))
+	candidate["attack_side"]=side
+	return candidate
+
+# For every source chord touching the hold interval (+/-10m), use ALL
+# four control-vector differences projected onto the signed chord normal.
+# By convexity the minimum is a lower bound on projected separation at
+# equal source parameter throughout those complete cubic edges. This
+# intentionally over-tests boundary edges. Not time synchronized and not
+# an oriented rectangle/vehicle collision certificate.
+static func attack_corridor_audit(loop: Dictionary, incumbent: Dictionary, candidate: Dictionary, center: float, side: int, required_m: float) -> Dictionary:
+	if loop.is_empty() or incumbent.is_empty() or candidate.is_empty() or not side in [-1,1] or not is_finite(center) or not is_finite(required_m) or required_m<=0.0: return {}
+	var lap: float=float(loop.length_m)
+	if lap<=120.0: return {}
+	var target: float=fposmod(center,lap)
+	var n: int=loop.points_m.size()
+	if incumbent.curves.size()!=n or candidate.curves.size()!=n: return {}
+	var minimum: float=INF
+	var tested: int=0
+	for i in range(n):
+		var j: int=(i+1)%n
+		var s0: float=loop.stations_m[i]
+		var s1: float=loop.stations_m[j] if j!=0 else lap
+		var intersects: bool=false
+		for shift in [-lap,0.0,lap]:
+			if s0+shift<=target+10.0 and s1+shift>=target-10.0: intersects=true
+		if not intersects: continue
+		var a: Vector2=loop.points_m[i]
+		var b: Vector2=loop.points_m[j]
+		var dx: float=float(b.x)-float(a.x)
+		var dy: float=float(b.y)-float(a.y)
+		var length: float=sqrt(dx*dx+dy*dy)
+		if not is_finite(length) or length<=0.0: return {}
+		var old: Dictionary=incumbent.curves[i]
+		var new_curve: Dictionary=candidate.curves[i]
+		var old_origin: Vector2=old.origin
+		var new_origin: Vector2=new_curve.origin
+		for k in range(4):
+			var old_p: Vector2=old.control[k]
+			var new_p: Vector2=new_curve.control[k]
+			var x: float=float(new_origin.x)-float(old_origin.x)+float(new_p.x)-float(old_p.x)
+			var y: float=float(new_origin.y)-float(old_origin.y)+float(new_p.y)-float(old_p.y)
+			var separation: float=float(side)*(-dy*x+dx*y)/length-0.00001
+			if not is_finite(separation): return {}
+			minimum=minf(minimum,separation)
+		tested+=1
+	if tested==0: return {}
+	return {"accepted":minimum>=required_m,"minimum_projected_separation_m":minimum,"required_m":required_m,"tested_edges":tested,"same_station_only":true,"sporting_ready":false}
+
+static func evaluate_offensive_candidate(loop: Dictionary, incumbent: Dictionary, center: float, side: int) -> Dictionary:
+	var candidate: Dictionary=offensive_candidate(loop,incumbent,center,side)
+	if candidate.is_empty(): return {"accepted":false,"reason":"candidate_geometry","sporting_ready":false}
+	var tube: Dictionary=source_tube_audit(loop,candidate,2.0,0.5)
+	if not bool(tube.get("accepted",false)): return {"accepted":false,"reason":tube.get("reason","invalid_tube"),"tube":tube,"sporting_ready":false}
+	var corridor: Dictionary=attack_corridor_audit(loop,incumbent,candidate,center,side,2.5)
+	if corridor.is_empty(): return {"accepted":false,"reason":"invalid_corridor","sporting_ready":false}
+	if not bool(corridor.accepted): return {"accepted":false,"reason":"insufficient_projected_separation","corridor":corridor,"sporting_ready":false}
+	var result: Dictionary=evaluate_candidate_curve(loop,candidate)
+	result["corridor"]=corridor
+	return result

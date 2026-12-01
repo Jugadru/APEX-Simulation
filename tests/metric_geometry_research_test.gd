@@ -992,6 +992,43 @@ func exit_response_fixture() -> void:
 	check(M.lateral_candidate(loop,"curvature",1.5,30.0,0.0,0.6).is_empty(),"exit bias out of bounds rejected")
 	check(var_to_bytes(loop)==frozen,"exit response preserves source")
 
+
+func offensive_corridor_fixture() -> void:
+	check(M.attack_pulse(0.0,0.0,1000.0)==1.0 and M.attack_pulse(995.0,0.0,1000.0)==1.0,"attack pulse wraps seam")
+	check(M.attack_pulse(60.0,0.0,1000.0)==0.0 and M.attack_pulse(940.0,0.0,1000.0)==0.0,"attack pulse compact support")
+	check(absf(M.attack_pulse(40.0,0.0,1000.0)-0.5)<0.0000001,"attack quintic midpoint")
+	var points: Array[Vector2]=[]
+	var wide: Array=[]
+	var narrow: Array=[]
+	var lap: float=0.0
+	for i in range(180):
+		var angle: float=TAU*float(i)/180.0
+		points.append(Vector2(cos(angle),sin(angle))*100.0)
+	for i in range(points.size()):
+		wide.append({"s":lap,"left":8.0,"right":8.0})
+		narrow.append({"s":lap,"left":3.0,"right":3.0})
+		lap+=points[i].distance_to(points[(i+1)%points.size()])
+	var loop: Dictionary=M.station_loop(points,M.width_profile(lap,wide,"synthetic wide"))
+	var blocked: Dictionary=M.station_loop(points,M.width_profile(lap,narrow,"synthetic narrow"))
+	var baseline: Dictionary=M.lateral_candidate(loop,"center",0.0)
+	check(not baseline.is_empty(),"offensive synthetic incumbent")
+	if baseline.is_empty(): return
+	var frozen: PackedByteArray=var_to_bytes(loop)
+	var reference: PackedByteArray=var_to_bytes(baseline)
+	for side in [-1,1]:
+		var curve: Dictionary=M.offensive_candidate(loop,baseline,0.0,side)
+		check(not curve.is_empty(),"offensive synthetic curve")
+		if curve.is_empty(): continue
+		var corridor: Dictionary=M.attack_corridor_audit(loop,baseline,curve,0.0,side,2.5)
+		check(bool(corridor.get("accepted",false)),"wide source reserves equal-station corridor across seam")
+		check(not bool(M.attack_corridor_audit(loop,baseline,curve,0.0,-side,2.5).get("accepted",false)),"wrong side rejected")
+		var result: Dictionary=M.evaluate_offensive_candidate(loop,baseline,0.0,side)
+		check(bool(result.get("accepted",false)) and bool(result.get("resolution_ready",false)),"wide offensive candidate physical audit")
+		var refused: Dictionary=M.evaluate_offensive_candidate(blocked,baseline,0.0,side)
+		check(str(refused.get("reason",""))=="source_tube_width","narrow source veto before speed evaluation")
+	check(not bool(M.attack_corridor_audit(loop,baseline,baseline,0.0,1,2.5).get("accepted",false)),"overlapping reference corridor rejected")
+	check(var_to_bytes(loop)==frozen and var_to_bytes(baseline)==reference,"offensive source and incumbent immutable")
+
 func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var reports: Array=[]
 	var attempts: int=0
@@ -1000,6 +1037,11 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var unresolved: int=0
 	var selected_dry: int=0
 	var selected_wet: int=0
+	var attack_reports: Array=[]
+	var attack_attempts: int=0
+	var attack_accepted: int=0
+	var attack_vetoes: int=0
+	var attack_unresolved: int=0
 	var exit_reports: Array=[]
 	var exit_attempts: int=0
 	var exit_accepted: int=0
@@ -1096,12 +1138,59 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 		if not exit_wet.is_empty() and str(exit_wet.id)!=str(stage18_wet.get("id","")): exit_selected_wet+=1
 		check(var_to_bytes(loop)==frozen,"exit search source immutable "+code)
 		exit_reports.append({"code":code,"challengers":exit_challengers,"dry_selection":exit_dry,"wet_selection":exit_wet})
+		# Use the actually selected dry incumbent; reconstruct its exact
+		# parameters, never assume the Stage 17 winner is universal.
+		var selected: Dictionary={}
+		for item in candidates+challengers+exit_challengers:
+			if str(item.id)==str(exit_dry.get("id","")): selected=item
+		check(not selected.is_empty(),"offensive incumbent available "+code)
+		if selected.is_empty(): continue
+		var mode: String=str(selected.get("mode","curvature"))
+		var amplitude: float=float(selected.get("amplitude_m",1.5))
+		var phase: float=float(selected.get("phase_m",0.0))
+		var bias: float=float(selected.get("exit_bias",0.0))
+		var incumbent: Dictionary=M.lateral_candidate(loop,mode,amplitude,30.0,phase,bias)
+		check(not incumbent.is_empty(),"offensive incumbent reconstructed "+code)
+		if incumbent.is_empty(): continue
+		var frozen_incumbent: PackedByteArray=var_to_bytes(incumbent)
+		# Fixed deterministic target: peak supported absolute curvature.
+		# No search for the easiest or widest region after seeing results.
+		var target: float=0.0
+		var peak: float=-1.0
+		for station in loop.stations_m:
+			var frame: Dictionary=M.station_frame(loop,float(station),30.0)
+			if frame.is_empty(): continue
+			var k: float=absf(float(frame.curvature))
+			if k>peak:
+				peak=k
+				target=float(station)
+		check(peak>=0.0,"offensive target station "+code)
+		var arms: Array=[]
+		for side in [-1,1]:
+			var result: Dictionary=M.evaluate_offensive_candidate(loop,incumbent,target,side)
+			result["side"]=side
+			attack_attempts+=1
+			if bool(result.get("accepted",false)):
+				attack_accepted+=1
+				if not bool(result.resolution_ready): attack_unresolved+=1
+				result["dry_cost_s"]=float(result.levels[1].dry_s)-float(selected.levels[1].dry_s)
+				result["wet_cost_s"]=float(result.levels[1].wet_s)-float(selected.levels[1].wet_s)
+			elif str(result.get("reason","")) in ["source_tube_width","insufficient_projected_separation"]:
+				attack_vetoes+=1
+			else:
+				attack_unresolved+=1
+			arms.append(result)
+		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"offensive search source and incumbent immutable "+code)
+		attack_reports.append({"code":code,"target_station_m":target,"target_supported_curvature":peak,"incumbent_id":selected.id,"arms":arms,"sporting_ready":false})
 	check(reports.size()==15 and attempts==75,"complete lateral candidate matrix")
 	check(unresolved==0 and accepted+rejected==attempts,"candidate matrix no unexplained failures or unresolved convergence")
 	check(phase_reports.size()==15 and phase_attempts==60,"complete phase candidate matrix")
 	check(phase_unresolved==0 and phase_accepted+phase_width_rejected==phase_attempts,"phase matrix no unexplained failures or unresolved convergence")
 	check(exit_reports.size()==15 and exit_attempts==30,"complete localized exit candidate matrix")
 	check(exit_unresolved==0 and exit_accepted+exit_width_rejected==exit_attempts,"exit matrix no unexplained failures or unresolved convergence")
+	check(attack_reports.size()==15 and attack_attempts==30,"complete offensive corridor matrix")
+	check(attack_unresolved==0 and attack_accepted+attack_vetoes==attack_attempts,"offensive matrix no unexplained failures or unresolved convergence")
+	print("METRIC_OFFENSIVE_CORRIDOR_REPORT ",JSON.stringify({"count":attack_reports.size(),"attempts":attack_attempts,"accepted":attack_accepted,"geometric_vetoes":attack_vetoes,"unresolved":attack_unresolved,"tracks":attack_reports,"same_station_only":true,"sporting_ready":false}))
 	print("METRIC_EXIT_RESPONSE_REPORT ",JSON.stringify({"count":exit_reports.size(),"attempts":exit_attempts,"accepted":exit_accepted,"width_rejected":exit_width_rejected,"unresolved":exit_unresolved,"selected_dry":exit_selected_dry,"selected_reduced_grip":exit_selected_wet,"tracks":exit_reports,"sporting_ready":false}))
 	print("METRIC_PHASE_RESPONSE_REPORT ",JSON.stringify({"count":phase_reports.size(),"attempts":phase_attempts,"accepted":phase_accepted,"width_rejected":phase_width_rejected,"unresolved":phase_unresolved,"selected_dry":phase_selected_dry,"selected_reduced_grip":phase_selected_wet,"tracks":phase_reports,"sporting_ready":false}))
 	print("METRIC_LATERAL_CANDIDATE_REPORT ",JSON.stringify({"count":reports.size(),"attempts":attempts,"accepted":accepted,"width_rejected":rejected,"unresolved":unresolved,"selected_dry":selected_dry,"selected_reduced_grip":selected_wet,"tracks":reports,"quality":"finite candidate search in estimated source tube; no sporting authorization","sporting_ready":false}))
@@ -1165,6 +1254,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	offensive_corridor_fixture()
 	exit_response_fixture()
 	phase_response_fixture()
 	lateral_candidate_fixture()
