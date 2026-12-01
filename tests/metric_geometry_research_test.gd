@@ -280,6 +280,64 @@ func historical_outline_fixture(directory: String, manifest: Dictionary, referen
 	check(reports.size()==20,"full historical outline comparison")
 	print("METRIC_HISTORICAL_OUTLINE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"survey_certified":false,"widths_certified":false}))
 
+
+func capacity_fraction_fixture() -> void:
+	var profile: Dictionary=M.width_profile(100.0,[{"s":0.0,"left":4.0,"right":4.0},{"s":50.0,"left":6.0,"right":6.0}],"synthetic triangular width")
+	check(is_equal_approx(M.static_capacity_fraction(profile,3,2.0,0.5,0.5),1.0),"three-car static threshold over whole synthetic lap")
+	check(is_equal_approx(M.static_capacity_fraction(profile,4,2.0,0.5,0.5),0.375),"four-car static fraction integrates both slopes and seam")
+	check(is_zero_approx(M.static_capacity_fraction(profile,5,2.0,0.5,0.5)),"five-car static threshold absent")
+	check(M.static_capacity_fraction(profile,0,2.0,0.5,0.5)==-1.0,"invalid capacity argument rejected")
+	var frozen: PackedByteArray=var_to_bytes(profile)
+	M.static_capacity_fraction(profile,4,2.0,0.5,0.5)
+	check(var_to_bytes(profile)==frozen,"capacity calculation immutable")
+
+# Compare genuinely distinct reference sources, not just rescaled legacy.
+# No alignment transfers width into the historical outline automatically.
+func cross_source_fixture(directory: String, manifest: Dictionary) -> void:
+	var raw = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("historical_outlines.json")))
+	if not raw is Array or raw.size()!=20:
+		check(false,"historical reference data available for cross-source audit")
+		return
+	var outlines: Dictionary={}
+	for row in raw:
+		var points: Array[Vector2]=[]
+		for pair in row.points_m: points.append(Vector2(float(pair[0]),float(pair[1])))
+		outlines[str(row.code)]=points
+	var reports: Array=[]
+	var geo_by_code: Dictionary={}
+	for row in manifest.geojson_identity_audit.calendar:
+		if row.has("id"): geo_by_code[str(row.code)]=row
+	for row in manifest.tracks:
+		var code: String=str(row.code)
+		var src: Dictionary=M.import_metric_csv(FileAccess.get_file_as_string(directory.path_join(str(row.file))),float(row.declared_m),"pinned independent TUM metric reference")
+		check(not src.is_empty() and outlines.has(code),"metric and historical references available "+code)
+		if src.is_empty() or not outlines.has(code): continue
+		var historical: Dictionary=M.alignment(outlines[code],src.points_m,128)
+		check(not historical.is_empty(),"historical SVG to metric alignment "+code)
+		if historical.is_empty(): continue
+		var refined: Dictionary=M.alignment(outlines[code],src.points_m,256)
+		check(not refined.is_empty(),"refined historical SVG to metric alignment "+code)
+		if refined.is_empty(): continue
+		var capacity: Array=[]
+		var last: float=1.0
+		for n in range(2,7):
+			var fraction: float=M.static_capacity_fraction(src.edges,n,2.0,0.5,0.5)
+			check(is_finite(fraction) and fraction>=0.0 and fraction<=last+0.000001,"nested static width fractions "+code+" "+str(n))
+			capacity.append(fraction)
+			last=fraction
+		reports.append({"code":code,"historical_to_metric_rms_128":historical.best.normalized_rms,"historical_to_metric_rms_256":refined.best.normalized_rms,"source_start_fraction_256":refined.best.source_start_fraction,"source_reversed_256":refined.best.reversed,"source_reflected_256":refined.best.reflected,"static_capacity_fraction_2_to_6":capacity,"width_source":"TUM satellite estimates; not mapped onto historical SVG","sporting_ready":false})
+	var geo_reports: Array=[]
+	for code in geo_by_code:
+		var row: Dictionary=geo_by_code[code]
+		var src: Dictionary=M.import_geojson_reference(FileAccess.get_file_as_string(directory.path_join(str(row.file))),str(row.id),str(row.location),float(row.declared_m),"pinned geographic reference")
+		check(not src.is_empty() and outlines.has(code),"geographic and historical references available "+code)
+		if src.is_empty() or not outlines.has(code): continue
+		var fit: Dictionary=M.alignment(outlines[code],src.points_m,128)
+		check(not fit.is_empty(),"historical SVG to geographic alignment "+code)
+		if not fit.is_empty(): geo_reports.append({"code":code,"historical_to_geographic_rms":fit.best.normalized_rms,"geographic_id":row.id})
+	check(reports.size()==15 and geo_reports.size()==17,"complete independent cross-source inventory")
+	print("METRIC_CROSS_SOURCE_REPORT ",JSON.stringify({"metric_count":reports.size(),"geo_count":geo_reports.size(),"metric":reports,"geographic":geo_reports,"car_width_m":2.0,"edge_m":0.5,"gap_m":0.5,"historical_width_transfer":false,"sporting_ready":false}))
+
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
 	var p: Dictionary=M.import_metric_csv(sample,400.0,"synthetic CSV")
@@ -303,6 +361,7 @@ func external_geometry_fixture() -> void:
 	brazil_identity_fixture(directory,manifest,references)
 	historical_calendar_fixture(directory,manifest,season)
 	historical_outline_fixture(directory,manifest,references)
+	cross_source_fixture(directory,manifest)
 	var alignments: Array=[]
 	var reports: Array=[]
 	for row in manifest.tracks:
@@ -331,6 +390,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	capacity_fraction_fixture()
 	identity_fixture()
 	alignment_fixture()
 	external_geometry_fixture()

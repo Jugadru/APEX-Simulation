@@ -454,3 +454,26 @@ static func import_geojson_reference(raw: String, expected_id: String, expected_
 		if not is_finite(segment) or segment<=0.0: return {}
 		total+=segment
 	return {"points_m":points,"length_m":total,"declared_length_m":declared_m,"source_id":expected_id,"location":expected_location,"name":str(props.get("Name","")),"source":provenance,"width_status":"unknown","historical_layout_verified":false,"sporting_ready":false}
+
+# Fraction of a source lap with enough STATIC total width for n cars.
+# Exact integration of piecewise-linear total width, including the seam.
+# Equality is only a packing bound; swept collision rules remain stricter.
+# No racing safety, steering, curvature, traffic or historical certification.
+static func static_capacity_fraction(profile: Dictionary, n: int, car_width: float, edge: float, gap: float) -> float:
+	if profile.is_empty() or n<=0 or not is_finite(car_width) or not is_finite(edge) or not is_finite(gap) or car_width<=0.0 or edge<0.0 or gap<0.0: return -1.0
+	var threshold: float=float(n)*car_width+float(n-1)*gap+2.0*edge
+	var knots: Array=profile.knots
+	var lap: float=float(profile.lap_m)
+	var available: float=0.0
+	for i in range(knots.size()):
+		var a: Dictionary=knots[i]
+		var b: Dictionary=knots[(i+1)%knots.size()]
+		var end: float=float(b.s) if i+1<knots.size() else lap
+		var span: float=end-float(a.s)
+		var wa: float=float(a.left)+float(a.right)
+		var wb: float=float(b.left)+float(b.right)
+		if minf(wa,wb)>=threshold:
+			available+=span
+		elif maxf(wa,wb)>threshold:
+			available+=span*(maxf(wa,wb)-threshold)/absf(wb-wa)
+	return available/lap
