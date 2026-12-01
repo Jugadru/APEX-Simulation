@@ -245,6 +245,41 @@ func historical_calendar_fixture(directory: String, manifest: Dictionary, season
 	check(reports.size()==17 and matches==12 and mismatches==["AUS","MON","SIN","UAE","USA"] and missing==["EUR","KOR","IND"] and corrected==1,"complete historical identity inventory")
 	print("METRIC_HISTORICAL_CALENDAR_REPORT ",JSON.stringify({"total":rows.size(),"imported":reports.size(),"metadata_matches":matches,"mismatches":mismatches,"missing":missing,"corrected_identity_count":corrected,"tracks":reports,"historical_layout_certified":false}))
 
+
+func historical_outline_fixture(directory: String, manifest: Dictionary, references: Dictionary) -> void:
+	var source: Dictionary=manifest.historical_outline_reference
+	var path: String=directory.path_join("historical_outlines.json")
+	check(FileAccess.file_exists(path),"historical SVG extraction available")
+	if not FileAccess.file_exists(path): return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	check(parsed is Array and parsed.size()==20,"all historical SVG outlines available")
+	if not parsed is Array or parsed.size()!=20: return
+	var reports: Array=[]
+	for i in range(parsed.size()):
+		var row: Dictionary=parsed[i]
+		var expected: Dictionary=source.tracks[i]
+		var code: String=str(row.code)
+		check(code==str(expected.code) and row.layout==expected.layout and float(row.declared_m)==float(expected.declared_m),"year-specific circuit layout "+code)
+		check(row.commit==source.commit and row.quality==source.quality and row.license==source.license,"outline provenance "+code)
+		check(str(row.width_status)=="unknown" and not row.has("width_m") and not bool(row.sporting_ready) and not bool(row.historical_layout_verified) and not bool(row.direction_verified) and not bool(row.timing_line_verified),"no uncertified geometry activation "+code)
+		var points: Array[Vector2]=[]
+		for pair in row.points_m:
+			points.append(Vector2(float(pair[0]),float(pair[1])))
+		check(points.size()==1024,"resampled historical outline "+code)
+		var measured: float=0.0
+		var minimum: float=INF
+		for j in range(points.size()):
+			var segment: float=points[j].distance_to(points[(j+1)%points.size()])
+			measured+=segment
+			minimum=minf(minimum,segment)
+		check(minimum>0.0 and is_finite(measured) and absf(measured-float(row.declared_m))<0.02,"historical outline metric closure "+code)
+		var fit: Dictionary=M.alignment(references[code].points_m,points)
+		check(not fit.is_empty(),"legacy versus historical SVG comparison "+code)
+		if not fit.is_empty():
+			reports.append({"code":code,"layout":row.layout,"length_m":measured,"legacy_shape_rms":fit.best.normalized_rms,"quality":row.quality,"sporting_ready":false})
+	check(reports.size()==20,"full historical outline comparison")
+	print("METRIC_HISTORICAL_OUTLINE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"survey_certified":false,"widths_certified":false}))
+
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
 	var p: Dictionary=M.import_metric_csv(sample,400.0,"synthetic CSV")
@@ -267,6 +302,7 @@ func external_geometry_fixture() -> void:
 	var references: Dictionary=M.calendar_profiles(season.tracks)
 	brazil_identity_fixture(directory,manifest,references)
 	historical_calendar_fixture(directory,manifest,season)
+	historical_outline_fixture(directory,manifest,references)
 	var alignments: Array=[]
 	var reports: Array=[]
 	for row in manifest.tracks:
