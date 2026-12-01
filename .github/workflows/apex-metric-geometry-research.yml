@@ -100,6 +100,7 @@ jobs:
               "METRIC_PREDICTIVE_DUEL_REPORT": (None, "interval_certified", "safety_vetoes"),
               "METRIC_SWITCHBACK_RESEARCH_REPORT": (1, "accepted", "width_rejected"),
               "METRIC_INSIDE_OVERTAKE_REPORT": (1, "accepted", "geometric_vetoes"),
+              "METRIC_OUTSIDE_OVERTAKE_REPORT": (1, "accepted", "geometric_vetoes"),
           }
           combined = {}
           timings = {}
@@ -137,10 +138,11 @@ jobs:
                       assert report["predictions"] == report["interval_certified"] + report["safety_vetoes"]
                       assert 0 <= report["completed_projected"] <= report["cross_behind_witnesses"] <= report["interval_certified"]
                       assert sum(len(track["pair"].get("predictions", [])) for track in report["tracks"]) == report["predictions"]
-                  if name == "METRIC_INSIDE_OVERTAKE_REPORT":
+                  if name in ("METRIC_INSIDE_OVERTAKE_REPORT", "METRIC_OUTSIDE_OVERTAKE_REPORT"):
+                      side = "inside" if name == "METRIC_INSIDE_OVERTAKE_REPORT" else "outside"
                       assert report["predictions"] == report["accepted"] * 4
                       assert report["predictions"] == report["interval_certified"] + report["safety_vetoes"]
-                      assert 0 <= report["completed_projected"] <= report["inside_overlap_witnesses"] <= report["interval_certified"]
+                      assert 0 <= report["completed_projected"] <= report[side + "_overlap_witnesses"] <= report["interval_certified"]
                       assert sum(len(track["predictions"]) for track in report["tracks"]) == report["predictions"]
                       assert sum(track["pair_accepted"] for track in report["tracks"]) == report["accepted"]
                       for track in report["tracks"]:
@@ -169,6 +171,11 @@ jobs:
               else:
                   assert report["attempts"] == combined["METRIC_DEFENSIVE_PAIR_REPORT"]["accepted"] * 4
               print(name, json.dumps(report, separators=(",", ":")))
+          inside = combined["METRIC_INSIDE_OVERTAKE_REPORT"]
+          outside = combined["METRIC_OUTSIDE_OVERTAKE_REPORT"]
+          assert [t["pair_accepted"] for t in inside["tracks"]] == [t["pair_accepted"] for t in outside["tracks"]]
+          for key, value in {"accepted":9,"geometric_vetoes":6,"predictions":36,"interval_certified":6,"safety_vetoes":30,"inside_overlap_witnesses":4,"completed_projected":0,"unresolved":0}.items():
+              assert inside[key] == value, ("stage 24 regression", key, inside[key], value)
           print("METRIC_RESEARCH_SHARD_SUMMARY", json.dumps({"tracks": expected, "elapsed_ms": timings, "base_pass": True, "all_shards_pass": True}))
           print("METRIC_GEOMETRY_RESEARCH_PASS")
           PY

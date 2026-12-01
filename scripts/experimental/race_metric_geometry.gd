@@ -1709,3 +1709,16 @@ static func inside_prediction(defender: Dictionary, attacker: Dictionary, target
 				other_overlap=true
 	result["inside_witness"]={"inside_overlap":first_inside>=0.0,"first_inside_overlap_s":first_inside,"other_overlap":other_overlap,"completed":first_inside>=0.0 and not other_overlap and str(result.outcome)=="projected_clearance","sporting_ready":false}
 	return result
+
+
+# Stage 25: opposite side of the fixed corner. Reuse Stage 24's
+# signed projection and full interval audit, without changing its API.
+static func outside_prediction(defender: Dictionary, attacker: Dictionary, target: float, inside_side: int, defender_station: float, gap_m: float, horizon_s: float=8.0) -> Dictionary:
+	if not inside_side in [-1,1]: return {}
+	var result: Dictionary=inside_prediction(defender,attacker,target,-inside_side,defender_station,gap_m,horizon_s)
+	if not bool(result.get("accepted",false)): return result
+	var witness: Dictionary=result.get("inside_witness",{})
+	if witness.is_empty(): return {}
+	result.erase("inside_witness")
+	result["outside_witness"]={"outside_overlap":witness.inside_overlap,"first_outside_overlap_s":witness.first_inside_overlap_s,"other_overlap":witness.other_overlap,"completed":witness.completed,"sporting_ready":false}
+	return result
