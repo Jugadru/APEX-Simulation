@@ -913,6 +913,42 @@ func lateral_candidate_fixture() -> void:
 	var noise: Dictionary={"id":"noise","accepted":true,"resolution_ready":true,"levels":[{"dry_s":100.05},{"dry_s":99.95}],"dry_error_s":0.1}
 	check(str(M.select_lateral_candidate([baseline,noise],"dry").get("id",""))=="center","noise-sized gain not selected")
 
+
+func phase_response_fixture() -> void:
+	var pts: Array[Vector2]=[]
+	var mirror: Array[Vector2]=[]
+	for i in range(120):
+		var theta: float=TAU*float(i)/120.0
+		var p: Vector2=Vector2(cos(theta)*120.0,sin(theta)*70.0)
+		pts.append(p)
+		mirror.append(Vector2(p.x,-p.y))
+	var loop: Dictionary=M.station_loop(pts)
+	var reflected: Dictionary=M.station_loop(mirror)
+	var original: Dictionary=M.lateral_candidate(loop,"curvature",1.5)
+	var zero: Dictionary=M.lateral_candidate(loop,"curvature",1.5,30.0,0.0)
+	var early: Dictionary=M.lateral_candidate(loop,"curvature",1.5,30.0,20.0)
+	var late: Dictionary=M.lateral_candidate(loop,"curvature",1.5,30.0,-20.0)
+	var mirrored: Dictionary=M.lateral_candidate(reflected,"curvature",1.5,30.0,20.0)
+	check(not original.is_empty() and not zero.is_empty() and not early.is_empty() and not late.is_empty() and not mirrored.is_empty(),"phase response ellipse candidates")
+	if original.is_empty() or zero.is_empty() or early.is_empty() or late.is_empty() or mirrored.is_empty(): return
+	check(var_to_bytes(original)==var_to_bytes(zero),"zero phase identical to previous API")
+	var changed: float=0.0
+	for i in range(pts.size()):
+		var frame: Dictionary=M.station_frame(loop,float(loop.stations_m[i])+20.0,30.0)
+		var expected: float=1.5*tanh(30.0*float(frame.curvature))
+		check(absf(float(early.offsets_m[i])-expected)<0.0000001,"shifted response keeps original station correspondence")
+		check(absf(float(early.offsets_m[i])+float(mirrored.offsets_m[i]))<0.000001,"shifted response mirror sign")
+		changed=maxf(changed,absf(float(early.offsets_m[i])-float(late.offsets_m[i])))
+	check(changed>0.01,"early and late response distinct")
+	check(M.lateral_candidate(loop,"constant",1.0,30.0,20.0).is_empty(),"phase not valid for fixed displacement")
+	check(M.lateral_candidate(loop,"curvature",1.5,30.0,float(loop.length_m)).is_empty(),"out of range phase rejected")
+	var incumbent: Dictionary={"id":"incumbent","accepted":true,"resolution_ready":true,"levels":[{"dry_s":99.1},{"dry_s":99.0}],"dry_error_s":0.1}
+	var noise: Dictionary={"id":"noise","accepted":true,"resolution_ready":true,"levels":[{"dry_s":99.05},{"dry_s":98.95}],"dry_error_s":0.1}
+	var better: Dictionary={"id":"better","accepted":true,"resolution_ready":true,"levels":[{"dry_s":98.1},{"dry_s":98.0}],"dry_error_s":0.1}
+	var disagree: Dictionary={"id":"disagree","accepted":true,"resolution_ready":true,"levels":[{"dry_s":99.2},{"dry_s":97.0}],"dry_error_s":2.2}
+	check(str(M.select_phase_candidate(incumbent,[noise,disagree],"dry").get("id",""))=="incumbent","phase selection retains incumbent against noise and disagreement")
+	check(str(M.select_phase_candidate(incumbent,[noise,better,disagree],"dry").get("id",""))=="better","phase selection accepts robust gain")
+
 func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var reports: Array=[]
 	var attempts: int=0
@@ -921,6 +957,13 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var unresolved: int=0
 	var selected_dry: int=0
 	var selected_wet: int=0
+	var phase_reports: Array=[]
+	var phase_attempts: int=0
+	var phase_accepted: int=0
+	var phase_width_rejected: int=0
+	var phase_unresolved: int=0
+	var phase_selected_dry: int=0
+	var phase_selected_wet: int=0
 	var specs: Array=[["center","center",0.0],["left_1m","constant",1.0],["right_1m","constant",-1.0],["curvature_positive","curvature",1.5],["curvature_negative","curvature",-1.5]]
 	for row in manifest.tracks:
 		var code: String=str(row.code)
@@ -951,8 +994,37 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 		if not wet.is_empty() and str(wet.id)!="center": selected_wet+=1
 		check(var_to_bytes(loop)==frozen,"lateral reference source immutable "+code)
 		reports.append({"code":code,"candidates":candidates,"dry_selection":dry,"wet_selection":wet})
+		var challengers: Array=[]
+		for phase in [-40.0,-20.0,20.0,40.0]:
+			var result: Dictionary=M.evaluate_lateral_candidate(loop,"curvature",1.5,2.0,0.5,phase)
+			result["id"]="phase_"+str(phase)
+			result["phase_m"]=phase
+			phase_attempts+=1
+			if bool(result.get("accepted",false)):
+				phase_accepted+=1
+				if not bool(result.resolution_ready): phase_unresolved+=1
+			elif str(result.get("reason",""))=="source_tube_width":
+				phase_width_rejected+=1
+			else:
+				phase_unresolved+=1
+			challengers.append(result)
+		var incumbent_dry: Dictionary={}
+		var incumbent_wet: Dictionary={}
+		for candidate in candidates:
+			if str(candidate.id)==str(dry.get("id","")): incumbent_dry=candidate
+			if str(candidate.id)==str(wet.get("id","")): incumbent_wet=candidate
+		var choice_dry: Dictionary=M.select_phase_candidate(incumbent_dry,challengers,"dry")
+		var choice_wet: Dictionary=M.select_phase_candidate(incumbent_wet,challengers,"wet")
+		check(not choice_dry.is_empty() and not choice_wet.is_empty(),"phase search retains available incumbent "+code)
+		if not choice_dry.is_empty() and str(choice_dry.id)!=str(incumbent_dry.get("id","")): phase_selected_dry+=1
+		if not choice_wet.is_empty() and str(choice_wet.id)!=str(incumbent_wet.get("id","")): phase_selected_wet+=1
+		check(var_to_bytes(loop)==frozen,"phase search source immutable "+code)
+		phase_reports.append({"code":code,"challengers":challengers,"dry_selection":choice_dry,"wet_selection":choice_wet})
 	check(reports.size()==15 and attempts==75,"complete lateral candidate matrix")
 	check(unresolved==0 and accepted+rejected==attempts,"candidate matrix no unexplained failures or unresolved convergence")
+	check(phase_reports.size()==15 and phase_attempts==60,"complete phase candidate matrix")
+	check(phase_unresolved==0 and phase_accepted+phase_width_rejected==phase_attempts,"phase matrix no unexplained failures or unresolved convergence")
+	print("METRIC_PHASE_RESPONSE_REPORT ",JSON.stringify({"count":phase_reports.size(),"attempts":phase_attempts,"accepted":phase_accepted,"width_rejected":phase_width_rejected,"unresolved":phase_unresolved,"selected_dry":phase_selected_dry,"selected_reduced_grip":phase_selected_wet,"tracks":phase_reports,"sporting_ready":false}))
 	print("METRIC_LATERAL_CANDIDATE_REPORT ",JSON.stringify({"count":reports.size(),"attempts":attempts,"accepted":accepted,"width_rejected":rejected,"unresolved":unresolved,"selected_dry":selected_dry,"selected_reduced_grip":selected_wet,"tracks":reports,"quality":"finite candidate search in estimated source tube; no sporting authorization","sporting_ready":false}))
 
 func external_geometry_fixture() -> void:
@@ -1014,6 +1086,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	phase_response_fixture()
 	lateral_candidate_fixture()
 	cubic_precision_fixture()
 	cubic_speed_fixture()

@@ -1115,8 +1115,9 @@ static func cubic_curvature_float64(control: Array, u: float) -> float:
 # against the original source knots, with fixed physical look-around.
 # Reconstruct in the ORIGINAL station parameter to preserve correspondence.
 # This is not a global minimum-time optimizer or a real road survey.
-static func lateral_candidate(loop: Dictionary, mode: String, amplitude: float, support_m: float=30.0) -> Dictionary:
-	if loop.is_empty() or not mode in ["center","constant","curvature"] or not is_finite(amplitude) or not is_finite(support_m) or support_m<=0.0: return {}
+static func lateral_candidate(loop: Dictionary, mode: String, amplitude: float, support_m: float=30.0, phase_m: float=0.0) -> Dictionary:
+	if loop.is_empty() or not mode in ["center","constant","curvature"] or not is_finite(amplitude) or not is_finite(support_m) or support_m<=0.0 or not is_finite(phase_m): return {}
+	if (mode!="curvature" and phase_m!=0.0) or absf(phase_m)>=float(loop.length_m)*0.25: return {}
 	var base: Dictionary=periodic_c2_centerline(loop)
 	if base.is_empty(): return {}
 	if mode=="center":
@@ -1127,7 +1128,13 @@ static func lateral_candidate(loop: Dictionary, mode: String, amplitude: float, 
 		var frame: Dictionary=station_frame(loop,float(loop.stations_m[i]),support_m)
 		if frame.is_empty(): return {}
 		var k: float=float(frame.curvature)
-		var offset: float=amplitude if mode=="constant" else amplitude*tanh(30.0*k)
+		var response_k: float=k
+		if phase_m!=0.0:
+			var shifted: Dictionary=station_frame(loop,float(loop.stations_m[i])+phase_m,support_m)
+			if shifted.is_empty(): return {}
+			response_k=float(shifted.curvature)
+		# Only the response is shifted, never the local normal or source station.
+		var offset: float=amplitude if mode=="constant" else amplitude*tanh(30.0*response_k)
 		if not is_finite(offset) or 1.0-k*offset<=0.0: return {}
 		var p: Vector2=loop.points_m[i]
 		var normal: Vector2=frame.normal
@@ -1139,6 +1146,7 @@ static func lateral_candidate(loop: Dictionary, mode: String, amplitude: float, 
 	candidate["offsets_m"]=offsets
 	candidate["candidate_mode"]=mode
 	candidate["amplitude_m"]=amplitude
+	candidate["phase_m"]=phase_m
 	return candidate
 
 # A conservative correspondence-based tube around the source polygon.
@@ -1182,8 +1190,8 @@ static func source_tube_audit(loop: Dictionary, candidate: Dictionary, car_width
 			return {"accepted":false,"reason":"source_tube_width","edge":i,"slack_m":radius-distance_bound,"sporting_ready":false}
 	return {"accepted":true,"minimum_slack_m":minimum_slack,"max_displacement_m":max_displacement,"sporting_ready":false}
 
-static func evaluate_lateral_candidate(loop: Dictionary, mode: String, amplitude: float, car_width: float=2.0, edge: float=0.5) -> Dictionary:
-	var curve: Dictionary=lateral_candidate(loop,mode,amplitude)
+static func evaluate_lateral_candidate(loop: Dictionary, mode: String, amplitude: float, car_width: float=2.0, edge: float=0.5, phase_m: float=0.0) -> Dictionary:
+	var curve: Dictionary=lateral_candidate(loop,mode,amplitude,30.0,phase_m)
 	if curve.is_empty(): return {"accepted":false,"reason":"candidate_geometry","sporting_ready":false}
 	var tube: Dictionary=source_tube_audit(loop,curve,car_width,edge)
 	if not bool(tube.get("accepted",false)): return {"accepted":false,"reason":tube.get("reason","invalid_tube"),"tube":tube,"sporting_ready":false}
@@ -1226,3 +1234,20 @@ static func select_lateral_candidate(candidates: Array, condition: String) -> Di
 		if minf(coarse_gain,fine_gain)<=guard: continue
 		if float(candidate.levels[1][key])<float(best.levels[1][key]): best=candidate
 	return {"id":best.id,"time_s":best.levels[1][key],"gain_s":float(center.levels[1][key])-float(best.levels[1][key]),"sporting_ready":false}
+
+# A new phase response must improve on the already selected Stage 17
+# candidate, not merely the centreline. Use the unchanged two-resolution
+# guard against the incumbent. No forced improvement.
+static func select_phase_candidate(incumbent: Dictionary, challengers: Array, condition: String) -> Dictionary:
+	if not condition in ["dry","wet"] or not bool(incumbent.get("accepted",false)) or not bool(incumbent.get("resolution_ready",false)): return {}
+	var key: String=condition+"_s"
+	var err: String=condition+"_error_s"
+	var best: Dictionary=incumbent
+	for candidate in challengers:
+		if not bool(candidate.get("accepted",false)) or not bool(candidate.get("resolution_ready",false)): continue
+		var coarse_gain: float=float(incumbent.levels[0][key])-float(candidate.levels[0][key])
+		var fine_gain: float=float(incumbent.levels[1][key])-float(candidate.levels[1][key])
+		var guard: float=float(incumbent[err])+float(candidate[err])+0.05
+		if minf(coarse_gain,fine_gain)<=guard: continue
+		if float(candidate.levels[1][key])<float(best.levels[1][key]): best=candidate
+	return {"id":best.id,"time_s":best.levels[1][key],"gain_over_incumbent_s":float(incumbent.levels[1][key])-float(best.levels[1][key]),"incumbent_id":incumbent.id,"sporting_ready":false}
