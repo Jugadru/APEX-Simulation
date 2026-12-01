@@ -1,0 +1,267 @@
+name: APEX - Release oficial v0.7.3.1 desktop
+
+# One-shot release, explicitly authorized. Never execute on PR events.
+on:
+  push:
+    branches: [release/v0.7.3.1-desktop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apex-release-v0731
+  cancel-in-progress: false
+
+jobs:
+  export-pc:
+    if: ${{ github.repository == 'Jugadru/APEX-Simulation' && github.ref == 'refs/heads/release/v0.7.3.1-desktop' }}
+    permissions:
+      contents: write
+    name: Exportar desktop Godot 4.7.2
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The release source is the already-integrated official 047 snapshot,
+          # never the release automation branch or any experimental PR.
+          ref: e15efce341fb417a499a97a4d7eba77891f6f152
+          persist-credentials: false
+
+      - name: Instalar Godot e export templates oficiais
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2.4.3
+        with:
+          version: '4.7.2'
+          use-dotnet: false
+          include-templates: true
+
+      - name: Conferir versao e presets
+        run: |
+          set -euo pipefail
+          godot --version
+          test "$(git rev-parse HEAD)" = e15efce341fb417a499a97a4d7eba77891f6f152
+          grep -Fx 'config/version="0.7.3.1"' project.godot
+          grep -F 'revisão esportiva oficial 047' project.godot
+          grep -q 'name="APEX Linux x86_64"' export_presets.cfg
+          grep -q 'name="APEX Windows x86_64"' export_presets.cfg
+          test -f data/season_2012.json
+
+      - name: Testar empacotador
+        run: |
+          python3 -m unittest discover -s tools/tests \
+            -p 'test_package_desktop_exports.py' -v
+
+      - name: Importar os recursos com recuperacao de crash nativo
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The 4.7.2 editor occasionally aborts on Linux runner threads.
+          # Retry only exit 134/139; parser/scene/script errors are real failures.
+          for attempt in 1 2 3; do
+            rm -rf .godot
+            set +e
+            timeout 240s godot --headless --single-threaded-scene --path . --import > "ci_import_${attempt}.log" 2>&1
+            code=$?
+            set -e
+            if grep -Eiq '(SCRIPT ERROR:|Parse Error:)' "ci_import_${attempt}.log"; then
+              cat "ci_import_${attempt}.log"
+              exit 1
+            fi
+            if [ "$code" -eq 0 ]; then
+              if grep -Eiq '^ERROR:' "ci_import_${attempt}.log"; then
+                cat "ci_import_${attempt}.log"
+                exit 1
+              fi
+              echo "APEX_EXPORT_IMPORT_PASS attempt=$attempt"
+              break
+            fi
+            if [ "$code" -ne 134 ] && [ "$code" -ne 139 ]; then
+              cat "ci_import_${attempt}.log"
+              exit "$code"
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              cat "ci_import_${attempt}.log"
+              exit "$code"
+            fi
+            echo "Native Godot import crash $code; retrying with clean cache"
+          done
+
+      - name: Exportar jogo para Linux x86_64
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p builds/linux builds/windows ci_artifacts
+          godot --headless --path . \
+            --export-release "APEX Linux x86_64" \
+            builds/linux/APEX_Motorsport_Manager.x86_64 \
+            2>&1 | tee ci_artifacts/export-linux.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' ci_artifacts/export-linux.log
+          test -s builds/linux/APEX_Motorsport_Manager.x86_64
+          test -s builds/linux/APEX_Motorsport_Manager.pck
+
+      - name: Exportar jogo para Windows x86_64
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . \
+            --export-release "APEX Windows x86_64" \
+            builds/windows/APEX_Motorsport_Manager.exe \
+            2>&1 | tee ci_artifacts/export-windows.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' ci_artifacts/export-windows.log
+          test -s builds/windows/APEX_Motorsport_Manager.exe
+          test -s builds/windows/APEX_Motorsport_Manager.pck
+
+      - name: Validar a versao real dentro dos pacotes PCK
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          project = Path('project.godot').read_text(encoding='utf-8')
+          match = re.search(r'^config/name="([^"]+)"', project, re.MULTILINE)
+          assert match, 'Missing application/config/name in project.godot'
+          expected = match.group(1).encode('utf-8')
+          version = re.search(r'v\d+(?:\.\d+)+', match.group(1))
+          assert version, 'Missing version number in application/config/name'
+          description = re.search(r'^config/description="([^"]+)"', project, re.MULTILINE)
+          assert description and version.group(0) in description.group(1), 'Version mismatch in project.godot'
+          native = re.search(r'^config/version="([^"]+)"', project, re.MULTILINE)
+          if native:
+              assert "v" + native.group(1) == version.group(0), "Native config/version mismatch"
+          for platform in ("linux", "windows"):
+              pck = Path("builds") / platform / "APEX_Motorsport_Manager.pck"
+              data = pck.read_bytes()
+              assert expected in data, f"{platform}: wrong application/config/name in PCK"
+              print(f"APEX_BUILD_ID_PASS {platform} {expected.decode()}")
+          PY
+
+      - name: Validar binarios e compactar
+        run: |
+          python3 tools/package_desktop_exports.py \
+            --builds builds --output dist \
+            --godot-version 4.7.2-stable
+
+      - name: Verificar procedencia dos pacotes de teste
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Validate whichever version is declared by the current project.
+          # Do not hard-code last week's version in a reusable playtest workflow.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          content = Path("project.godot").read_text(encoding="utf-8")
+          name = re.search(r'^config/name="APEX Motorsport Manager (v[0-9]+(?:[.][0-9]+)+)', content, re.M)
+          desc = re.search(r'^config/description="([^"]+)"', content, re.M)
+          assert name and desc and name.group(1) in desc.group(1), "APEX version metadata inconsistent"
+          print("APEX_PLAYTEST_SOURCE_VERSION=" + name.group(1))
+          PY
+          git rev-parse HEAD > dist/SOURCE_COMMIT.txt
+          (cd dist && sha256sum *.zip > SHA256SUMS.txt)
+          echo "APEX_PLAYTEST_RELEASE_SOURCE=$(cat dist/SOURCE_COMMIT.txt)"
+      - name: Smoke de inicializacao Linux sem tela
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x builds/linux/APEX_Motorsport_Manager.x86_64
+          timeout 90s builds/linux/APEX_Motorsport_Manager.x86_64 \
+            --headless --quit-after 120 \
+            2>&1 | tee ci_artifacts/linux-runtime-smoke.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' ci_artifacts/linux-runtime-smoke.log
+          echo 'APEX_EXPORT_LINUX_SMOKE_PASS'
+
+      - name: Relatorio da exportacao
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '### APEX - Exportacao automatica Linux e Windows'
+            echo ''
+            echo 'Preset Godot 4.7.2-stable, x86_64, modo release.'
+            echo 'Artefatos ZIP incluem executavel e arquivo PCK (quando os testes passam).'
+            echo ''
+            echo 'Windows: build gerado, sem execucao no Windows, sem assinatura digital.'
+            echo 'Linux: teste simples de inicializacao headless, nao substitui testes graficos no PC.'
+            echo ''
+            if [ -f dist/error.txt ]; then cat dist/error.txt; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Salvar ZIPs e hashes
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apex-pc-linux-windows-godot-4-7-2
+          path: |
+            dist/*.zip
+            dist/manifest.json
+            dist/SHA256SUMS.txt
+            dist/SOURCE_COMMIT.txt
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publicar release autorizada somente apos exportacao e smoke PASS
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Jugadru/APEX-Simulation
+        run: |
+          set -euo pipefail
+          tag=v0.7.3.1
+          sha=e15efce341fb417a499a97a4d7eba77891f6f152
+          test "$(cat dist/SOURCE_COMMIT.txt)" = "$sha"
+          test "$(git rev-parse HEAD)" = "$sha"
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          # Never replace an existing tag or release. Distinguish absence
+          # from permission/network failures; abort on unexpected response.
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          for suffix in ("releases/tags/v0.7.3.1", "git/ref/tags/v0.7.3.1"):
+              req = urllib.request.Request("https://api.github.com/repos/Jugadru/APEX-Simulation/" + suffix, headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "User-Agent": "APEX-release-ci"})
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as response:
+                      raise SystemExit("Existing resource; refusing overwrite: " + suffix)
+              except urllib.error.HTTPError as exc:
+                  if exc.code != 404:
+                      raise
+          PY
+          cat > release-notes.md <<'EOF'
+          ## APEX Motorsport Manager v0.7.3.1 — Braking Intelligence
+          Código-fonte oficial 047, Godot 4.7.2. Snapshot fixo da main: e15efce341fb417a499a97a4d7eba77891f6f152.
+          Revisão 048 presente como experimento, não é o padrão. Switchback 049 e Real Track Geometry não estão nesta versão.
+          
+          **Download:** escolha o ZIP Linux x86_64 ou Windows x86_64; extraia tudo e mantenha o executável e o PCK juntos. O ZIP de código-fonte fornecido pelo GitHub requer Godot 4.7.2.
+          
+          **Evidências:** exportação dos dois presets, validação de versão nos PCK, testes do empacotador, SHA256 e inicialização Linux headless aprovados neste workflow. Windows exportado, mas não executado nativamente e sem assinatura digital. Desempenho real, renderização 3D e partidas exportadas completas não foram homologados por estes testes. Faça backup de saves e replays.
+          
+          Promoção oficial: PR #206; FAST pós-promoção 46202405024 PASS. Base integrada 048 com padrão 047: FAST 46273343071 PASS.
+          EOF
+          gh release create "$tag" --target "$sha" --title "APEX v0.7.3.1 — Braking Intelligence" --notes-file release-notes.md --draft dist/*.zip dist/manifest.json dist/SHA256SUMS.txt dist/SOURCE_COMMIT.txt
+          # Inspect the draft and its assets before making it public.
+          gh release view "$tag" --json isDraft,assets,tagName > release-verification.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open("release-verification.json"))
+          assert r["isDraft"] and r["tagName"]=="v0.7.3.1"
+          files={a["name"]:a["size"] for a in r["assets"]}
+          expected={"APEX_Motorsport_Manager_4.7.2-stable_linux_x86_64.zip","APEX_Motorsport_Manager_4.7.2-stable_windows_x86_64.zip","manifest.json","SHA256SUMS.txt","SOURCE_COMMIT.txt"}
+          assert set(files)==expected and all(files[n]>0 for n in expected), files
+          PY
+          test "$(git ls-remote https://github.com/Jugadru/APEX-Simulation.git "refs/tags/$tag" | cut -f1)" = "$sha"
+          gh release edit "$tag" --draft=false --latest
+          gh release view "$tag" --json url,isDraft,tagName,assets
+      - name: Guardar logs para diagnostico
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apex-pc-export-logs
+          path: |
+            ci_artifacts/*.log
+            dist/error.txt
+          retention-days: 14
+          if-no-files-found: warn
