@@ -1368,3 +1368,26 @@ static func evaluate_offensive_candidate(loop: Dictionary, incumbent: Dictionary
 	var result: Dictionary=evaluate_candidate_curve(loop,candidate)
 	result["corridor"]=corridor
 	return result
+
+# Stage 21: reserve two alternative spatial lanes. Defense uses the local
+# inside of the supported bend; attacker gets the opposite lane. Split
+# the separation between both cars instead of assuming a stationary
+# center-line rival. The geometry check is deliberately NOT a timed duel.
+static func defensive_pair(loop: Dictionary, incumbent: Dictionary, center: float, inside_side: int, defender_shift: float) -> Dictionary:
+	if not inside_side in [-1,1] or not is_finite(defender_shift) or defender_shift<=0.0 or defender_shift>=2.75: return {}
+	var defender: Dictionary=offensive_candidate(loop,incumbent,center,inside_side,defender_shift)
+	var rival: Dictionary=offensive_candidate(loop,incumbent,center,-inside_side,2.75-defender_shift)
+	if defender.is_empty() or rival.is_empty(): return {"accepted":false,"reason":"candidate_geometry","sporting_ready":false}
+	var defender_tube: Dictionary=source_tube_audit(loop,defender,2.0,0.5)
+	var rival_tube: Dictionary=source_tube_audit(loop,rival,2.0,0.5)
+	if defender_tube.is_empty() or rival_tube.is_empty(): return {"accepted":false,"reason":"invalid_tube","sporting_ready":false}
+	if not bool(defender_tube.get("accepted",false)): return {"accepted":false,"reason":defender_tube.get("reason","invalid_tube"),"blocked_car":"defender","tube":defender_tube,"sporting_ready":false}
+	if not bool(rival_tube.get("accepted",false)): return {"accepted":false,"reason":rival_tube.get("reason","invalid_tube"),"blocked_car":"rival","tube":rival_tube,"sporting_ready":false}
+	var separation: Dictionary=attack_corridor_audit(loop,rival,defender,center,inside_side,2.5)
+	if separation.is_empty(): return {"accepted":false,"reason":"invalid_corridor","sporting_ready":false}
+	if not bool(separation.accepted): return {"accepted":false,"reason":"insufficient_projected_separation","corridor":separation,"sporting_ready":false}
+	var defender_result: Dictionary=evaluate_candidate_curve(loop,defender)
+	var rival_result: Dictionary=evaluate_candidate_curve(loop,rival)
+	if not bool(defender_result.get("accepted",false)) or not bool(rival_result.get("accepted",false)):
+		return {"accepted":false,"reason":"pair_physical_audit","defender":defender_result,"rival":rival_result,"sporting_ready":false}
+	return {"accepted":true,"resolution_ready":bool(defender_result.resolution_ready) and bool(rival_result.resolution_ready),"defender":defender_result,"rival":rival_result,"corridor":separation,"defender_shift_m":defender_shift,"rival_shift_m":2.75-defender_shift,"inside_side":inside_side,"same_station_only":true,"sporting_ready":false}

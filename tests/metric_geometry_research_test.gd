@@ -1029,6 +1029,45 @@ func offensive_corridor_fixture() -> void:
 	check(not bool(M.attack_corridor_audit(loop,baseline,baseline,0.0,1,2.5).get("accepted",false)),"overlapping reference corridor rejected")
 	check(var_to_bytes(loop)==frozen and var_to_bytes(baseline)==reference,"offensive source and incumbent immutable")
 
+
+func defensive_pair_fixture() -> void:
+	var points: Array[Vector2]=[]
+	var reflected: Array[Vector2]=[]
+	var wide: Array=[]
+	var narrow: Array=[]
+	var lap: float=0.0
+	for i in range(180):
+		var angle: float=TAU*float(i)/180.0
+		var p: Vector2=Vector2(cos(angle),sin(angle))*100.0
+		points.append(p)
+		reflected.append(Vector2(p.x,-p.y))
+	for i in range(points.size()):
+		wide.append({"s":lap,"left":8.0,"right":8.0})
+		narrow.append({"s":lap,"left":2.6,"right":8.0})
+		lap+=points[i].distance_to(points[(i+1)%points.size()])
+	var loop: Dictionary=M.station_loop(points,M.width_profile(lap,wide,"synthetic wide defense"))
+	var mirror_loop: Dictionary=M.station_loop(reflected,M.width_profile(lap,wide,"synthetic mirrored defense"))
+	var blocked: Dictionary=M.station_loop(points,M.width_profile(lap,narrow,"synthetic narrow defense"))
+	var base: Dictionary=M.lateral_candidate(loop,"center",0.0)
+	var mirrored_base: Dictionary=M.lateral_candidate(mirror_loop,"center",0.0)
+	check(not base.is_empty() and not mirrored_base.is_empty(),"defensive pair baseline")
+	if base.is_empty() or mirrored_base.is_empty(): return
+	var frozen: PackedByteArray=var_to_bytes(loop)
+	var frozen_base: PackedByteArray=var_to_bytes(base)
+	var a: Dictionary=M.defensive_pair(loop,base,0.0,1,1.375)
+	var b: Dictionary=M.defensive_pair(mirror_loop,mirrored_base,0.0,-1,1.375)
+	check(bool(a.get("accepted",false)) and bool(b.get("accepted",false)),"wide mirrored defensive pair passes")
+	if bool(a.get("accepted",false)) and bool(b.get("accepted",false)):
+		check(bool(a.resolution_ready) and bool(b.resolution_ready),"defensive pair convergence")
+		check(float(a.corridor.minimum_projected_separation_m)>=2.5,"defensive pair reserves opponent space")
+		check(absf(float(a.defender.levels[1].dry_s)-float(b.defender.levels[1].dry_s))<0.00001,"defensive pair mirror defender time")
+		check(absf(float(a.rival.levels[1].dry_s)-float(b.rival.levels[1].dry_s))<0.00001,"defensive pair mirror rival time")
+		check(not bool(a.sporting_ready),"spatial reservation is not sporting defense")
+	var veto: Dictionary=M.defensive_pair(blocked,base,0.0,1,1.0)
+	check(str(veto.get("reason",""))=="source_tube_width" and str(veto.get("blocked_car",""))=="rival","rival room veto even when defender fits")
+	check(M.defensive_pair(loop,base,0.0,1,2.75).is_empty(),"zero opponent shift outside experiment")
+	check(var_to_bytes(loop)==frozen and var_to_bytes(base)==frozen_base,"defensive pair immutable inputs")
+
 func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var reports: Array=[]
 	var attempts: int=0
@@ -1037,6 +1076,11 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var unresolved: int=0
 	var selected_dry: int=0
 	var selected_wet: int=0
+	var defense_reports: Array=[]
+	var defense_attempts: int=0
+	var defense_accepted: int=0
+	var defense_vetoes: int=0
+	var defense_unresolved: int=0
 	var attack_reports: Array=[]
 	var attack_attempts: int=0
 	var attack_accepted: int=0
@@ -1182,6 +1226,30 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 			arms.append(result)
 		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"offensive search source and incumbent immutable "+code)
 		attack_reports.append({"code":code,"target_station_m":target,"target_supported_curvature":peak,"incumbent_id":selected.id,"arms":arms,"sporting_ready":false})
+		var target_frame: Dictionary=M.station_frame(loop,target,30.0)
+		check(not target_frame.is_empty() and absf(float(target_frame.get("curvature",0.0)))>0.0000001,"defensive inside side resolved "+code)
+		if target_frame.is_empty() or absf(float(target_frame.get("curvature",0.0)))<=0.0000001: continue
+		var inside: int=1 if float(target_frame.curvature)>0.0 else -1
+		var pairs: Array=[]
+		for shift in [1.0,1.375,1.75]:
+			var pair: Dictionary=M.defensive_pair(loop,incumbent,target,inside,shift)
+			pair["defender_shift_m"]=shift
+			pair["rival_shift_m"]=2.75-shift
+			defense_attempts+=1
+			if bool(pair.get("accepted",false)):
+				defense_accepted+=1
+				if not bool(pair.resolution_ready): defense_unresolved+=1
+				pair["defender_dry_cost_s"]=float(pair.defender.levels[1].dry_s)-float(selected.levels[1].dry_s)
+				pair["rival_dry_cost_s"]=float(pair.rival.levels[1].dry_s)-float(selected.levels[1].dry_s)
+				pair["defender_wet_cost_s"]=float(pair.defender.levels[1].wet_s)-float(selected.levels[1].wet_s)
+				pair["rival_wet_cost_s"]=float(pair.rival.levels[1].wet_s)-float(selected.levels[1].wet_s)
+			elif str(pair.get("reason","")) in ["source_tube_width","insufficient_projected_separation"]:
+				defense_vetoes+=1
+			else:
+				defense_unresolved+=1
+			pairs.append(pair)
+		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"defensive pair inputs immutable "+code)
+		defense_reports.append({"code":code,"target_station_m":target,"inside_side":inside,"incumbent_id":selected.id,"pairs":pairs,"sporting_ready":false})
 	check(reports.size()==15 and attempts==75,"complete lateral candidate matrix")
 	check(unresolved==0 and accepted+rejected==attempts,"candidate matrix no unexplained failures or unresolved convergence")
 	check(phase_reports.size()==15 and phase_attempts==60,"complete phase candidate matrix")
@@ -1190,6 +1258,9 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	check(exit_unresolved==0 and exit_accepted+exit_width_rejected==exit_attempts,"exit matrix no unexplained failures or unresolved convergence")
 	check(attack_reports.size()==15 and attack_attempts==30,"complete offensive corridor matrix")
 	check(attack_unresolved==0 and attack_accepted+attack_vetoes==attack_attempts,"offensive matrix no unexplained failures or unresolved convergence")
+	check(defense_reports.size()==15 and defense_attempts==45,"complete defensive pair matrix")
+	check(defense_unresolved==0 and defense_accepted+defense_vetoes==defense_attempts,"defensive matrix no unexplained failures or unresolved convergence")
+	print("METRIC_DEFENSIVE_PAIR_REPORT ",JSON.stringify({"count":defense_reports.size(),"attempts":defense_attempts,"accepted":defense_accepted,"geometric_vetoes":defense_vetoes,"unresolved":defense_unresolved,"tracks":defense_reports,"same_station_only":true,"sporting_ready":false}))
 	print("METRIC_OFFENSIVE_CORRIDOR_REPORT ",JSON.stringify({"count":attack_reports.size(),"attempts":attack_attempts,"accepted":attack_accepted,"geometric_vetoes":attack_vetoes,"unresolved":attack_unresolved,"tracks":attack_reports,"same_station_only":true,"sporting_ready":false}))
 	print("METRIC_EXIT_RESPONSE_REPORT ",JSON.stringify({"count":exit_reports.size(),"attempts":exit_attempts,"accepted":exit_accepted,"width_rejected":exit_width_rejected,"unresolved":exit_unresolved,"selected_dry":exit_selected_dry,"selected_reduced_grip":exit_selected_wet,"tracks":exit_reports,"sporting_ready":false}))
 	print("METRIC_PHASE_RESPONSE_REPORT ",JSON.stringify({"count":phase_reports.size(),"attempts":phase_attempts,"accepted":phase_accepted,"width_rejected":phase_width_rejected,"unresolved":phase_unresolved,"selected_dry":phase_selected_dry,"selected_reduced_grip":phase_selected_wet,"tracks":phase_reports,"sporting_ready":false}))
@@ -1254,6 +1325,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	defensive_pair_fixture()
 	offensive_corridor_fixture()
 	exit_response_fixture()
 	phase_response_fixture()
