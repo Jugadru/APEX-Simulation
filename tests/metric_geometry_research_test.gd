@@ -1099,6 +1099,15 @@ func predictive_duel_fixture() -> void:
 	check(str(blocked.get("reason",""))=="initial_body_margin_veto","initial overlap veto")
 	var catch: Dictionary=M.predictive_duel(slow,M.timed_candidate(loop,outer,"dry",30.0),0.0,-8.0,2.0)
 	check(not bool(catch.get("accepted",false)) and str(catch.get("reason","")) in ["body_margin_veto","clearance_not_certified"],"same-lane closing sweep veto before pass")
+	var inside_pass: Dictionary=M.inside_prediction(slow,fast,0.0,1,0.0,8.0,2.0)
+	check(bool(inside_pass.get("inside_witness",{}).get("completed",false)),"synthetic inside lane complete clearance positive control")
+	var wrong_side: Dictionary=M.inside_prediction(slow,fast,0.0,-1,0.0,8.0,2.0)
+	check(bool(wrong_side.get("accepted",false)) and not bool(wrong_side.get("inside_witness",{}).get("completed",true)),"outside pass cannot count as inside pass")
+	var inside_no_pass: Dictionary=M.inside_prediction(slow,slow,0.0,1,0.0,15.0,2.0)
+	check(bool(inside_no_pass.get("accepted",false)) and not bool(inside_no_pass.get("inside_witness",{}).get("completed",true)),"inside classification requires clearance")
+	var inside_blocked: Dictionary=M.inside_prediction(slow,M.timed_candidate(loop,outer,"dry",30.0),0.0,1,0.0,8.0,2.0)
+	check(not bool(inside_blocked.get("accepted",false)) and not inside_blocked.has("inside_witness"),"inside classifier cannot bypass safety veto")
+	check(var_to_bytes(inside_pass)==var_to_bytes(M.inside_prediction(slow,fast,0.0,1,0.0,8.0,2.0)),"inside prediction deterministic")
 	check(var_to_bytes([slow,fast])==frozen,"timed prediction immutable profiles")
 	check(var_to_bytes(pass_result)==var_to_bytes(M.predictive_duel(slow,fast,0.0,-8.0,2.0)),"deterministic timed prediction")
 
@@ -1202,6 +1211,16 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var unresolved: int=0
 	var selected_dry: int=0
 	var selected_wet: int=0
+	var inside_reports: Array=[]
+	var inside_attempts: int=0
+	var inside_accepted: int=0
+	var inside_geometric_vetoes: int=0
+	var inside_unresolved: int=0
+	var inside_predictions: int=0
+	var inside_safe: int=0
+	var inside_safety_vetoes: int=0
+	var inside_overlaps: int=0
+	var inside_completed: int=0
 	var switch_reports: Array=[]
 	var switch_attempts: int=0
 	var switch_accepted: int=0
@@ -1374,6 +1393,8 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 		var inside: int=1 if float(target_frame.curvature)>0.0 else -1
 		var pairs: Array=[]
 		var predictions: Array=[]
+		var inside_track: Dictionary={"code":code,"target_station_m":target,"inside_side":inside,"pair_accepted":false,"predictions":[]}
+		inside_attempts+=1
 		for shift in [1.0,1.375,1.75]:
 			var pair: Dictionary=M.defensive_pair(loop,incumbent,target,inside,shift)
 			pair["defender_shift_m"]=shift
@@ -1407,11 +1428,41 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 						else:
 							prediction_unresolved+=1
 						predictions.append(prediction)
+						if shift==1.375:
+							# Same audited paths and clocks; former outer attacker
+							# now defends, former inner defender now attacks.
+							inside_predictions+=1
+							var inside_result: Dictionary=M.inside_prediction(attacker_clock,defender_clock,target,inside,target-60.0,gap)
+							inside_result["condition"]=condition
+							inside_result["initial_gap_m"]=gap
+							if bool(inside_result.get("accepted",false)):
+								inside_safe+=1
+								var inside_witness: Dictionary=inside_result.get("inside_witness",{})
+								check(not inside_witness.is_empty() and float(inside_result.minimum_margin_lower_m)>0.0,"inside positive interval and witness "+code)
+								if bool(inside_witness.get("inside_overlap",false)): inside_overlaps+=1
+								if bool(inside_witness.get("completed",false)):
+									check(str(inside_result.outcome)=="projected_clearance" and bool(inside_witness.inside_overlap) and not bool(inside_witness.other_overlap),"inside completion requires witnessed overlap and body clearance "+code)
+									inside_completed+=1
+							elif str(inside_result.get("reason","")) in ["initial_body_margin_veto","body_margin_veto","clearance_not_certified"]:
+								inside_safety_vetoes+=1
+							else:
+								inside_unresolved+=1
+							inside_track.predictions.append(inside_result)
 			elif str(pair.get("reason","")) in ["source_tube_width","insufficient_projected_separation"]:
 				defense_vetoes+=1
 			else:
 				defense_unresolved+=1
+			if shift==1.375:
+				if bool(pair.get("accepted",false)):
+					inside_accepted+=1
+					inside_track["pair_accepted"]=true
+				elif str(pair.get("reason","")) in ["source_tube_width","insufficient_projected_separation"]:
+					inside_geometric_vetoes+=1
+					inside_track["reason"]=pair.reason
+				else:
+					inside_unresolved+=1
 			pairs.append(pair)
+		inside_reports.append(inside_track)
 		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"defensive pair inputs immutable "+code)
 		defense_reports.append({"code":code,"target_station_m":target,"inside_side":inside,"incumbent_id":selected.id,"pairs":pairs,"sporting_ready":false})
 		prediction_reports.append({"code":code,"target_station_m":target,"predictions":predictions})
@@ -1453,6 +1504,9 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	check(prediction_unresolved==0 and prediction_safe+prediction_vetoes==prediction_attempts,"prediction matrix no unexplained failures")
 	check(switch_reports.size()==count and switch_attempts==count,"complete switchback pair matrix")
 	check(switch_unresolved==0 and switch_accepted+switch_vetoes==switch_attempts and switch_predictions==switch_accepted*4 and switch_safe+switch_safety_vetoes==switch_predictions,"switchback matrix no unexplained outcomes")
+	check(inside_reports.size()==count and inside_attempts==count,"complete inside pair matrix")
+	check(inside_unresolved==0 and inside_accepted+inside_geometric_vetoes==inside_attempts and inside_predictions==inside_accepted*4 and inside_safe+inside_safety_vetoes==inside_predictions,"inside matrix no unexplained outcomes")
+	_emit_lateral_report("METRIC_INSIDE_OVERTAKE_REPORT",{"count":inside_reports.size(),"attempts":inside_attempts,"accepted":inside_accepted,"geometric_vetoes":inside_geometric_vetoes,"unresolved":inside_unresolved,"predictions":inside_predictions,"interval_certified":inside_safe,"safety_vetoes":inside_safety_vetoes,"inside_overlap_witnesses":inside_overlaps,"completed_projected":inside_completed,"tracks":inside_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_SWITCHBACK_RESEARCH_REPORT",{"count":switch_reports.size(),"attempts":switch_attempts,"accepted":switch_accepted,"width_rejected":switch_vetoes,"unresolved":switch_unresolved,"predictions":switch_predictions,"interval_certified":switch_safe,"safety_vetoes":switch_safety_vetoes,"cross_behind_witnesses":switch_crossings,"completed_projected":switch_completed,"tracks":switch_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_PREDICTIVE_DUEL_REPORT",{"count":prediction_reports.size(),"attempts":prediction_attempts,"interval_certified":prediction_safe,"safety_vetoes":prediction_vetoes,"unresolved":prediction_unresolved,"projected_clearances":prediction_clearances,"tracks":prediction_reports,"approximate_arc_length_clock":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_DEFENSIVE_PAIR_REPORT",{"count":defense_reports.size(),"attempts":defense_attempts,"accepted":defense_accepted,"geometric_vetoes":defense_vetoes,"unresolved":defense_unresolved,"tracks":defense_reports,"same_station_only":true,"sporting_ready":false})

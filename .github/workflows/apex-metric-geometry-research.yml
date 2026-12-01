@@ -99,6 +99,7 @@ jobs:
               "METRIC_DEFENSIVE_PAIR_REPORT": (3, "accepted", "geometric_vetoes"),
               "METRIC_PREDICTIVE_DUEL_REPORT": (None, "interval_certified", "safety_vetoes"),
               "METRIC_SWITCHBACK_RESEARCH_REPORT": (1, "accepted", "width_rejected"),
+              "METRIC_INSIDE_OVERTAKE_REPORT": (1, "accepted", "geometric_vetoes"),
           }
           combined = {}
           timings = {}
@@ -136,6 +137,16 @@ jobs:
                       assert report["predictions"] == report["interval_certified"] + report["safety_vetoes"]
                       assert 0 <= report["completed_projected"] <= report["cross_behind_witnesses"] <= report["interval_certified"]
                       assert sum(len(track["pair"].get("predictions", [])) for track in report["tracks"]) == report["predictions"]
+                  if name == "METRIC_INSIDE_OVERTAKE_REPORT":
+                      assert report["predictions"] == report["accepted"] * 4
+                      assert report["predictions"] == report["interval_certified"] + report["safety_vetoes"]
+                      assert 0 <= report["completed_projected"] <= report["inside_overlap_witnesses"] <= report["interval_certified"]
+                      assert sum(len(track["predictions"]) for track in report["tracks"]) == report["predictions"]
+                      assert sum(track["pair_accepted"] for track in report["tracks"]) == report["accepted"]
+                      for track in report["tracks"]:
+                          assert len(track["predictions"]) == (4 if track["pair_accepted"] else 0)
+                          if track["pair_accepted"]:
+                              assert {(p["condition"], p["initial_gap_m"]) for p in track["predictions"]} == {("dry", 8), ("dry", 15), ("wet", 8), ("wet", 15)}
                   if name not in combined:
                       combined[name] = dict(report)
                   else:

@@ -1678,3 +1678,34 @@ static func switchback_prediction(defender: Dictionary, attacker: Dictionary, ta
 	if witness.is_empty(): return {}
 	result["switchback"]=witness
 	return result
+
+
+# Stage 24: reverse roles in an already audited pair of corridors.
+# Sampled inside-overlap witnesses are diagnostic only; the unchanged
+# continuous oriented-body interval audit remains mandatory.
+static func inside_prediction(defender: Dictionary, attacker: Dictionary, target: float, inside_side: int, defender_station: float, gap_m: float, horizon_s: float=8.0) -> Dictionary:
+	if not inside_side in [-1,1] or not is_finite(target) or not is_finite(gap_m) or gap_m<5.5: return {}
+	var result: Dictionary=predictive_duel(defender,attacker,defender_station,defender_station-gap_m,horizon_s)
+	if not bool(result.get("accepted",false)): return result
+	var ta: float=station_clock_time(defender,defender_station)
+	var tb: float=station_clock_time(attacker,defender_station-gap_m)
+	var first_inside: float=-1.0
+	var other_overlap: bool=false
+	for i in range(int(ceil(horizon_s/0.1))+1):
+		var now: float=minf(float(i)*0.1,horizon_s)
+		var a: Dictionary=timed_pose(defender,ta+now)
+		var b: Dictionary=timed_pose(attacker,tb+now)
+		if a.is_empty() or b.is_empty(): return {}
+		var dx: float=float(b.x)-float(a.x)
+		var dy: float=float(b.y)-float(a.y)
+		var along: float=dx*float(a.tx)+dy*float(a.ty)
+		var lateral: float=float(inside_side)*(-float(a.ty)*dx+float(a.tx)*dy)
+		var extent: float=_body_extent(a,float(a.tx),float(a.ty))+_body_extent(b,float(a.tx),float(a.ty))
+		var in_zone: bool=absf(float(a.s)-target)<=60.0 and absf(float(b.s)-target)<=60.0
+		if absf(along)<=extent:
+			if in_zone and lateral>=0.5:
+				if first_inside<0.0: first_inside=now
+			else:
+				other_overlap=true
+	result["inside_witness"]={"inside_overlap":first_inside>=0.0,"first_inside_overlap_s":first_inside,"other_overlap":other_overlap,"completed":first_inside>=0.0 and not other_overlap and str(result.outcome)=="projected_clearance","sporting_ready":false}
+	return result
