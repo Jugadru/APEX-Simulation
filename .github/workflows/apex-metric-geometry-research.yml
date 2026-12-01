@@ -58,6 +58,7 @@ jobs:
           grep -Fx METRIC_GEOMETRY_RESEARCH_PASS metric-geometry.log
           grep -F 'METRIC_EXTERNAL_SOURCE_REPORT ' metric-geometry.log
           grep -F 'METRIC_BRA_IDENTITY_REPORT ' metric-geometry.log
+          grep -F 'METRIC_HISTORICAL_CALENDAR_REPORT ' metric-geometry.log
           ! grep -F 'METRIC_EXTERNAL_SOURCE_NOT_RUN' metric-geometry.log
           ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|METRIC_GEOMETRY_FAIL)' metric-geometry.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

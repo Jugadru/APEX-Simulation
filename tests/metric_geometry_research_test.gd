@@ -194,6 +194,57 @@ func brazil_identity_fixture(directory: String, manifest: Dictionary, references
 	check(str(references["BRA"].source_id)=="br-1977" and not bool(geo["br-1940"].sporting_ready),"legacy untouched, corrected research reference not promoted")
 	print("METRIC_BRA_IDENTITY_REPORT ",JSON.stringify({"legacy_id":references["BRA"].source_id,"correct_id":geo["br-1940"].source_id,"correct_name":geo["br-1940"].name,"correct_length_m":geo["br-1940"].length_m,"correct_rms":correct.best.normalized_rms,"wrong_rms":wrong.best.normalized_rms,"legacy_rms":legacy.best.normalized_rms,"legacy_to_wrong_rms":legacy_wrong.best.normalized_rms,"sporting_ready":false}))
 
+
+# Audit the complete original calendar without promoting historical layouts.
+func historical_calendar_fixture(directory: String, manifest: Dictionary, season: Dictionary) -> void:
+	var audit: Dictionary=manifest.geojson_identity_audit
+	var rows: Array=audit.calendar
+	var reports: Array=[]
+	var missing: Array=[]
+	var mismatches: Array=[]
+	var matches: int=0
+	var corrected: int=0
+	var seen: Dictionary={}
+	check(rows.size()==20 and rows.size()==season.tracks.size(),"historical audit covers original calendar")
+	for i in range(rows.size()):
+		var row: Dictionary=rows[i]
+		if i>=season.tracks.size(): break
+		var track: Dictionary=season.tracks[i]
+		var code: String=str(row.code)
+		check(code==str(track.code) and not seen.has(code),"calendar audit order/identity "+code)
+		seen[code]=true
+		check(float(row.declared_m)==float(track.lap_km)*1000.0 and row.legacy_id==track.get("geometry_source_id",null),"legacy metadata unchanged "+code)
+		check(not bool(row.sporting_ready) and not bool(row.historical_layout_verified),"unverified source cannot become sporting geometry "+code)
+		if not row.has("id"):
+			missing.append(code)
+			check(str(row.status)=="missing_reference" and row.legacy_id==null,"explicit source gap "+code)
+			continue
+		var path: String=directory.path_join(str(row.file))
+		check(FileAccess.file_exists(path),"historical reference available "+code)
+		if not FileAccess.file_exists(path): continue
+		var raw: String=FileAccess.get_file_as_string(path)
+		var parsed: Dictionary=JSON.parse_string(raw)
+		var props: Dictionary=parsed.features[0].properties
+		check(str(props.id)==str(row.id) and str(props.Location)==str(row.location) and str(props.Name)==str(row.name),"pinned circuit identity "+code)
+		check(float(props.length)==float(row.metadata_length_m),"pinned length metadata "+code)
+		var p: Dictionary=M.import_geojson_reference(raw,str(row.id),str(row.location),float(row.declared_m),str(audit.source)+"@"+str(audit.commit))
+		check(not p.is_empty(),"geographic reference projected "+code)
+		if p.is_empty(): continue
+		check(not bool(p.sporting_ready) and str(p.width_status)=="unknown","no fabricated width or promotion "+code)
+		var delta: float=float(row.metadata_length_m)-float(row.declared_m)
+		if delta==0.0: matches+=1
+		else: mismatches.append(code)
+		if row.id!=row.legacy_id:
+			corrected+=1
+			check(code=="BRA" and str(row.id)=="br-1940" and str(row.status)=="identity_corrected_research_only","only explicit Brazil correction")
+		elif delta!=0.0:
+			check(str(row.status)=="length_metadata_mismatch","metadata mismatch retained "+code)
+		else:
+			check(str(row.status)=="metadata_length_matches_unverified_layout","length match remains unverified "+code)
+		reports.append({"code":code,"id":row.id,"metadata_length_m":row.metadata_length_m,"declared_m":row.declared_m,"projected_m":p.length_m,"status":row.status,"sporting_ready":false})
+	check(reports.size()==17 and matches==12 and mismatches==["AUS","MON","SIN","UAE","USA"] and missing==["EUR","KOR","IND"] and corrected==1,"complete historical identity inventory")
+	print("METRIC_HISTORICAL_CALENDAR_REPORT ",JSON.stringify({"total":rows.size(),"imported":reports.size(),"metadata_matches":matches,"mismatches":mismatches,"missing":missing,"corrected_identity_count":corrected,"tracks":reports,"historical_layout_certified":false}))
+
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
 	var p: Dictionary=M.import_metric_csv(sample,400.0,"synthetic CSV")
@@ -215,6 +266,7 @@ func external_geometry_fixture() -> void:
 	var season: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
 	var references: Dictionary=M.calendar_profiles(season.tracks)
 	brazil_identity_fixture(directory,manifest,references)
+	historical_calendar_fixture(directory,manifest,season)
 	var alignments: Array=[]
 	var reports: Array=[]
 	for row in manifest.tracks:
