@@ -128,6 +128,35 @@ func calendar_fixture(tracks: Array) -> void:
 	print("METRIC_CALENDAR_REPORT ",JSON.stringify({"count":profiles.size(),"reference_count":referenced,"provisional":provisional,"tracks":reports,"historical_layout_certified":false,"local_widths_certified":false}))
 
 
+
+func alignment_fixture() -> void:
+	# Asymmetric closed polygon, exact 200m perimeter. Transform, shift,
+	# reverse and reflect independently; no real circuit is certified.
+	var original: Array=[Vector2(0,0),Vector2(60,0),Vector2(60,20),Vector2(20,20),Vector2(20,40),Vector2(0,40)]
+	var transformed: Array=[]
+	for i in range(original.size()):
+		var p: Vector2=original[posmod(1-i,original.size())]
+		p.y=-p.y
+		transformed.append(p.rotated(0.71)*2.5+Vector2(300,-100))
+	var frozen: PackedByteArray=var_to_bytes([original,transformed])
+	var fit: Dictionary=M.alignment(original,transformed,100)
+	check(not fit.is_empty(),"shape registration constructed")
+	if fit.is_empty(): return
+	check(float(fit.best.normalized_rms)<0.00001,"exact synthetic similarity registered")
+	check(bool(fit.best.reversed) and bool(fit.best.reflected),"reverse and coordinate reflection distinguished")
+	check(absf(float(fit.best.source_start_fraction)-0.3)<0.000001,"cyclic start offset recovered")
+	check(fit.alternatives.size()==4 and not bool(fit.sporting_ready) and not bool(fit.direction_verified),"four arms reported without certification")
+	check(var_to_bytes([original,transformed])==frozen,"registration immutable")
+	var wrong: Array=original.duplicate()
+	wrong[3]=Vector2(42,10)
+	var mismatch: Dictionary=M.alignment(original,wrong,100)
+	check(not mismatch.is_empty() and float(mismatch.best.normalized_rms)>0.01,"local shape mismatch retained")
+	check(M.alignment(original,[Vector2.ZERO],100).is_empty(),"invalid source rejected")
+	var src: Dictionary=M.import_metric_csv("# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n",400.0,"synthetic alignment")
+	check(M.aligned_edges(src,{"source_start_fraction":0.25,"reversed":false},0.0).is_equal_approx(Vector2(7,5)),"aligned asymmetric edges preserve source station")
+	check(M.aligned_edges(src,{"source_start_fraction":0.25,"reversed":true},0.0).is_equal_approx(Vector2(5,7)),"reversed direction swaps source edges")
+	check(M.aligned_edges(src,{"source_start_fraction":0.25,"reversed":true},0.25).is_equal_approx(Vector2(4,6)),"reversed alignment maps progress")
+
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
 	var p: Dictionary=M.import_metric_csv(sample,400.0,"synthetic CSV")
@@ -146,6 +175,9 @@ func external_geometry_fixture() -> void:
 		print("METRIC_EXTERNAL_SOURCE_NOT_RUN local source directory absent")
 		return
 	var manifest: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/research/metric_source_manifest.json"))
+	var season: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
+	var references: Dictionary=M.calendar_profiles(season.tracks)
+	var alignments: Array=[]
 	var reports: Array=[]
 	for row in manifest.tracks:
 		var path: String=directory.path_join(str(row.file))
@@ -157,6 +189,9 @@ func external_geometry_fixture() -> void:
 		check(source.points_m.size()==int(row.rows),"pinned source row count "+str(row.code))
 		check(float(source.relative_length_error)<0.005,"source length matches season within research tolerance "+str(row.code))
 		check(not bool(source.sporting_ready),"source not activated "+str(row.code))
+		var fit: Dictionary=M.alignment(references[str(row.code)].points_m,source.points_m)
+		check(not fit.is_empty() and not bool(fit.get("sporting_ready",true)),"reference registration "+str(row.code))
+		if not fit.is_empty(): alignments.append({"code":row.code,"fit":fit})
 		var min_width: float=INF
 		var max_width: float=0.0
 		for knot in source.edges.knots:
@@ -165,9 +200,12 @@ func external_geometry_fixture() -> void:
 			max_width=maxf(max_width,width)
 		reports.append({"code":row.code,"rows":source.points_m.size(),"length_m":source.length_m,"relative_error":source.relative_length_error,"min_width_m":min_width,"max_width_m":max_width,"sporting_ready":false})
 	check(reports.size()==15,"all 15 pinned research profiles imported")
+	check(alignments.size()==15,"all 15 reference registrations evaluated")
+	print("METRIC_ALIGNMENT_REPORT ",JSON.stringify({"count":alignments.size(),"tracks":alignments,"quality":"shape comparison only, not historical certification"}))
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	alignment_fixture()
 	external_geometry_fixture()
 	corridor_fixture()
 	trajectory_fixture()

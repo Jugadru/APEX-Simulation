@@ -322,3 +322,90 @@ static func import_metric_csv(csv: String, declared_m: float, provenance: String
 	var edges: Dictionary=width_profile(total,samples,provenance)
 	if edges.is_empty(): return {}
 	return {"points_m":points,"edges":edges,"length_m":total,"declared_length_m":declared_m,"relative_length_error":absf(total-declared_m)/declared_m,"source":provenance,"width_status":"satellite_estimate_unverified","historical_layout_verified":false,"sporting_ready":false}
+
+# Shape registration for research ONLY. Uniform arc-length sampling, mean
+# removal and RMS normalization remove translation and uniform scale.
+# No nonuniform warping: local layout disagreements remain in the residual.
+static func normalized_loop(points: Array, count: int) -> Array[Vector2]:
+	var out: Array[Vector2]=[]
+	if points.size()<4 or count<32 or count>512: return out
+	var cumulative: PackedFloat64Array=PackedFloat64Array([0.0])
+	var length: float=0.0
+	for i in range(points.size()):
+		var a: Vector2=points[i]
+		var b: Vector2=points[(i+1)%points.size()]
+		var segment: float=a.distance_to(b)
+		if not is_finite(segment) or segment<=0.0: return []
+		length+=segment
+		cumulative.append(length)
+	var mean: Vector2=Vector2.ZERO
+	var cursor: int=0
+	for i in range(count):
+		var x: float=length*float(i)/float(count)
+		while cursor+1<points.size() and cumulative[cursor+1]<=x: cursor+=1
+		var a: Vector2=points[cursor]
+		var b: Vector2=points[(cursor+1)%points.size()]
+		var p: Vector2=a.lerp(b,(x-cumulative[cursor])/(cumulative[cursor+1]-cumulative[cursor]))
+		out.append(p)
+		mean+=p
+	mean/=float(count)
+	var energy: float=0.0
+	for i in range(count):
+		out[i]-=mean
+		energy+=out[i].length_squared()
+	var rms: float=sqrt(energy/float(count))
+	if not is_finite(rms) or rms<=0.0: return []
+	for i in range(count): out[i]/=rms
+	return out
+
+# Test cyclic shifts, both traversal orders and both coordinate handednesses.
+# A closed-loop fit cannot certify start timing, race direction or historical
+# layout. Explicitly report alternatives instead of silently choosing one.
+static func alignment(reference: Array, candidate: Array, count: int=128) -> Dictionary:
+	var a: Array[Vector2]=normalized_loop(reference,count)
+	var b: Array[Vector2]=normalized_loop(candidate,count)
+	if a.size()!=count or b.size()!=count: return {}
+	var alternatives: Array=[]
+	for reverse in [false,true]:
+		for reflect in [false,true]:
+			var best: Dictionary={}
+			var best_score: float=-INF
+			for shift in range(count):
+				var dot_sum: float=0.0
+				var cross_sum: float=0.0
+				for i in range(count):
+					var v: Vector2=b[posmod(shift-i if reverse else shift+i,count)]
+					if reflect: v.y=-v.y
+					dot_sum+=v.dot(a[i])
+					cross_sum+=v.cross(a[i])
+				var score: float=sqrt(dot_sum*dot_sum+cross_sum*cross_sum)/float(count)
+				if score>best_score:
+					best_score=score
+					best={"reversed":reverse,"reflected":reflect,"source_start_fraction":float(shift)/float(count),"rotation_rad":atan2(cross_sum,dot_sum),"normalized_rms":sqrt(maxf(0.0,2.0-2.0*minf(score,1.0)))}
+			alternatives.append(best)
+	# Compute explicit point residuals for the best transform in each arm.
+	# Direct residuals avoid cancellation in near-perfect synthetic matches.
+	for fit in alternatives:
+		var squared: float=0.0
+		var maximum: float=0.0
+		var shift: int=roundi(float(fit.source_start_fraction)*float(count))
+		for i in range(count):
+			var v: Vector2=b[posmod(shift-i if bool(fit.reversed) else shift+i,count)]
+			if bool(fit.reflected): v.y=-v.y
+			var error: float=v.rotated(float(fit.rotation_rad)).distance_to(a[i])
+			squared+=error*error
+			maximum=maxf(maximum,error)
+		fit.normalized_rms=sqrt(squared/float(count))
+		fit.normalized_max=maximum
+	alternatives.sort_custom(func(x,y): return float(x.normalized_rms)<float(y.normalized_rms))
+	return {"best":alternatives[0],"alternatives":alternatives,"samples":count,"historical_layout_verified":false,"direction_verified":false,"timing_line_verified":false,"sporting_ready":false}
+
+# Map a reference fraction through a proposed alignment to the ORIGINAL
+# source arc length. Reversing traversal swaps left and right. Reflection
+# is only a coordinate registration and does not change original widths.
+# This is a diagnostic mapping, never a sporting width authorization.
+static func aligned_edges(source: Dictionary, fit: Dictionary, reference_fraction: float) -> Vector2:
+	if source.is_empty() or not fit.has_all(["source_start_fraction","reversed"]) or not is_finite(reference_fraction) or not is_finite(float(fit.source_start_fraction)): return Vector2(-INF,-INF)
+	var u: float=fposmod(float(fit.source_start_fraction)+(-reference_fraction if bool(fit.reversed) else reference_fraction),1.0)
+	var edges: Vector2=edges_at(source.edges,u*float(source.length_m))
+	return Vector2(edges.y,edges.x) if bool(fit.reversed) else edges
