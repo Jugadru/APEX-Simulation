@@ -255,6 +255,7 @@ func _run() -> void:
 		return
 	host.selected_track_index = track_index
 	host.seed_picker.value = SEED
+	host.replay_recording_enabled = true
 	host._start_race()
 	host._change_visual_setting(2)
 	host.race_hud_0620._change_hud_mode(1)

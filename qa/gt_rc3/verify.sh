@@ -13,10 +13,10 @@ mkdir -p "$out"/{logs,captures,reports,profile}
 cd "$project"
 candidate="${3:-rc3}"
 case "$candidate" in
-    rc3) preview_flag=--gt-rc3-preview; staging_dir=qa/gt_rc3/local_assets ;;
-    c02) preview_flag=--monoposto-2012-c02-preview; staging_dir=qa/monoposto_2012_c02/local_assets ;;
-    m01) preview_flag=--monoposto-moderno-m01-preview; staging_dir=qa/monoposto_moderno_m01/local_assets ;;
-    e04) preview_flag=--endurance-e04-preview; staging_dir=qa/endurance_e04/local_assets ;;
+    rc3) preview_flag=--gt-rc3-preview; staging_dir=assets/next_gen_preview/rc3 ;;
+    c02) preview_flag=--monoposto-2012-c02-preview; staging_dir=assets/next_gen_preview/c02 ;;
+    m01) preview_flag=--monoposto-moderno-m01-preview; staging_dir=assets/next_gen_preview/m01 ;;
+    e04) preview_flag=--endurance-e04-preview; staging_dir=assets/next_gen_preview/e04 ;;
     *) echo "Modo inválido: $candidate" >&2; exit 2 ;;
 esac
 

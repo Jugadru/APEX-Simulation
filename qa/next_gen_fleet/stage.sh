@@ -11,7 +11,7 @@ profile="$(realpath "$2")"
 "$project/qa/endurance_e04/stage.sh" "$packages/APEX-ENDURANCE-E04"
 
 # M01 staging verifies the profile digest before the same profile is applied to the earlier packages.
-for directory in qa/gt_rc3/local_assets qa/monoposto_2012_c02/local_assets; do
+for directory in assets/next_gen_preview/rc3 assets/next_gen_preview/c02; do
     cp "$profile/preserve_authored_mesh.gd" "$project/$directory/"
     for model in "$project/$directory/"*.glb; do
         sed "s@res://preserve_authored_mesh.gd@res://$directory/preserve_authored_mesh.gd@" \

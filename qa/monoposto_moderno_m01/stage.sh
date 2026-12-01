@@ -9,12 +9,12 @@ source="$(realpath "$1")"
 profile="$(realpath "$2")"
 (cd "$source" && sha256sum --quiet -c "$here/m01-assets.sha256")
 (cd "$profile" && sha256sum --quiet -c "$here/import-profile.sha256")
-assets="$here/local_assets"
+assets="$here/../../assets/next_gen_preview/m01"
 mkdir -p "$assets"
 for level in 0 1 2 3; do
     file="apex-monoposto-moderno-lod$level.glb"
     cp "$source/godot/assets/$file" "$assets/$file"
-    sed 's@res://preserve_authored_mesh.gd@res://qa/monoposto_moderno_m01/local_assets/preserve_authored_mesh.gd@' \
+    sed 's@res://preserve_authored_mesh.gd@res://assets/next_gen_preview/m01/preserve_authored_mesh.gd@' \
         "$profile/import-profile.txt" > "$assets/$file.import"
 done
 cp "$profile/preserve_authored_mesh.gd" "$source/textures/livery-ember.png" \

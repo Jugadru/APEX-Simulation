@@ -1,7 +1,7 @@
 extends "res://scripts/presentation/gt_rc3_preview.gd"
 ## Visual adapter for the exact Monoposto 2012 C02 staging payload.
 
-const C02_DIR := "res://qa/monoposto_2012_c02/local_assets/"
+const C02_DIR := "res://assets/next_gen_preview/c02/"
 const C02_RADIUS := 0.3135
 const DRS_OPEN := -0.32
 const PAINT_TARGETS := ["Chassis", "Sidepod_L", "Sidepod_R"]

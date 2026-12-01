@@ -10,7 +10,7 @@ source="$(realpath "$1")"
     cd "$source"
     sha256sum --quiet -c "$here/rc3-assets.sha256"
 )
-assets="$here/local_assets"
+assets="$here/../../assets/next_gen_preview/rc3"
 mkdir -p "$assets"
 for level in 0 1 2 3; do
     file="apex-gt-lod$level.glb"

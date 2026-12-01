@@ -10,7 +10,7 @@ source="$(realpath "$1")"
     cd "$source"
     sha256sum --quiet -c "$here/c02-assets.sha256"
 )
-assets="$here/local_assets"
+assets="$here/../../assets/next_gen_preview/c02"
 mkdir -p "$assets"
 for level in 0 1 2 3; do
     file="apex-monoposto-2012-lod$level.glb"

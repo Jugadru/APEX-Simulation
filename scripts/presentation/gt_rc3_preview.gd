@@ -1,7 +1,7 @@
 extends "res://scripts/car_model_3d.gd"
 ## Opt-in QA adapter for the exact GT RC3 scenes. The public track API stays intact.
 
-const ASSET_DIR := "res://qa/gt_rc3/local_assets/"
+const ASSET_DIR := "res://assets/next_gen_preview/rc3/"
 const THRESHOLDS := [18.0, 30.0, 45.0]
 const HYSTERESIS := 2.0
 const GT_RADIUS := 0.33015
