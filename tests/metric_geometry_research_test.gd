@@ -757,6 +757,93 @@ func c2_reference_audit(directory: String, manifest: Dictionary) -> void:
 	check(reports.size()==15,"C2 comparative audit all 15 metric sources")
 	print("METRIC_C2_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"quality":"periodic C2 interpolation comparison, no survey or width certification","sporting_ready":false}))
 
+
+func cubic_speed_fixture() -> void:
+	var points: Array[Vector2]=[]
+	var reflected: Array[Vector2]=[]
+	for i in range(180):
+		var angle: float=TAU*float(i)/180.0
+		points.append(Vector2(cos(angle),sin(angle))*100.0)
+		reflected.append(Vector2(cos(angle),-sin(angle))*100.0)
+	var path: Dictionary=M.periodic_c2_centerline(M.station_loop(points))
+	var mirror: Dictionary=M.periodic_c2_centerline(M.station_loop(reflected))
+	var a: Dictionary=M.cubic_speed_path(path)
+	var b: Dictionary=M.cubic_speed_path(mirror)
+	check(bool(a.get("accepted",false)) and bool(b.get("accepted",false)),"continuous circle speed path and mirror")
+	if not bool(a.get("accepted",false)) or not bool(b.get("accepted",false)): return
+	check(float(a.length_upper_m)>=float(a.length_m) and float(a.length_upper_m)-float(a.length_m)<0.01,"continuous circle arc length bracket")
+	check(absf(float(a.length_m)-TAU*100.0)<0.01,"continuous circle arc length")
+	var aa: Dictionary=M.refine_fixed_support(a,4)
+	var bb: Dictionary=M.refine_fixed_support(b,4)
+	if aa.is_empty() or bb.is_empty():
+		check(false,"continuous circle mesh refinement")
+		return
+	var dry: Dictionary=M.periodic_speed_profile(aa.segments_m,aa.node_curvature,85.0,20.0,5.0,12.0,aa.edge_bounds)
+	var reverse: Dictionary=M.periodic_speed_profile(bb.segments_m,bb.node_curvature,85.0,20.0,5.0,12.0,bb.edge_bounds)
+	check(bool(dry.get("accepted",false)) and bool(reverse.get("accepted",false)),"continuous circle speed envelopes")
+	if bool(dry.get("accepted",false)) and bool(reverse.get("accepted",false)):
+		check(absf(float(dry.time_s)-TAU*100.0/sqrt(2000.0))<0.03,"continuous circle analytical time approximation")
+		check(absf(float(dry.time_s)-float(reverse.time_s))<0.00001,"continuous speed mirror invariant")
+		check(not bool(dry.sporting_ready) and str(a.width_status)=="unverified_continuous_geometry","no geometry certification by speed")
+	var invalid: Dictionary=path.duplicate(true)
+	invalid.curves[0].control=[Vector2.ZERO,Vector2.ZERO,Vector2(1,0),Vector2(2,0)]
+	check(str(M.cubic_speed_path(invalid).get("reason",""))=="unresolved_cubic_edge","unresolved curve vetoes full lap")
+
+func cubic_speed_audit(directory: String, manifest: Dictionary) -> void:
+	var reports: Array=[]
+	var solves: int=0
+	var unresolved: int=0
+	var sensitivity: int=0
+	for row in manifest.tracks:
+		var code: String=str(row.code)
+		var src: Dictionary=M.import_metric_csv(FileAccess.get_file_as_string(directory.path_join(str(row.file))),float(row.declared_m),"pinned TUM metric source")
+		check(not src.is_empty(),"continuous speed source "+code)
+		if src.is_empty(): continue
+		var loop: Dictionary=M.station_loop(src.points_m,src.edges)
+		var frozen: PackedByteArray=var_to_bytes(loop)
+		var models: Array=[]
+		for model in ["C1","C2"]:
+			var geometry: Dictionary=M.cubic_centerline(loop) if model=="C1" else M.periodic_c2_centerline(loop)
+			var path: Dictionary=M.cubic_speed_path(geometry)
+			var entry: Dictionary={"model":model,"accepted":bool(path.get("accepted",false))}
+			if not entry.accepted:
+				unresolved+=1
+				entry["reason"]=path.get("reason","invalid")
+				entry["edge"]=path.get("edge",-1)
+				models.append(entry)
+				continue
+			var immutable: PackedByteArray=var_to_bytes(path)
+			entry["length_lower_m"]=path.length_m
+			entry["length_upper_m"]=path.length_upper_m
+			entry["peak_edge_curvature"]=path.peak_edge_curvature
+			entry["max_edge_length_bracket_m"]=path.max_edge_length_bracket_m
+			var levels: Array=[]
+			for n in [1,2,4]:
+				var mesh: Dictionary=M.refine_fixed_support(path,n)
+				check(not mesh.is_empty(),"continuous mesh available "+code+" "+model)
+				if mesh.is_empty(): continue
+				var dry: Dictionary=M.periodic_speed_profile(mesh.segments_m,mesh.node_curvature,85.0,20.0,5.0,12.0,mesh.edge_bounds)
+				var wet: Dictionary=M.periodic_speed_profile(mesh.segments_m,mesh.node_curvature,85.0,12.0,3.0,7.0,mesh.edge_bounds)
+				check(bool(dry.get("accepted",false)) and bool(wet.get("accepted",false)),"continuous grip envelopes "+code+" "+model)
+				if not bool(dry.get("accepted",false)) or not bool(wet.get("accepted",false)): continue
+				check(float(wet.time_s)>float(dry.time_s) and float(dry.max_ellipse_squared)<=1.0000001 and float(wet.max_ellipse_squared)<=1.0000001,"continuous combined grip audit "+code+" "+model)
+				check(absf(float(dry.length_m)-float(path.length_m))<0.000001 and absf(float(wet.length_m)-float(path.length_m))<0.000001,"continuous lower arc length preserved "+code+" "+model)
+				solves+=2
+				levels.append({"subdivisions":n,"dry_s":dry.time_s,"wet_s":wet.time_s,"dry_usage":dry.max_ellipse_squared,"wet_usage":wet.max_ellipse_squared})
+			check(var_to_bytes(path)==immutable,"continuous speed mesh immutable "+code+" "+model)
+			entry["levels"]=levels
+			if levels.size()==3:
+				var delta: float=maxf(absf(float(levels[2].dry_s)-float(levels[1].dry_s))/float(levels[2].dry_s),absf(float(levels[2].wet_s)-float(levels[1].wet_s))/float(levels[2].wet_s))
+				entry["fine_relative_delta"]=delta
+				if delta>0.01: sensitivity+=1
+			models.append(entry)
+		check(var_to_bytes(loop)==frozen,"continuous speed source immutable "+code)
+		reports.append({"code":code,"models":models})
+	check(reports.size()==15,"continuous speed all 15 circuits")
+	check(unresolved==0 and solves==180,"complete continuous speed matrix without unresolved edges")
+	check(sensitivity==0,"continuous speed resolution diagnostic within one percent")
+	print("METRIC_CUBIC_SPEED_REPORT ",JSON.stringify({"count":reports.size(),"speed_solves":solves,"unresolved_paths":unresolved,"resolution_sensitive_paths":sensitivity,"tracks":reports,"quality":"cubic lower arc-length diagnostic with numerical curvature bounds; no survey or width certification","sporting_ready":false}))
+
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
 	var p: Dictionary=M.import_metric_csv(sample,400.0,"synthetic CSV")
@@ -786,6 +873,7 @@ func external_geometry_fixture() -> void:
 	fixed_support_audit(directory,manifest)
 	cubic_reference_audit(directory,manifest)
 	c2_reference_audit(directory,manifest)
+	cubic_speed_audit(directory,manifest)
 	var alignments: Array=[]
 	var reports: Array=[]
 	for row in manifest.tracks:
@@ -814,6 +902,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	cubic_speed_fixture()
 	periodic_c2_fixture()
 	cubic_geometry_fixture()
 	fixed_support_fixture()

@@ -978,3 +978,56 @@ static func cubic_join_audit(path: Dictionary) -> Dictionary:
 		curvature_jump=maxf(curvature_jump,absf(float(end.curvature)-float(start.curvature)))
 		max_deviation=maxf(max_deviation,cubic_chord_deviation(a.control))
 	return {"position_error_m":position_error,"first_derivative_jump":first_error,"second_derivative_jump_per_m":second_error,"curvature_jump_per_m":curvature_jump,"control_hull_deviation_m":max_deviation,"sporting_ready":false}
+
+# Bridge continuous cubic geometry to the existing periodic speed solver.
+# Keep each original cubic edge fixed, with a depth-3 geometric bracket
+# (or explicitly requested depth). Use its lower arc-length estimate as
+# the solver distance, rather than crediting unverified extra acceleration
+# distance. Report the upper estimate separately: time is a diagnostic
+# based on the lower distances, NOT an upper bound on actual lap time.
+# C1 has one-sided curvature jumps: at shared nodes use the larger absolute
+# endpoint demand and expand both adjacent edge bounds if necessary.
+static func cubic_speed_path(path: Dictionary, depth: int=3) -> Dictionary:
+	if path.is_empty() or depth<0 or depth>6 or not path.has("curves"): return {}
+	var curves: Array=path.curves
+	var n: int=curves.size()
+	if n<4 or n>8192: return {}
+	var ds: PackedFloat64Array=PackedFloat64Array()
+	var bound: PackedFloat64Array=PackedFloat64Array()
+	var nodes: PackedFloat64Array=PackedFloat64Array()
+	var lower: float=0.0
+	var upper: float=0.0
+	var max_bracket: float=0.0
+	var peak: float=0.0
+	nodes.resize(n)
+	nodes.fill(0.0)
+	for i in range(n):
+		var curve: Dictionary=curves[i]
+		var b: Dictionary=cubic_bounds(curve.control,depth)
+		var a0: Dictionary=cubic_derivatives(curve.control,0.0)
+		var a1: Dictionary=cubic_derivatives(curve.control,1.0)
+		if b.is_empty() or a0.is_empty() or a1.is_empty():
+			return {"accepted":false,"reason":"unresolved_cubic_edge","edge":i,"sporting_ready":false}
+		var lo: float=float(b.length_lower)
+		var hi: float=float(b.length_upper)
+		var k: float=float(b.curvature_upper)
+		if not is_finite(lo) or not is_finite(hi) or not is_finite(k) or lo<=0.0 or hi<lo or k<0.0:
+			return {"accepted":false,"reason":"invalid_cubic_bound","edge":i,"sporting_ready":false}
+		# Independent original-parameter samples check that splitting and
+		# numerical storage did not understate the computed curvature.
+		for sample in range(17):
+			var probe: Dictionary=cubic_derivatives(curve.control,float(sample)/16.0)
+			if probe.is_empty() or absf(float(probe.curvature))>k+0.000001:
+				return {"accepted":false,"reason":"curvature_probe_exceeds_bound","edge":i,"sporting_ready":false}
+		ds.append(lo)
+		bound.append(k)
+		nodes[i]=maxf(nodes[i],absf(float(a0.curvature)))
+		var j: int=(i+1)%n
+		nodes[j]=maxf(nodes[j],absf(float(a1.curvature)))
+		lower+=lo
+		upper+=hi
+		max_bracket=maxf(max_bracket,hi-lo)
+	for i in range(n):
+		bound[i]=maxf(bound[i],maxf(nodes[i],nodes[(i+1)%n]))
+		peak=maxf(peak,bound[i])
+	return {"accepted":true,"segments_m":ds,"node_curvature":nodes,"edge_bounds":bound,"length_m":lower,"length_upper_m":upper,"max_edge_length_bracket_m":max_bracket,"peak_edge_curvature":peak,"depth":depth,"width_status":"unverified_continuous_geometry","sporting_ready":false}
