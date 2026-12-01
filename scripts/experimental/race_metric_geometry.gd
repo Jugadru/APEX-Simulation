@@ -1115,9 +1115,10 @@ static func cubic_curvature_float64(control: Array, u: float) -> float:
 # against the original source knots, with fixed physical look-around.
 # Reconstruct in the ORIGINAL station parameter to preserve correspondence.
 # This is not a global minimum-time optimizer or a real road survey.
-static func lateral_candidate(loop: Dictionary, mode: String, amplitude: float, support_m: float=30.0, phase_m: float=0.0) -> Dictionary:
+static func lateral_candidate(loop: Dictionary, mode: String, amplitude: float, support_m: float=30.0, phase_m: float=0.0, exit_bias: float=0.0) -> Dictionary:
 	if loop.is_empty() or not mode in ["center","constant","curvature"] or not is_finite(amplitude) or not is_finite(support_m) or support_m<=0.0 or not is_finite(phase_m): return {}
 	if (mode!="curvature" and phase_m!=0.0) or absf(phase_m)>=float(loop.length_m)*0.25: return {}
+	if not is_finite(exit_bias) or absf(exit_bias)>0.5 or (exit_bias!=0.0 and (mode!="curvature" or phase_m!=0.0)): return {}
 	var base: Dictionary=periodic_c2_centerline(loop)
 	if base.is_empty(): return {}
 	if mode=="center":
@@ -1135,6 +1136,10 @@ static func lateral_candidate(loop: Dictionary, mode: String, amplitude: float, 
 			response_k=float(shifted.curvature)
 		# Only the response is shifted, never the local normal or source station.
 		var offset: float=amplitude if mode=="constant" else amplitude*tanh(30.0*response_k)
+		if exit_bias!=0.0:
+			var weight: float=corner_exit_weight(loop,float(loop.stations_m[i]),support_m)
+			if weight<0.0: return {}
+			offset*=1.0+exit_bias*weight
 		if not is_finite(offset) or 1.0-k*offset<=0.0: return {}
 		var p: Vector2=loop.points_m[i]
 		var normal: Vector2=frame.normal
@@ -1147,6 +1152,7 @@ static func lateral_candidate(loop: Dictionary, mode: String, amplitude: float, 
 	candidate["candidate_mode"]=mode
 	candidate["amplitude_m"]=amplitude
 	candidate["phase_m"]=phase_m
+	candidate["exit_bias"]=exit_bias
 	return candidate
 
 # A conservative correspondence-based tube around the source polygon.
@@ -1190,8 +1196,8 @@ static func source_tube_audit(loop: Dictionary, candidate: Dictionary, car_width
 			return {"accepted":false,"reason":"source_tube_width","edge":i,"slack_m":radius-distance_bound,"sporting_ready":false}
 	return {"accepted":true,"minimum_slack_m":minimum_slack,"max_displacement_m":max_displacement,"sporting_ready":false}
 
-static func evaluate_lateral_candidate(loop: Dictionary, mode: String, amplitude: float, car_width: float=2.0, edge: float=0.5, phase_m: float=0.0) -> Dictionary:
-	var curve: Dictionary=lateral_candidate(loop,mode,amplitude,30.0,phase_m)
+static func evaluate_lateral_candidate(loop: Dictionary, mode: String, amplitude: float, car_width: float=2.0, edge: float=0.5, phase_m: float=0.0, exit_bias: float=0.0) -> Dictionary:
+	var curve: Dictionary=lateral_candidate(loop,mode,amplitude,30.0,phase_m,exit_bias)
 	if curve.is_empty(): return {"accepted":false,"reason":"candidate_geometry","sporting_ready":false}
 	var tube: Dictionary=source_tube_audit(loop,curve,car_width,edge)
 	if not bool(tube.get("accepted",false)): return {"accepted":false,"reason":tube.get("reason","invalid_tube"),"tube":tube,"sporting_ready":false}
@@ -1251,3 +1257,18 @@ static func select_phase_candidate(incumbent: Dictionary, challengers: Array, co
 		if minf(coarse_gain,fine_gain)<=guard: continue
 		if float(candidate.levels[1][key])<float(best.levels[1][key]): best=candidate
 	return {"id":best.id,"time_s":best.levels[1][key],"gain_over_incumbent_s":float(incumbent.levels[1][key])-float(best.levels[1][key]),"incumbent_id":incumbent.id,"sporting_ready":false}
+
+# Localized exit response: declining curvature magnitude over a symmetric
+# 20m look-around is a geometric proxy, not a certified corner exit.
+# Smoothstep suppresses abrupt gain changes and is reflection invariant.
+# A constant-radius arc has zero exit weight. No throttle/grip bonus.
+static func exit_weight_from_curvature(behind_k: float, ahead_k: float) -> float:
+	if not is_finite(behind_k) or not is_finite(ahead_k): return -1.0
+	var x: float=clampf(30.0*(absf(behind_k)-absf(ahead_k)),0.0,1.0)
+	return x*x*(3.0-2.0*x)
+
+static func corner_exit_weight(loop: Dictionary, s: float, support_m: float) -> float:
+	var behind: Dictionary=station_frame(loop,s-20.0,support_m)
+	var ahead: Dictionary=station_frame(loop,s+20.0,support_m)
+	if behind.is_empty() or ahead.is_empty(): return -1.0
+	return exit_weight_from_curvature(float(behind.curvature),float(ahead.curvature))

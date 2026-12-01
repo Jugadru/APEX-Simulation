@@ -949,6 +949,49 @@ func phase_response_fixture() -> void:
 	check(str(M.select_phase_candidate(incumbent,[noise,disagree],"dry").get("id",""))=="incumbent","phase selection retains incumbent against noise and disagreement")
 	check(str(M.select_phase_candidate(incumbent,[noise,better,disagree],"dry").get("id",""))=="better","phase selection accepts robust gain")
 
+
+func exit_response_fixture() -> void:
+	check(M.exit_weight_from_curvature(0.02,0.02)==0.0,"constant curvature no exit bias")
+	check(M.exit_weight_from_curvature(0.01,0.02)==0.0,"increasing curvature no exit bias")
+	check(absf(M.exit_weight_from_curvature(0.03,0.01)-0.648)<0.0000001,"declining curvature smoothstep")
+	check(M.exit_weight_from_curvature(-0.03,-0.01)==M.exit_weight_from_curvature(0.03,0.01),"exit weight reflection invariant")
+	check(M.exit_weight_from_curvature(INF,0.0)<0.0,"invalid exit input rejected")
+	var pts: Array[Vector2]=[]
+	var mirrored: Array[Vector2]=[]
+	for i in range(120):
+		var theta: float=TAU*float(i)/120.0
+		var p: Vector2=Vector2(cos(theta)*120.0,sin(theta)*70.0)
+		pts.append(p)
+		mirrored.append(Vector2(p.x,-p.y))
+	var loop: Dictionary=M.station_loop(pts)
+	var reflected: Dictionary=M.station_loop(mirrored)
+	var frozen: PackedByteArray=var_to_bytes(loop)
+	var baseline: Dictionary=M.lateral_candidate(loop,"curvature",1.5)
+	var explicit_zero: Dictionary=M.lateral_candidate(loop,"curvature",1.5,30.0,0.0,0.0)
+	var reduce: Dictionary=M.lateral_candidate(loop,"curvature",1.5,30.0,0.0,-0.5)
+	var increase: Dictionary=M.lateral_candidate(loop,"curvature",1.5,30.0,0.0,0.5)
+	var mirror: Dictionary=M.lateral_candidate(reflected,"curvature",1.5,30.0,0.0,0.5)
+	check(not baseline.is_empty() and not reduce.is_empty() and not increase.is_empty() and not mirror.is_empty(),"exit-biased ellipse candidates")
+	if baseline.is_empty() or reduce.is_empty() or increase.is_empty() or mirror.is_empty(): return
+	check(var_to_bytes(baseline)==var_to_bytes(explicit_zero),"zero exit bias preserves prior response")
+	var changed: int=0
+	var unchanged: int=0
+	for i in range(pts.size()):
+		var weight: float=M.corner_exit_weight(loop,float(loop.stations_m[i]),30.0)
+		check(weight>=0.0 and weight<=1.0,"bounded exit weight")
+		var offset: float=baseline.offsets_m[i]
+		check(absf(float(reduce.offsets_m[i])-offset*(1.0-0.5*weight))<0.0000001,"reduced exit displacement formula")
+		check(absf(float(increase.offsets_m[i])-offset*(1.0+0.5*weight))<0.0000001,"increased exit displacement formula")
+		check(absf(float(increase.offsets_m[i])+float(mirror.offsets_m[i]))<0.000001,"exit-biased response reflection")
+		if weight>0.01: changed+=1
+		if weight==0.0:
+			unchanged+=1
+			check(float(increase.offsets_m[i])==offset and float(reduce.offsets_m[i])==offset,"non-exit station unchanged")
+	check(changed>0 and unchanged>0,"localized response rather than whole-lap shift")
+	check(M.lateral_candidate(loop,"curvature",1.5,30.0,20.0,0.5).is_empty(),"phase and exit bias not combined in this experiment")
+	check(M.lateral_candidate(loop,"curvature",1.5,30.0,0.0,0.6).is_empty(),"exit bias out of bounds rejected")
+	check(var_to_bytes(loop)==frozen,"exit response preserves source")
+
 func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var reports: Array=[]
 	var attempts: int=0
@@ -957,6 +1000,13 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var unresolved: int=0
 	var selected_dry: int=0
 	var selected_wet: int=0
+	var exit_reports: Array=[]
+	var exit_attempts: int=0
+	var exit_accepted: int=0
+	var exit_width_rejected: int=0
+	var exit_unresolved: int=0
+	var exit_selected_dry: int=0
+	var exit_selected_wet: int=0
 	var phase_reports: Array=[]
 	var phase_attempts: int=0
 	var phase_accepted: int=0
@@ -1020,10 +1070,39 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 		if not choice_wet.is_empty() and str(choice_wet.id)!=str(incumbent_wet.get("id","")): phase_selected_wet+=1
 		check(var_to_bytes(loop)==frozen,"phase search source immutable "+code)
 		phase_reports.append({"code":code,"challengers":challengers,"dry_selection":choice_dry,"wet_selection":choice_wet})
+		var exit_challengers: Array=[]
+		for bias in [-0.5,0.5]:
+			var result: Dictionary=M.evaluate_lateral_candidate(loop,"curvature",1.5,2.0,0.5,0.0,bias)
+			result["id"]="exit_"+str(bias)
+			result["exit_bias"]=bias
+			exit_attempts+=1
+			if bool(result.get("accepted",false)):
+				exit_accepted+=1
+				if not bool(result.resolution_ready): exit_unresolved+=1
+			elif str(result.get("reason",""))=="source_tube_width":
+				exit_width_rejected+=1
+			else:
+				exit_unresolved+=1
+			exit_challengers.append(result)
+		var stage18_dry: Dictionary={}
+		var stage18_wet: Dictionary={}
+		for candidate in candidates+challengers:
+			if str(candidate.id)==str(choice_dry.get("id","")): stage18_dry=candidate
+			if str(candidate.id)==str(choice_wet.get("id","")): stage18_wet=candidate
+		var exit_dry: Dictionary=M.select_phase_candidate(stage18_dry,exit_challengers,"dry")
+		var exit_wet: Dictionary=M.select_phase_candidate(stage18_wet,exit_challengers,"wet")
+		check(not exit_dry.is_empty() and not exit_wet.is_empty(),"exit search retains available incumbent "+code)
+		if not exit_dry.is_empty() and str(exit_dry.id)!=str(stage18_dry.get("id","")): exit_selected_dry+=1
+		if not exit_wet.is_empty() and str(exit_wet.id)!=str(stage18_wet.get("id","")): exit_selected_wet+=1
+		check(var_to_bytes(loop)==frozen,"exit search source immutable "+code)
+		exit_reports.append({"code":code,"challengers":exit_challengers,"dry_selection":exit_dry,"wet_selection":exit_wet})
 	check(reports.size()==15 and attempts==75,"complete lateral candidate matrix")
 	check(unresolved==0 and accepted+rejected==attempts,"candidate matrix no unexplained failures or unresolved convergence")
 	check(phase_reports.size()==15 and phase_attempts==60,"complete phase candidate matrix")
 	check(phase_unresolved==0 and phase_accepted+phase_width_rejected==phase_attempts,"phase matrix no unexplained failures or unresolved convergence")
+	check(exit_reports.size()==15 and exit_attempts==30,"complete localized exit candidate matrix")
+	check(exit_unresolved==0 and exit_accepted+exit_width_rejected==exit_attempts,"exit matrix no unexplained failures or unresolved convergence")
+	print("METRIC_EXIT_RESPONSE_REPORT ",JSON.stringify({"count":exit_reports.size(),"attempts":exit_attempts,"accepted":exit_accepted,"width_rejected":exit_width_rejected,"unresolved":exit_unresolved,"selected_dry":exit_selected_dry,"selected_reduced_grip":exit_selected_wet,"tracks":exit_reports,"sporting_ready":false}))
 	print("METRIC_PHASE_RESPONSE_REPORT ",JSON.stringify({"count":phase_reports.size(),"attempts":phase_attempts,"accepted":phase_accepted,"width_rejected":phase_width_rejected,"unresolved":phase_unresolved,"selected_dry":phase_selected_dry,"selected_reduced_grip":phase_selected_wet,"tracks":phase_reports,"sporting_ready":false}))
 	print("METRIC_LATERAL_CANDIDATE_REPORT ",JSON.stringify({"count":reports.size(),"attempts":attempts,"accepted":accepted,"width_rejected":rejected,"unresolved":unresolved,"selected_dry":selected_dry,"selected_reduced_grip":selected_wet,"tracks":reports,"quality":"finite candidate search in estimated source tube; no sporting authorization","sporting_ready":false}))
 
@@ -1086,6 +1165,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	exit_response_fixture()
 	phase_response_fixture()
 	lateral_candidate_fixture()
 	cubic_precision_fixture()
