@@ -877,6 +877,84 @@ func cubic_speed_audit(directory: String, manifest: Dictionary) -> void:
 	check(sensitivity==0,"continuous speed resolution diagnostic within one percent")
 	print("METRIC_CUBIC_SPEED_REPORT ",JSON.stringify({"count":reports.size(),"speed_solves":solves,"unresolved_paths":unresolved,"resolution_sensitive_paths":sensitivity,"tracks":reports,"quality":"cubic lower arc-length diagnostic with numerical curvature bounds; no survey or width certification","sporting_ready":false}))
 
+
+func lateral_candidate_fixture() -> void:
+	var points: Array[Vector2]=[]
+	var samples: Array=[]
+	var lap: float=0.0
+	for i in range(120):
+		var theta: float=TAU*float(i)/120.0
+		points.append(Vector2(cos(theta),sin(theta))*100.0)
+	for i in range(points.size()):
+		samples.append({"s":lap,"left":6.0,"right":6.0})
+		lap+=points[i].distance_to(points[(i+1)%points.size()])
+	var loop: Dictionary=M.station_loop(points,M.width_profile(lap,samples,"synthetic circle"))
+	check(not loop.is_empty(),"variable line synthetic width source")
+	if loop.is_empty(): return
+	var frozen: PackedByteArray=var_to_bytes(loop)
+	var center: Dictionary=M.evaluate_lateral_candidate(loop,"center",0.0)
+	var inside: Dictionary=M.evaluate_lateral_candidate(loop,"constant",1.0)
+	var outside: Dictionary=M.evaluate_lateral_candidate(loop,"constant",-1.0)
+	var variable: Dictionary=M.evaluate_lateral_candidate(loop,"curvature",1.5)
+	check(bool(center.get("accepted",false)) and bool(inside.get("accepted",false)) and bool(outside.get("accepted",false)) and bool(variable.get("accepted",false)),"circle candidate envelopes")
+	if bool(center.get("accepted",false)) and bool(inside.get("accepted",false)) and bool(outside.get("accepted",false)):
+		check(float(inside.levels[1].dry_s)<float(center.levels[1].dry_s) and float(outside.levels[1].dry_s)>float(center.levels[1].dry_s),"analytic circle inside/outside time ordering")
+		center["id"]="center"
+		inside["id"]="inside"
+		outside["id"]="outside"
+		var selection: Dictionary=M.select_lateral_candidate([center,inside,outside],"dry")
+		check(str(selection.get("id",""))=="inside","circle candidate selection based on physical time")
+	var too_wide: Dictionary=M.evaluate_lateral_candidate(loop,"constant",5.0)
+	check(str(too_wide.get("reason",""))=="source_tube_width","continuous source tube veto")
+	check(var_to_bytes(loop)==frozen,"candidate generation preserves original source")
+	# Even a faster fine-grid candidate is rejected if coarse comparison
+	# disagrees or the benefit does not exceed the diagnostic noise guard.
+	var baseline: Dictionary={"id":"center","accepted":true,"resolution_ready":true,"levels":[{"dry_s":100.1},{"dry_s":100.0}],"dry_error_s":0.1}
+	var noise: Dictionary={"id":"noise","accepted":true,"resolution_ready":true,"levels":[{"dry_s":100.05},{"dry_s":99.95}],"dry_error_s":0.1}
+	check(str(M.select_lateral_candidate([baseline,noise],"dry").get("id",""))=="center","noise-sized gain not selected")
+
+func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
+	var reports: Array=[]
+	var attempts: int=0
+	var accepted: int=0
+	var rejected: int=0
+	var unresolved: int=0
+	var selected_dry: int=0
+	var selected_wet: int=0
+	var specs: Array=[["center","center",0.0],["left_1m","constant",1.0],["right_1m","constant",-1.0],["curvature_positive","curvature",1.5],["curvature_negative","curvature",-1.5]]
+	for row in manifest.tracks:
+		var code: String=str(row.code)
+		var src: Dictionary=M.import_metric_csv(FileAccess.get_file_as_string(directory.path_join(str(row.file))),float(row.declared_m),"pinned TUM metric source")
+		check(not src.is_empty(),"variable line source "+code)
+		if src.is_empty(): continue
+		var loop: Dictionary=M.station_loop(src.points_m,src.edges)
+		var frozen: PackedByteArray=var_to_bytes(loop)
+		var candidates: Array=[]
+		for spec in specs:
+			var result: Dictionary=M.evaluate_lateral_candidate(loop,str(spec[1]),float(spec[2]))
+			result["id"]=spec[0]
+			result["mode"]=spec[1]
+			result["amplitude_m"]=spec[2]
+			attempts+=1
+			if bool(result.get("accepted",false)):
+				accepted+=1
+				if not bool(result.resolution_ready): unresolved+=1
+			elif str(result.get("reason",""))=="source_tube_width":
+				rejected+=1
+			else:
+				unresolved+=1
+			candidates.append(result)
+		var dry: Dictionary=M.select_lateral_candidate(candidates,"dry")
+		var wet: Dictionary=M.select_lateral_candidate(candidates,"wet")
+		check(not dry.is_empty() and not wet.is_empty(),"baseline remains available "+code)
+		if not dry.is_empty() and str(dry.id)!="center": selected_dry+=1
+		if not wet.is_empty() and str(wet.id)!="center": selected_wet+=1
+		check(var_to_bytes(loop)==frozen,"lateral reference source immutable "+code)
+		reports.append({"code":code,"candidates":candidates,"dry_selection":dry,"wet_selection":wet})
+	check(reports.size()==15 and attempts==75,"complete lateral candidate matrix")
+	check(unresolved==0 and accepted+rejected==attempts,"candidate matrix no unexplained failures or unresolved convergence")
+	print("METRIC_LATERAL_CANDIDATE_REPORT ",JSON.stringify({"count":reports.size(),"attempts":attempts,"accepted":accepted,"width_rejected":rejected,"unresolved":unresolved,"selected_dry":selected_dry,"selected_reduced_grip":selected_wet,"tracks":reports,"quality":"finite candidate search in estimated source tube; no sporting authorization","sporting_ready":false}))
+
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
 	var p: Dictionary=M.import_metric_csv(sample,400.0,"synthetic CSV")
@@ -907,6 +985,7 @@ func external_geometry_fixture() -> void:
 	cubic_reference_audit(directory,manifest)
 	c2_reference_audit(directory,manifest)
 	cubic_speed_audit(directory,manifest)
+	lateral_reference_audit(directory,manifest)
 	var alignments: Array=[]
 	var reports: Array=[]
 	for row in manifest.tracks:
@@ -935,6 +1014,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	lateral_candidate_fixture()
 	cubic_precision_fixture()
 	cubic_speed_fixture()
 	periodic_c2_fixture()

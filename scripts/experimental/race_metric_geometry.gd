@@ -1110,3 +1110,119 @@ static func cubic_curvature_float64(control: Array, u: float) -> float:
 	var speed: float=sqrt(dx*dx+dy*dy)
 	if not is_finite(speed) or speed<=0.0000001: return INF
 	return (dx*ay-dy*ax)/(speed*speed*speed)
+
+# Stage 17: finite, deterministic candidate family. Offsets are measured
+# against the original source knots, with fixed physical look-around.
+# Reconstruct in the ORIGINAL station parameter to preserve correspondence.
+# This is not a global minimum-time optimizer or a real road survey.
+static func lateral_candidate(loop: Dictionary, mode: String, amplitude: float, support_m: float=30.0) -> Dictionary:
+	if loop.is_empty() or not mode in ["center","constant","curvature"] or not is_finite(amplitude) or not is_finite(support_m) or support_m<=0.0: return {}
+	var base: Dictionary=periodic_c2_centerline(loop)
+	if base.is_empty(): return {}
+	if mode=="center":
+		return base if amplitude==0.0 else {}
+	var displaced: Array[Vector2]=[]
+	var offsets: PackedFloat64Array=PackedFloat64Array()
+	for i in range(loop.points_m.size()):
+		var frame: Dictionary=station_frame(loop,float(loop.stations_m[i]),support_m)
+		if frame.is_empty(): return {}
+		var k: float=float(frame.curvature)
+		var offset: float=amplitude if mode=="constant" else amplitude*tanh(30.0*k)
+		if not is_finite(offset) or 1.0-k*offset<=0.0: return {}
+		var p: Vector2=loop.points_m[i]
+		var normal: Vector2=frame.normal
+		displaced.append(p+normal*offset)
+		offsets.append(offset)
+	var candidate_loop: Dictionary={"points_m":displaced,"stations_m":loop.stations_m,"length_m":loop.length_m}
+	var candidate: Dictionary=periodic_c2_centerline(candidate_loop)
+	if candidate.is_empty(): return {}
+	candidate["offsets_m"]=offsets
+	candidate["candidate_mode"]=mode
+	candidate["amplitude_m"]=amplitude
+	return candidate
+
+# A conservative correspondence-based tube around the source polygon.
+# For u in [0,1], the difference from linear source interpolation is a
+# cubic Bezier whose control vectors bound its norm by convexity.
+# Use the smallest of BOTH estimated half-widths at BOTH endpoints.
+# This bounds the whole curve's center displacement in the research tube,
+# not the real road boundary, vehicle orientation or swept footprint.
+static func source_tube_audit(loop: Dictionary, candidate: Dictionary, car_width: float, edge: float) -> Dictionary:
+	if loop.is_empty() or candidate.is_empty() or not is_finite(car_width) or not is_finite(edge) or car_width<=0.0 or edge<0.0: return {}
+	if loop.edges.is_empty(): return {"accepted":false,"reason":"unknown_width","sporting_ready":false}
+	var n: int=loop.points_m.size()
+	if candidate.curves.size()!=n or loop.edges.knots.size()!=n: return {}
+	var minimum_slack: float=INF
+	var max_displacement: float=0.0
+	for i in range(n):
+		var j: int=(i+1)%n
+		var a: Vector2=loop.points_m[i]
+		var b: Vector2=loop.points_m[j]
+		var source_a: Dictionary=loop.edges.knots[i]
+		var source_b: Dictionary=loop.edges.knots[j]
+		var radius: float=minf(minf(float(source_a.left),float(source_a.right)),minf(float(source_b.left),float(source_b.right)))-car_width*0.5-edge
+		var curve: Dictionary=candidate.curves[i]
+		var origin: Vector2=curve.origin
+		var shift: Vector2=origin-a
+		var chord: Vector2=b-a
+		var distance_bound: float=0.0
+		if not is_finite(radius) or curve.control.size()!=4: return {}
+		# Scalar arithmetic avoids adding large world coordinates.
+		for k in range(4):
+			var c: Vector2=curve.control[k]
+			var u: float=float(k)/3.0
+			var dx: float=float(shift.x)+float(c.x)-float(chord.x)*u
+			var dy: float=float(shift.y)+float(c.y)-float(chord.y)*u
+			var distance: float=sqrt(dx*dx+dy*dy)+0.00001
+			if not is_finite(distance): return {}
+			distance_bound=maxf(distance_bound,distance)
+		max_displacement=maxf(max_displacement,distance_bound)
+		minimum_slack=minf(minimum_slack,radius-distance_bound)
+		if distance_bound>radius:
+			return {"accepted":false,"reason":"source_tube_width","edge":i,"slack_m":radius-distance_bound,"sporting_ready":false}
+	return {"accepted":true,"minimum_slack_m":minimum_slack,"max_displacement_m":max_displacement,"sporting_ready":false}
+
+static func evaluate_lateral_candidate(loop: Dictionary, mode: String, amplitude: float, car_width: float=2.0, edge: float=0.5) -> Dictionary:
+	var curve: Dictionary=lateral_candidate(loop,mode,amplitude)
+	if curve.is_empty(): return {"accepted":false,"reason":"candidate_geometry","sporting_ready":false}
+	var tube: Dictionary=source_tube_audit(loop,curve,car_width,edge)
+	if not bool(tube.get("accepted",false)): return {"accepted":false,"reason":tube.get("reason","invalid_tube"),"tube":tube,"sporting_ready":false}
+	var joins: Dictionary=cubic_join_audit(curve)
+	if joins.is_empty() or float(joins.position_error_m)>=0.001 or float(joins.first_derivative_jump)>=0.00001 or float(joins.second_derivative_jump_per_m)>=0.00001 or float(joins.curvature_jump_per_m)>=0.00001:
+		return {"accepted":false,"reason":"candidate_continuity","sporting_ready":false}
+	var path: Dictionary=cubic_speed_path(curve,3)
+	if not bool(path.get("accepted",false)): return {"accepted":false,"reason":path.get("reason","invalid_speed_path"),"path_diagnostic":path,"sporting_ready":false}
+	var levels: Array=[]
+	for subdivisions in [2,4]:
+		var mesh: Dictionary=refine_fixed_support(path,subdivisions)
+		if mesh.is_empty(): return {"accepted":false,"reason":"invalid_refinement","sporting_ready":false}
+		var dry: Dictionary=periodic_speed_profile(mesh.segments_m,mesh.node_curvature,85.0,20.0,5.0,12.0,mesh.edge_bounds)
+		var wet: Dictionary=periodic_speed_profile(mesh.segments_m,mesh.node_curvature,85.0,12.0,3.0,7.0,mesh.edge_bounds)
+		if not bool(dry.get("accepted",false)) or not bool(wet.get("accepted",false)): return {"accepted":false,"reason":"speed_envelope","sporting_ready":false}
+		if absf(float(dry.length_m)-float(path.length_m))>=0.000001 or absf(float(wet.length_m)-float(path.length_m))>=0.000001 or float(wet.time_s)<=float(dry.time_s) or float(dry.max_ellipse_squared)>1.0000001 or float(wet.max_ellipse_squared)>1.0000001:
+			return {"accepted":false,"reason":"physical_audit","sporting_ready":false}
+		levels.append({"subdivisions":subdivisions,"dry_s":dry.time_s,"wet_s":wet.time_s,"dry_usage":dry.max_ellipse_squared,"wet_usage":wet.max_ellipse_squared})
+	var dry_error: float=absf(float(levels[1].dry_s)-float(levels[0].dry_s))
+	var wet_error: float=absf(float(levels[1].wet_s)-float(levels[0].wet_s))
+	var delta: float=maxf(dry_error/float(levels[1].dry_s),wet_error/float(levels[1].wet_s))
+	return {"accepted":true,"levels":levels,"dry_error_s":dry_error,"wet_error_s":wet_error,"fine_relative_delta":delta,"resolution_ready":delta<=0.01,"tube":tube,"joins":joins,"length_lower_m":path.length_m,"length_upper_m":path.length_upper_m,"peak_curvature":path.peak_edge_curvature,"sporting_ready":false}
+
+# Only recommend an experimental candidate if its advantage is present
+# at both nested resolutions and exceeds both refinement differences
+# plus 0.05s. This is a heuristic noise screen, not an error certificate.
+static func select_lateral_candidate(candidates: Array, condition: String) -> Dictionary:
+	if candidates.is_empty() or not condition in ["dry","wet"]: return {}
+	var center: Dictionary=candidates[0]
+	if str(center.get("id",""))!="center" or not bool(center.get("accepted",false)) or not bool(center.get("resolution_ready",false)): return {}
+	var key: String=condition+"_s"
+	var err: String=condition+"_error_s"
+	var best: Dictionary=center
+	for i in range(1,candidates.size()):
+		var candidate: Dictionary=candidates[i]
+		if not bool(candidate.get("accepted",false)) or not bool(candidate.get("resolution_ready",false)): continue
+		var coarse_gain: float=float(center.levels[0][key])-float(candidate.levels[0][key])
+		var fine_gain: float=float(center.levels[1][key])-float(candidate.levels[1][key])
+		var guard: float=float(center[err])+float(candidate[err])+0.05
+		if minf(coarse_gain,fine_gain)<=guard: continue
+		if float(candidate.levels[1][key])<float(best.levels[1][key]): best=candidate
+	return {"id":best.id,"time_s":best.levels[1][key],"gain_s":float(center.levels[1][key])-float(best.levels[1][key]),"sporting_ready":false}
