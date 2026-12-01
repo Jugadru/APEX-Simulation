@@ -101,6 +101,7 @@ jobs:
               "METRIC_SWITCHBACK_RESEARCH_REPORT": (1, "accepted", "width_rejected"),
               "METRIC_ADVANCED_SWITCHBACK_REPORT": (1, "accepted", "width_rejected"),
               "METRIC_CUTBACK_REPORT": (1, "accepted", "width_rejected"),
+              "METRIC_SLIPSTREAM_REPORT": (1, "accepted", "geometric_vetoes"),
               "METRIC_INSIDE_OVERTAKE_REPORT": (1, "accepted", "geometric_vetoes"),
               "METRIC_OUTSIDE_OVERTAKE_REPORT": (1, "accepted", "geometric_vetoes"),
               "METRIC_DIVEBOMB_REPORT": (1, "accepted", "geometric_vetoes"),
@@ -178,6 +179,24 @@ jobs:
                           if ps:
                               assert {(p["condition"],p["initial_gap_m"]) for p in ps} == {("dry",8),("dry",15),("wet",8),("wet",15)}
                       assert sum(len(t["pair"].get("predictions", [])) for t in report["tracks"]) == report["predictions"]
+                  if name == "METRIC_SLIPSTREAM_REPORT":
+                      assert report["predictions"] == report["accepted"] * 4
+                      assert report["predictions"] == report["interval_certified"] + report["safety_vetoes"]
+                      assert 0 <= report["sampled_exposure_predictions"] <= report["wake_opportunities"] <= report["interval_certified"]
+                      assert 0 <= report["baseline_projected_clearances"] <= report["interval_certified"]
+                      assert report["physics_coupled"] is False and report["completed_due_to_wake"] == 0
+                      assert sum(t["pair_accepted"] for t in report["tracks"]) == report["accepted"]
+                      assert sum(len(t["predictions"]) for t in report["tracks"]) == report["predictions"]
+                      for track in report["tracks"]:
+                          assert len(track["predictions"]) == (4 if track["pair_accepted"] else 0)
+                          if track["pair_accepted"]:
+                              assert {(p["condition"],p["initial_gap_m"]) for p in track["predictions"]} == {("dry",8),("dry",15),("wet",8),("wet",15)}
+                          for p in track["predictions"]:
+                              if p["accepted"]:
+                                  assert p["slipstream"]["physics_coupled"] is False
+                                  assert p["slipstream"]["completed_due_to_wake"] is False
+                              else:
+                                  assert "slipstream" not in p
                   if name not in combined:
                       combined[name] = dict(report)
                   else:
@@ -219,6 +238,13 @@ jobs:
           advanced = combined["METRIC_ADVANCED_SWITCHBACK_REPORT"]
           for key,value in {"accepted":13,"width_rejected":2,"predictions":52,"interval_certified":22,"safety_vetoes":30,"cross_behind_witnesses":22,"exit_overlap_witnesses":2,"completed_projected":0,"matched_safe":22,"gap_improved":12,"gap_worsened":5,"gap_equal":5,"unresolved":0}.items():
               assert advanced[key] == value, ("stage 27 regression",key)
+          cutback = combined["METRIC_CUTBACK_REPORT"]
+          for key,value in {"accepted":13,"width_rejected":2,"predictions":52,"interval_certified":18,"safety_vetoes":34,"cross_behind_witnesses":18,"exit_overlap_witnesses":0,"exit_gain_witnesses":4,"completed_projected":0,"matched_safe":14,"gap_improved":10,"gap_worsened":4,"gap_equal":0,"unresolved":0}.items():
+              assert cutback[key] == value, ("stage 28 regression",key)
+          wake = combined["METRIC_SLIPSTREAM_REPORT"]
+          assert [t["pair_accepted"] for t in wake["tracks"]] == [t["pair_accepted"] for t in outside["tracks"]]
+          for key in ("predictions","interval_certified","safety_vetoes"):
+              assert wake[key] == outside[key], ("wake changed baseline",key)
           print("METRIC_RESEARCH_SHARD_SUMMARY", json.dumps({"tracks": expected, "elapsed_ms": timings, "base_pass": True, "all_shards_pass": True}))
           print("METRIC_GEOMETRY_RESEARCH_PASS")
           PY

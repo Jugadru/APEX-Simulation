@@ -1865,3 +1865,90 @@ static func cutback_prediction(defender: Dictionary,attacker: Dictionary,target:
 			evidence["completed"]=bool(evidence.exit_gain_witness) and bool(sw.completed)
 	result["cutback"]=evidence
 	return result
+
+
+# Stage 29: observational wake model. No changes to the existing
+# feasible clocks, forces or speed limits. Parameters are assumptions.
+static func clock_curvature_at_station(clock: Dictionary,station: float) -> float:
+	if clock.is_empty() or not is_finite(station): return INF
+	var lap: float=clock.lap_m
+	if not is_finite(lap) or lap<=0.0: return INF
+	var stations: PackedFloat64Array=clock.stations
+	if stations.size()!=clock.curve.curves.size()*4+1: return INF
+	var s: float=fposmod(station,lap)
+	var i: int=_clock_index(stations,s)
+	var ds: float=stations[i+1]-stations[i]
+	if ds<=0.0: return INF
+	var u: float=(float(i%4)+clampf((s-stations[i])/ds,0.0,1.0))/4.0
+	var edge: Dictionary=clock.curve.curves[i/4]
+	return cubic_curvature_float64(edge.control,u)
+
+# Illustrative drag-power reduction, not a speed/acceleration bonus:
+# P_saved = 0.5*rho*CdA*v^3*relief. Fade to zero at wake boundaries.
+# Straightness, heading, longitudinal body gap and lateral alignment
+# must all qualify. No claim of CFD, real-car calibration or dirty air.
+static func wake_sample(defender: Dictionary,attacker: Dictionary,kd: float,ka: float) -> Dictionary:
+	if defender.is_empty() or attacker.is_empty() or not is_finite(kd) or not is_finite(ka): return {}
+	for p in [defender,attacker]:
+		for key in ["x","y","tx","ty","speed_mps"]:
+			if not p.has(key) or not is_finite(float(p[key])): return {}
+		if float(p.speed_mps)<0.0 or absf(float(p.tx)*float(p.tx)+float(p.ty)*float(p.ty)-1.0)>0.000001: return {}
+	var ax: float=defender.tx
+	var ay: float=defender.ty
+	var dx: float=float(defender.x)-float(attacker.x)
+	var dy: float=float(defender.y)-float(attacker.y)
+	var gap: float=dx*ax+dy*ay-_body_extent(defender,ax,ay)-_body_extent(attacker,ax,ay)
+	var lateral: float=absf(-dx*ay+dy*ax)
+	var alignment: float=ax*float(attacker.tx)+ay*float(attacker.ty)
+	var speed: float=attacker.speed_mps
+	var relief: float=0.0
+	if gap>3.0 and gap<30.0 and lateral<1.0 and alignment>=cos(deg_to_rad(5.0)) and maxf(absf(kd),absf(ka))<=0.002 and speed>=35.0:
+		var longitudinal_weight: float=clampf((gap-3.0)/5.0,0.0,1.0)*clampf((30.0-gap)/22.0,0.0,1.0)
+		var lateral_weight: float=1.0-lateral
+		relief=0.20*longitudinal_weight*lateral_weight
+	var power: float=0.5*1.225*1.0*speed*speed*speed*relief
+	if not is_finite(power): return {}
+	return {"eligible":relief>0.0,"body_gap_m":gap,"lateral_m":lateral,"drag_relief_fraction":relief,"potential_power_w":power}
+
+# Only compute opportunity after the entire existing duel passes the
+# numerical interval audit. Samples and trapezoidal energy are estimates,
+# not a continuous wake certificate or causal overtaking demonstration.
+static func slipstream_prediction(defender: Dictionary,attacker: Dictionary,defender_station: float,gap_m: float,horizon_s: float=8.0) -> Dictionary:
+	if not is_finite(gap_m) or gap_m<5.5: return {}
+	var result: Dictionary=predictive_duel(defender,attacker,defender_station,defender_station-gap_m,horizon_s)
+	if not bool(result.get("accepted",false)): return result
+	var td: float=station_clock_time(defender,defender_station)
+	var ta: float=station_clock_time(attacker,defender_station-gap_m)
+	var samples: int=0
+	var exposure: float=0.0
+	var energy: float=0.0
+	var peak: float=0.0
+	var peak_relief: float=0.0
+	var first: float=-1.0
+	var last: float=-1.0
+	var previous: float=0.0
+	var previous_power: float=0.0
+	var previous_eligible: bool=false
+	for i in range(int(ceil(horizon_s/0.1))+1):
+		var now: float=minf(float(i)*0.1,horizon_s)
+		var a: Dictionary=timed_pose(defender,td+now)
+		var b: Dictionary=timed_pose(attacker,ta+now)
+		if a.is_empty() or b.is_empty(): return {}
+		var sample: Dictionary=wake_sample(a,b,clock_curvature_at_station(defender,float(a.s)),clock_curvature_at_station(attacker,float(b.s)))
+		if sample.is_empty(): return {}
+		var eligible: bool=bool(sample.eligible) and float(b.s)<float(a.s)
+		var power: float=float(sample.potential_power_w) if eligible else 0.0
+		if eligible:
+			samples+=1
+			if first<0.0: first=now
+			last=now
+			peak=maxf(peak,power)
+			peak_relief=maxf(peak_relief,float(sample.drag_relief_fraction))
+		if i>0 and previous_eligible and eligible:
+			exposure+=now-previous
+			energy+=(previous_power+power)*0.5*(now-previous)
+		previous=now
+		previous_eligible=eligible
+		previous_power=power
+	result["slipstream"]={"eligible_samples":samples,"first_sample_s":first,"last_sample_s":last,"sampled_exposure_s":exposure,"potential_energy_j":energy,"peak_potential_power_w":peak,"peak_drag_relief_fraction":peak_relief,"physics_coupled":false,"completed_due_to_wake":false,"sporting_ready":false}
+	return result

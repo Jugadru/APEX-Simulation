@@ -1206,6 +1206,34 @@ func advanced_switchback_fixture() -> void:
 	check(var_to_bytes([loop,base])==frozen,"extended exit source immutable")
 	check(var_to_bytes(extended)==var_to_bytes(M.switchback_curve(loop,base,0.0,-1,true)),"extended exit deterministic")
 
+func slipstream_fixture() -> void:
+	var defender: Dictionary={"x":18.0,"y":0.0,"tx":1.0,"ty":0.0,"speed_mps":60.0}
+	var attacker: Dictionary={"x":0.0,"y":0.0,"tx":1.0,"ty":0.0,"speed_mps":60.0}
+	var frozen: PackedByteArray=var_to_bytes([defender,attacker])
+	var aligned: Dictionary=M.wake_sample(defender,attacker,0.0,0.0)
+	check(bool(aligned.get("eligible",false)) and float(aligned.get("potential_power_w",0.0))>0.0 and float(aligned.get("drag_relief_fraction",1.0))<=0.20,"aligned straight wake potential")
+	check(absf(float(aligned.potential_power_w)-0.5*1.225*60.0*60.0*60.0*float(aligned.drag_relief_fraction))<0.000001,"wake power follows drag equation")
+	check(not bool(M.wake_sample(attacker,defender,0.0,0.0).get("eligible",true)),"leader cannot draft follower")
+	check(not bool(M.wake_sample(defender,attacker,0.003,0.0).get("eligible",true)),"corner wake veto")
+	var offset: Dictionary=attacker.duplicate()
+	offset["y"]=1.1
+	check(not bool(M.wake_sample(defender,offset,0.0,0.0).get("eligible",true)),"lateral wake veto")
+	var far: Dictionary=attacker.duplicate()
+	far["x"]=-25.0
+	check(not bool(M.wake_sample(defender,far,0.0,0.0).get("eligible",true)),"distant wake veto")
+	var close: Dictionary=attacker.duplicate()
+	close["x"]=11.0
+	check(not bool(M.wake_sample(defender,close,0.0,0.0).get("eligible",true)),"too close wake veto")
+	var slow: Dictionary=attacker.duplicate()
+	slow["speed_mps"]=30.0
+	check(not bool(M.wake_sample(defender,slow,0.0,0.0).get("eligible",true)),"low speed wake veto")
+	var turned: Dictionary=attacker.duplicate()
+	turned["tx"]=0.0
+	turned["ty"]=1.0
+	check(not bool(M.wake_sample(defender,turned,0.0,0.0).get("eligible",true)),"heading wake veto")
+	check(var_to_bytes([defender,attacker])==frozen,"wake sample immutable")
+	check(var_to_bytes(aligned)==var_to_bytes(M.wake_sample(defender,attacker,0.0,0.0)),"wake sample deterministic")
+
 func cutback_fixture() -> void:
 	check(M.cutback_exit_evidence(0.5,2.0,3.0,8.0),"cutback synthetic exit gain positive control")
 	check(not M.cutback_exit_evidence(0.49,2.0,3.0,8.0),"cutback insufficient gain veto")
@@ -1333,6 +1361,17 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var inside_safety_vetoes: int=0
 	var inside_overlaps: int=0
 	var inside_completed: int=0
+	var wake_reports: Array=[]
+	var wake_attempts: int=0
+	var wake_accepted: int=0
+	var wake_geometric_vetoes: int=0
+	var wake_unresolved: int=0
+	var wake_predictions: int=0
+	var wake_safe: int=0
+	var wake_safety_vetoes: int=0
+	var wake_opportunities: int=0
+	var wake_exposure_predictions: int=0
+	var wake_baseline_passes: int=0
 	var cutback_reports: Array=[]
 	var cutback_attempts: int=0
 	var cutback_accepted: int=0
@@ -1540,6 +1579,8 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 		var outside_track: Dictionary={"code":code,"target_station_m":target,"inside_side":inside,"pair_accepted":false,"predictions":[]}
 		var dive_track: Dictionary={"code":code,"target_station_m":target,"inside_side":inside,"pair_accepted":false,"predictions":[]}
 		dive_attempts+=1
+		var wake_track: Dictionary={"code":code,"target_station_m":target,"pair_accepted":false,"predictions":[]}
+		wake_attempts+=1
 		outside_attempts+=1
 		inside_attempts+=1
 		for shift in [1.0,1.375,1.75]:
@@ -1642,6 +1683,31 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 							else:
 								outside_unresolved+=1
 							outside_track.predictions.append(outside_result)
+							wake_predictions+=1
+							var wake_result: Dictionary=M.slipstream_prediction(defender_clock,attacker_clock,target-60.0,gap)
+							var wake_base: Dictionary=wake_result.duplicate(true)
+							wake_base.erase("slipstream")
+							wake_base["condition"]=condition
+							wake_base["initial_gap_m"]=gap
+							wake_base["defender_shift_m"]=shift
+							check(wake_base==prediction,"wake diagnostic cannot change baseline prediction "+code)
+							wake_result["condition"]=condition
+							wake_result["initial_gap_m"]=gap
+							if bool(wake_result.get("accepted",false)):
+								wake_safe+=1
+								var wake: Dictionary=wake_result.get("slipstream",{})
+								check(not wake.is_empty() and not bool(wake.get("physics_coupled",true)) and not bool(wake.get("completed_due_to_wake",true)),"wake no causal claim "+code)
+								if not wake.is_empty():
+									check(float(wake.peak_drag_relief_fraction)>=0.0 and float(wake.peak_drag_relief_fraction)<=0.20 and float(wake.potential_energy_j)>=0.0 and float(wake.sampled_exposure_s)>=0.0 and float(wake.sampled_exposure_s)<=8.000001,"bounded wake diagnostic "+code)
+									if int(wake.eligible_samples)>0: wake_opportunities+=1
+									if float(wake.sampled_exposure_s)>0.0: wake_exposure_predictions+=1
+								if str(wake_result.outcome)=="projected_clearance": wake_baseline_passes+=1
+							elif str(wake_result.get("reason","")) in ["initial_body_margin_veto","body_margin_veto","clearance_not_certified"]:
+								wake_safety_vetoes+=1
+								check(not wake_result.has("slipstream"),"unsafe wake opportunity not claimed "+code)
+							else:
+								wake_unresolved+=1
+							wake_track.predictions.append(wake_result)
 			elif str(pair.get("reason","")) in ["source_tube_width","insufficient_projected_separation"]:
 				defense_vetoes+=1
 			else:
@@ -1652,6 +1718,8 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 					inside_track["pair_accepted"]=true
 					outside_accepted+=1
 					outside_track["pair_accepted"]=true
+					wake_accepted+=1
+					wake_track["pair_accepted"]=true
 					dive_accepted+=1
 					dive_track["pair_accepted"]=true
 				elif str(pair.get("reason","")) in ["source_tube_width","insufficient_projected_separation"]:
@@ -1659,15 +1727,19 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 					inside_track["reason"]=pair.reason
 					outside_geometric_vetoes+=1
 					outside_track["reason"]=pair.reason
+					wake_geometric_vetoes+=1
+					wake_track["reason"]=pair.reason
 					dive_geometric_vetoes+=1
 					dive_track["reason"]=pair.reason
 				else:
 					inside_unresolved+=1
 					outside_unresolved+=1
 					dive_unresolved+=1
+					wake_unresolved+=1
 			pairs.append(pair)
 		inside_reports.append(inside_track)
 		outside_reports.append(outside_track)
+		wake_reports.append(wake_track)
 		dive_reports.append(dive_track)
 		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"defensive pair inputs immutable "+code)
 		defense_reports.append({"code":code,"target_station_m":target,"inside_side":inside,"incumbent_id":selected.id,"pairs":pairs,"sporting_ready":false})
@@ -1797,6 +1869,9 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	_emit_lateral_report("METRIC_ADVANCED_SWITCHBACK_REPORT",{"count":advanced_reports.size(),"attempts":advanced_attempts,"accepted":advanced_accepted,"width_rejected":advanced_vetoes,"unresolved":advanced_unresolved,"predictions":advanced_predictions,"interval_certified":advanced_safe,"safety_vetoes":advanced_safety_vetoes,"cross_behind_witnesses":advanced_crossings,"exit_overlap_witnesses":advanced_overlaps,"completed_projected":advanced_completed,"matched_safe":advanced_matched,"gap_improved":advanced_gain,"gap_worsened":advanced_loss,"gap_equal":advanced_equal,"tracks":advanced_reports,"sporting_ready":false})
 	check(cutback_reports.size()==count and cutback_attempts==count,"complete cutback switchback matrix")
 	check(cutback_unresolved==0 and cutback_accepted+cutback_vetoes==cutback_attempts and cutback_predictions==cutback_accepted*4 and cutback_safe+cutback_safety_vetoes==cutback_predictions and cutback_matched==cutback_gain+cutback_loss+cutback_equal,"cutback matrix no unexplained outcomes")
+	check(wake_reports.size()==count and wake_attempts==count,"complete slipstream pair matrix")
+	check(wake_unresolved==0 and wake_accepted+wake_geometric_vetoes==wake_attempts and wake_predictions==wake_accepted*4 and wake_safe+wake_safety_vetoes==wake_predictions,"slipstream matrix no unexplained outcomes")
+	_emit_lateral_report("METRIC_SLIPSTREAM_REPORT",{"count":wake_reports.size(),"attempts":wake_attempts,"accepted":wake_accepted,"geometric_vetoes":wake_geometric_vetoes,"unresolved":wake_unresolved,"predictions":wake_predictions,"interval_certified":wake_safe,"safety_vetoes":wake_safety_vetoes,"wake_opportunities":wake_opportunities,"sampled_exposure_predictions":wake_exposure_predictions,"baseline_projected_clearances":wake_baseline_passes,"completed_due_to_wake":0,"physics_coupled":false,"tracks":wake_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_CUTBACK_REPORT",{"count":cutback_reports.size(),"attempts":cutback_attempts,"accepted":cutback_accepted,"width_rejected":cutback_vetoes,"unresolved":cutback_unresolved,"predictions":cutback_predictions,"interval_certified":cutback_safe,"safety_vetoes":cutback_safety_vetoes,"cross_behind_witnesses":cutback_crossings,"exit_overlap_witnesses":cutback_overlaps,"exit_gain_witnesses":cutback_exit_gains,"completed_projected":cutback_completed,"matched_safe":cutback_matched,"gap_improved":cutback_gain,"gap_worsened":cutback_loss,"gap_equal":cutback_equal,"tracks":cutback_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_SWITCHBACK_RESEARCH_REPORT",{"count":switch_reports.size(),"attempts":switch_attempts,"accepted":switch_accepted,"width_rejected":switch_vetoes,"unresolved":switch_unresolved,"predictions":switch_predictions,"interval_certified":switch_safe,"safety_vetoes":switch_safety_vetoes,"cross_behind_witnesses":switch_crossings,"completed_projected":switch_completed,"tracks":switch_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_PREDICTIVE_DUEL_REPORT",{"count":prediction_reports.size(),"attempts":prediction_attempts,"interval_certified":prediction_safe,"safety_vetoes":prediction_vetoes,"unresolved":prediction_unresolved,"projected_clearances":prediction_clearances,"tracks":prediction_reports,"approximate_arc_length_clock":true,"sporting_ready":false})
@@ -1874,6 +1949,7 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	slipstream_fixture()
 	cutback_fixture()
 	advanced_switchback_fixture()
 	divebomb_braking_fixture()
