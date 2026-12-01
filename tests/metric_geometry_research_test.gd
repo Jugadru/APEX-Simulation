@@ -1102,6 +1102,61 @@ func predictive_duel_fixture() -> void:
 	check(var_to_bytes([slow,fast])==frozen,"timed prediction immutable profiles")
 	check(var_to_bytes(pass_result)==var_to_bytes(M.predictive_duel(slow,fast,0.0,-8.0,2.0)),"deterministic timed prediction")
 
+
+func switchback_witness_fixture() -> void:
+	var events: Array=[
+		{"t_s":0.0,"outside":true,"inside":false,"rear":true,"rear_interval":false,"exit_overlap":false},
+		{"t_s":0.1,"outside":false,"inside":false,"rear":true,"rear_interval":true,"exit_overlap":false},
+		{"t_s":0.2,"outside":false,"inside":true,"rear":true,"rear_interval":true,"exit_overlap":false},
+		{"t_s":0.3,"outside":false,"inside":true,"rear":false,"rear_interval":false,"exit_overlap":true}]
+	var frozen: PackedByteArray=var_to_bytes(events)
+	check(bool(M.switchback_witness(events,true).get("completed",false)),"synthetic ordered witness classification positive control")
+	check(not bool(M.switchback_witness(events,false).get("completed",true)),"cross and overlap without full pass not complete")
+	var unsafe: Array=events.duplicate(true)
+	unsafe[1]["rear_interval"]=false
+	check(not bool(M.switchback_witness(unsafe,true).get("completed",true)),"unproven rear interval vetoes switchback witness")
+	var no_overlap: Array=events.duplicate(true)
+	no_overlap[3]["exit_overlap"]=false
+	check(not bool(M.switchback_witness(no_overlap,true).get("completed",true)),"missing exit overlap not a switchback")
+	check(var_to_bytes(events)==frozen,"switchback witness immutable")
+	var pts: Array[Vector2]=[]
+	for i in range(180):
+		var angle: float=TAU*float(i)/180.0
+		pts.append(Vector2(cos(angle),sin(angle))*100.0)
+	var loop: Dictionary=M.station_loop(pts)
+	var base: Dictionary=M.lateral_candidate(loop,"center",0.0)
+	var a: Dictionary=M.switchback_curve(loop,base,0.0,1)
+	var b: Dictionary=M.switchback_curve(loop,base,0.0,-1)
+	check(not a.is_empty() and not b.is_empty(),"switchback pulse geometry across seam")
+	if a.is_empty() or b.is_empty(): return
+	check(absf(float(a.offsets_m[0]))<0.0000001 and absf(float(b.offsets_m[0]))<0.0000001,"switchback curves cross at seam")
+	for i in range(pts.size()):
+		check(absf(float(a.offsets_m[i])+float(b.offsets_m[i]))<0.0000001,"opposing pulse symmetry")
+	var ja: Dictionary=M.cubic_join_audit(a)
+	var jb: Dictionary=M.cubic_join_audit(b)
+	check(not ja.is_empty() and not jb.is_empty() and float(ja.curvature_jump_per_m)<0.00001 and float(jb.curvature_jump_per_m)<0.00001,"switchback C2 continuity")
+
+func switchback_reference_pair(loop: Dictionary,incumbent: Dictionary,target: float,inside: int) -> Dictionary:
+	var a: Dictionary=M.switchback_curve(loop,incumbent,target,inside)
+	var b: Dictionary=M.switchback_curve(loop,incumbent,target,-inside)
+	if a.is_empty() or b.is_empty(): return {"accepted":false,"reason":"candidate_geometry"}
+	for curve in [a,b]:
+		var audit: Dictionary=M.evaluate_candidate_curve(loop,curve)
+		if not bool(audit.get("accepted",false)):
+			return {"accepted":false,"reason":audit.get("reason","invalid_candidate")}
+		if not bool(audit.resolution_ready): return {"accepted":false,"reason":"resolution"}
+	var predictions: Array=[]
+	for condition in ["dry","wet"]:
+		var ca: Dictionary=M.timed_candidate(loop,a,condition)
+		var cb: Dictionary=M.timed_candidate(loop,b,condition)
+		if ca.is_empty() or cb.is_empty(): return {"accepted":false,"reason":"clock"}
+		for gap in [8.0,15.0]:
+			var result: Dictionary=M.switchback_prediction(ca,cb,target,inside,gap)
+			result["condition"]=condition
+			result["initial_gap_m"]=gap
+			predictions.append(result)
+	return {"accepted":true,"predictions":predictions}
+
 # Partial reports are deliberately distinct from full-matrix CI markers.
 func _emit_lateral_report(kind: String, report: Dictionary) -> void:
 	var shard: String=OS.get_environment("APEX_METRIC_RESEARCH_SHARD")
@@ -1147,6 +1202,16 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var unresolved: int=0
 	var selected_dry: int=0
 	var selected_wet: int=0
+	var switch_reports: Array=[]
+	var switch_attempts: int=0
+	var switch_accepted: int=0
+	var switch_vetoes: int=0
+	var switch_unresolved: int=0
+	var switch_predictions: int=0
+	var switch_safe: int=0
+	var switch_safety_vetoes: int=0
+	var switch_crossings: int=0
+	var switch_completed: int=0
 	var prediction_reports: Array=[]
 	var prediction_attempts: int=0
 	var prediction_safe: int=0
@@ -1350,6 +1415,30 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"defensive pair inputs immutable "+code)
 		defense_reports.append({"code":code,"target_station_m":target,"inside_side":inside,"incumbent_id":selected.id,"pairs":pairs,"sporting_ready":false})
 		prediction_reports.append({"code":code,"target_station_m":target,"predictions":predictions})
+		var switch_result: Dictionary=switchback_reference_pair(loop,incumbent,target,inside)
+		switch_attempts+=1
+		if bool(switch_result.get("accepted",false)):
+			switch_accepted+=1
+			for prediction in switch_result.predictions:
+				switch_predictions+=1
+				if bool(prediction.get("accepted",false)):
+					switch_safe+=1
+					var witness: Dictionary=prediction.get("switchback",{})
+					check(not witness.is_empty(),"switchback witness available "+code)
+					if bool(witness.get("cross_behind",false)): switch_crossings+=1
+					if bool(witness.get("completed",false)):
+						check(str(prediction.outcome)=="projected_clearance" and bool(witness.exit_overlap) and bool(witness.cross_behind),"switchback complete requires full causal witness "+code)
+						switch_completed+=1
+				elif str(prediction.get("reason","")) in ["initial_body_margin_veto","body_margin_veto","clearance_not_certified"]:
+					switch_safety_vetoes+=1
+				else:
+					switch_unresolved+=1
+		elif str(switch_result.get("reason",""))=="source_tube_width":
+			switch_vetoes+=1
+		else:
+			switch_unresolved+=1
+		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"switchback source immutable "+code)
+		switch_reports.append({"code":code,"target_station_m":target,"pair":switch_result})
 	check(reports.size()==count and attempts==count*5,"complete lateral candidate matrix")
 	check(unresolved==0 and accepted+rejected==attempts,"candidate matrix no unexplained failures or unresolved convergence")
 	check(phase_reports.size()==count and phase_attempts==count*4,"complete phase candidate matrix")
@@ -1362,6 +1451,9 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	check(defense_unresolved==0 and defense_accepted+defense_vetoes==defense_attempts,"defensive matrix no unexplained failures or unresolved convergence")
 	check(prediction_reports.size()==count and prediction_attempts==defense_accepted*4,"complete timed duel matrix for every accepted pair")
 	check(prediction_unresolved==0 and prediction_safe+prediction_vetoes==prediction_attempts,"prediction matrix no unexplained failures")
+	check(switch_reports.size()==count and switch_attempts==count,"complete switchback pair matrix")
+	check(switch_unresolved==0 and switch_accepted+switch_vetoes==switch_attempts and switch_predictions==switch_accepted*4 and switch_safe+switch_safety_vetoes==switch_predictions,"switchback matrix no unexplained outcomes")
+	_emit_lateral_report("METRIC_SWITCHBACK_RESEARCH_REPORT",{"count":switch_reports.size(),"attempts":switch_attempts,"accepted":switch_accepted,"width_rejected":switch_vetoes,"unresolved":switch_unresolved,"predictions":switch_predictions,"interval_certified":switch_safe,"safety_vetoes":switch_safety_vetoes,"cross_behind_witnesses":switch_crossings,"completed_projected":switch_completed,"tracks":switch_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_PREDICTIVE_DUEL_REPORT",{"count":prediction_reports.size(),"attempts":prediction_attempts,"interval_certified":prediction_safe,"safety_vetoes":prediction_vetoes,"unresolved":prediction_unresolved,"projected_clearances":prediction_clearances,"tracks":prediction_reports,"approximate_arc_length_clock":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_DEFENSIVE_PAIR_REPORT",{"count":defense_reports.size(),"attempts":defense_attempts,"accepted":defense_accepted,"geometric_vetoes":defense_vetoes,"unresolved":defense_unresolved,"tracks":defense_reports,"same_station_only":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_OFFENSIVE_CORRIDOR_REPORT",{"count":attack_reports.size(),"attempts":attack_attempts,"accepted":attack_accepted,"geometric_vetoes":attack_vetoes,"unresolved":attack_unresolved,"tracks":attack_reports,"same_station_only":true,"sporting_ready":false})
@@ -1437,6 +1529,7 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	switchback_witness_fixture()
 	predictive_duel_fixture()
 	defensive_pair_fixture()
 	offensive_corridor_fixture()

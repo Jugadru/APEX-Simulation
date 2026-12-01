@@ -98,6 +98,7 @@ jobs:
               "METRIC_OFFENSIVE_CORRIDOR_REPORT": (2, "accepted", "geometric_vetoes"),
               "METRIC_DEFENSIVE_PAIR_REPORT": (3, "accepted", "geometric_vetoes"),
               "METRIC_PREDICTIVE_DUEL_REPORT": (None, "interval_certified", "safety_vetoes"),
+              "METRIC_SWITCHBACK_RESEARCH_REPORT": (1, "accepted", "width_rejected"),
           }
           combined = {}
           timings = {}
@@ -130,6 +131,11 @@ jobs:
                       assert report["attempts"] == reports["METRIC_DEFENSIVE_PAIR_REPORT"]["accepted"] * 4
                       assert sum(len(track["predictions"]) for track in report["tracks"]) == report["attempts"]
                       assert 0 <= report["projected_clearances"] <= report["interval_certified"]
+                  if name == "METRIC_SWITCHBACK_RESEARCH_REPORT":
+                      assert report["predictions"] == report["accepted"] * 4
+                      assert report["predictions"] == report["interval_certified"] + report["safety_vetoes"]
+                      assert 0 <= report["completed_projected"] <= report["cross_behind_witnesses"] <= report["interval_certified"]
+                      assert sum(len(track["pair"].get("predictions", [])) for track in report["tracks"]) == report["predictions"]
                   if name not in combined:
                       combined[name] = dict(report)
                   else:

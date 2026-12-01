@@ -1564,3 +1564,117 @@ static func predictive_duel(defender: Dictionary, attacker: Dictionary, defender
 	var clearance: float=(float(b.x)-float(a.x))*ax+(float(b.y)-float(a.y))*ay-_body_extent(a,ax,ay)-_body_extent(b,ax,ay)-0.5
 	var passed: bool=initial_gap<=-5.5 and final_gap>=5.5 and clearance>0.0
 	return {"accepted":true,"outcome":"projected_clearance" if passed else "no_clearance","initial_relative_m":initial_gap,"final_relative_m":final_gap,"forward_body_clearance_m":clearance,"minimum_margin_lower_m":min_margin,"certified_intervals":intervals,"horizon_s":horizon_s,"sporting_ready":false}
+
+# Stage 23: opposing entry/exit pulses, with crossing at the nominal
+# source station. This is a predefined laboratory path pair, not a
+# driver decision or induced mistake. Both cars retain the same limits.
+static func switchback_curve(loop: Dictionary, incumbent: Dictionary, center: float, side: int) -> Dictionary:
+	if loop.is_empty() or incumbent.is_empty() or not side in [-1,1] or not is_finite(center): return {}
+	var n: int=loop.points_m.size()
+	if incumbent.curves.size()!=n: return {}
+	var offsets: PackedFloat64Array=incumbent.get("offsets_m",PackedFloat64Array())
+	if not offsets.is_empty() and offsets.size()!=n: return {}
+	var points: Array[Vector2]=[]
+	var shifted: PackedFloat64Array=PackedFloat64Array()
+	for i in range(n):
+		var station: float=loop.stations_m[i]
+		var entry: float=attack_pulse(station,center-40.0,float(loop.length_m))
+		var exit: float=attack_pulse(station,center+40.0,float(loop.length_m))
+		var frame: Dictionary=station_frame(loop,station,30.0)
+		if entry<0.0 or exit<0.0 or frame.is_empty(): return {}
+		var offset: float=(0.0 if offsets.is_empty() else offsets[i])+float(side)*1.375*(entry-exit)
+		if not is_finite(offset) or 1.0-float(frame.curvature)*offset<=0.0: return {}
+		var p: Vector2=loop.points_m[i]
+		var normal: Vector2=frame.normal
+		points.append(p+normal*offset)
+		shifted.append(offset)
+	var result: Dictionary=periodic_c2_centerline({"points_m":points,"stations_m":loop.stations_m,"length_m":loop.length_m})
+	if result.is_empty(): return {}
+	result["offsets_m"]=shifted
+	return result
+
+static func _rear_projection(a: Dictionary,b: Dictionary) -> float:
+	var ax: float=a.tx
+	var ay: float=a.ty
+	return (float(a.x)-float(b.x))*ax+(float(a.y)-float(b.y))*ay-_body_extent(a,ax,ay)-_body_extent(b,ax,ay)-0.5
+
+# Bound rear projection over the whole witness interval, including the
+# rotation of the defender's longitudinal axis. Fail closed on ambiguity.
+static func _rear_interval(a: Dictionary,b: Dictionary,ta: float,tb: float,lo: float,hi: float,depth: int=0) -> bool:
+	var mid: float=(lo+hi)*0.5
+	var pa: Dictionary=timed_pose(a,ta+mid)
+	var pb: Dictionary=timed_pose(b,tb+mid)
+	if pa.is_empty() or pb.is_empty(): return false
+	var gap: float=_rear_projection(pa,pb)
+	if not is_finite(gap) or gap<=0.0: return false
+	var dx: float=float(pa.x)-float(pb.x)
+	var dy: float=float(pa.y)-float(pb.y)
+	var distance: float=sqrt(dx*dx+dy*dy)
+	var half: float=(hi-lo)*0.5
+	var movement: float=(float(a.motion_upper_mps)+float(b.motion_upper_mps))*half
+	var allowance: float=movement+distance*float(a.turn_upper_radps)*half+3.5*(float(a.turn_upper_radps)+float(b.turn_upper_radps))*half+0.001
+	if gap>allowance: return true
+	if depth>=8: return false
+	return _rear_interval(a,b,ta,tb,lo,mid,depth+1) and _rear_interval(a,b,ta,tb,mid,hi,depth+1)
+
+# Ordered witness classifier, separate from the continuous collision
+# audit. A crossing requires an outside-to-inside sign change while
+# fully behind throughout the intervening interval; then an exit overlap.
+# A side change alone cannot count as a completed pass.
+static func switchback_witness(events: Array, projected_clearance: bool) -> Dictionary:
+	var stage: int=0
+	var previous: float=-INF
+	var crossing: float=-1.0
+	var overlap: float=-1.0
+	for event in events:
+		var now: float=float(event.t_s)
+		if not is_finite(now) or now<=previous: return {}
+		previous=now
+		if stage==1:
+			if not bool(event.rear) or not bool(event.rear_interval):
+				stage=0
+			elif bool(event.inside):
+				stage=2
+				crossing=now
+		if stage>=2 and bool(event.outside):
+			stage=0
+			crossing=-1.0
+			overlap=-1.0
+		if stage==0 and bool(event.outside) and bool(event.rear):
+			stage=1
+		if stage==2 and bool(event.exit_overlap) and now>crossing:
+			stage=3
+			overlap=now
+	return {"cross_behind":stage>=2,"exit_overlap":stage>=3,"crossing_witness_s":crossing,"overlap_witness_s":overlap,"completed":stage>=3 and projected_clearance,"sporting_ready":false}
+
+static func switchback_prediction(defender: Dictionary, attacker: Dictionary, target: float, inside_side: int, gap_m: float, horizon_s: float=8.0) -> Dictionary:
+	if not inside_side in [-1,1] or not is_finite(target) or not is_finite(gap_m) or gap_m<5.5: return {}
+	var ds: float=target-60.0
+	var ats: float=ds-gap_m
+	var result: Dictionary=predictive_duel(defender,attacker,ds,ats,horizon_s)
+	if not bool(result.get("accepted",false)): return result
+	var ta: float=station_clock_time(defender,ds)
+	var tb: float=station_clock_time(attacker,ats)
+	var events: Array=[]
+	var previous: float=0.0
+	for i in range(int(ceil(horizon_s/0.1))+1):
+		var now: float=minf(float(i)*0.1,horizon_s)
+		var a: Dictionary=timed_pose(defender,ta+now)
+		var b: Dictionary=timed_pose(attacker,tb+now)
+		if a.is_empty() or b.is_empty(): return {}
+		var dx: float=float(b.x)-float(a.x)
+		var dy: float=float(b.y)-float(a.y)
+		var lateral: float=float(inside_side)*(-float(a.ty)*dx+float(a.tx)*dy)
+		var along: float=dx*float(a.tx)+dy*float(a.ty)
+		var extent: float=_body_extent(a,float(a.tx),float(a.ty))+_body_extent(b,float(a.tx),float(a.ty))
+		var in_zone: bool=float(b.s)>=target-80.0 and float(b.s)<=target+80.0
+		var rear: bool=_rear_projection(a,b)>0.0 and float(b.s)<float(a.s)
+		var rear_interval: bool=false
+		if i>0 and rear and bool(events[-1].rear):
+			rear_interval=_rear_interval(defender,attacker,ta,tb,previous,now)
+		events.append({"t_s":now,"outside":in_zone and lateral<=-0.5,"inside":in_zone and lateral>=0.5,"rear":rear,"rear_interval":rear_interval,"exit_overlap":in_zone and float(b.s)>=target and lateral>=0.5 and absf(along)<=extent})
+		previous=now
+	var witness: Dictionary=switchback_witness(events,str(result.outcome)=="projected_clearance")
+	if witness.is_empty(): return {}
+	result["switchback"]=witness
+	return result
