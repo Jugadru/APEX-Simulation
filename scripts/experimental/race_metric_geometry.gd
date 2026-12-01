@@ -409,3 +409,48 @@ static func aligned_edges(source: Dictionary, fit: Dictionary, reference_fractio
 	var u: float=fposmod(float(fit.source_start_fraction)+(-reference_fraction if bool(fit.reversed) else reference_fraction),1.0)
 	var edges: Vector2=edges_at(source.edges,u*float(source.length_m))
 	return Vector2(edges.y,edges.x) if bool(fit.reversed) else edges
+
+# Import an explicitly identified geographical reference. A local tangent
+# equirectangular projection is adequate for this research comparison, not
+# survey or altitude data. Do not stretch to the season lap length.
+static func import_geojson_reference(raw: String, expected_id: String, expected_location: String, declared_m: float, provenance: String) -> Dictionary:
+	if expected_id.is_empty() or expected_location.is_empty() or provenance.is_empty() or not is_finite(declared_m) or declared_m<=0.0: return {}
+	var root = JSON.parse_string(raw)
+	if not root is Dictionary or str(root.get("type",""))!="FeatureCollection": return {}
+	var features = root.get("features",[])
+	if not features is Array or features.size()!=1 or not features[0] is Dictionary: return {}
+	var feature: Dictionary=features[0]
+	var props: Dictionary=feature.get("properties",{})
+	if str(props.get("id",""))!=expected_id or str(props.get("Location",""))!=expected_location: return {}
+	var geometry: Dictionary=feature.get("geometry",{})
+	if str(geometry.get("type",""))!="LineString": return {}
+	var coords: Array=geometry.get("coordinates",[])
+	if coords.size()<5: return {}
+	var origin: Vector2=Vector2.ZERO
+	# Store geographic origin as scalar doubles to avoid float32 subtraction.
+	var lon0: float=0.0
+	var lat0: float=0.0
+	var points: Array[Vector2]=[]
+	for i in range(coords.size()):
+		var c=coords[i]
+		if not c is Array or c.size()!=2: return {}
+		if not (c[0] is float or c[0] is int) or not (c[1] is float or c[1] is int): return {}
+		var lon: float=float(c[0])
+		var lat: float=float(c[1])
+		if not is_finite(lon) or not is_finite(lat) or absf(lon)>180.0 or absf(lat)>=89.0: return {}
+		if i==0:
+			lon0=lon
+			lat0=lat
+		var dx: float=deg_to_rad(lon-lon0)*6371008.8*cos(deg_to_rad(lat0))
+		var dy: float=deg_to_rad(lat-lat0)*6371008.8
+		if absf(dx)>20000.0 or absf(dy)>20000.0: return {}
+		points.append(origin+Vector2(dx,dy))
+	if points[0].distance_to(points[-1])>10.0: return {}
+	if points[0].distance_to(points[-1])<0.0001: points.pop_back()
+	if points.size()<4: return {}
+	var total: float=0.0
+	for i in range(points.size()):
+		var segment: float=points[i].distance_to(points[(i+1)%points.size()])
+		if not is_finite(segment) or segment<=0.0: return {}
+		total+=segment
+	return {"points_m":points,"length_m":total,"declared_length_m":declared_m,"source_id":expected_id,"location":expected_location,"name":str(props.get("Name","")),"source":provenance,"width_status":"unknown","historical_layout_verified":false,"sporting_ready":false}

@@ -157,6 +157,43 @@ func alignment_fixture() -> void:
 	check(M.aligned_edges(src,{"source_start_fraction":0.25,"reversed":true},0.0).is_equal_approx(Vector2(5,7)),"reversed direction swaps source edges")
 	check(M.aligned_edges(src,{"source_start_fraction":0.25,"reversed":true},0.25).is_equal_approx(Vector2(4,6)),"reversed alignment maps progress")
 
+
+func identity_fixture() -> void:
+	var raw: String=JSON.stringify({"type":"FeatureCollection","features":[{"properties":{"id":"lab","Location":"Lab","Name":"Test"},"geometry":{"type":"LineString","coordinates":[[0.0,0.0],[0.001,0.0],[0.001,0.001],[0.0,0.001],[0.0,0.0]]}}]})
+	var p: Dictionary=M.import_geojson_reference(raw,"lab","Lab",445.0,"synthetic")
+	check(not p.is_empty(),"identified geographic loop imported")
+	if not p.is_empty(): check(absf(float(p.length_m)-444.78)<0.1 and not bool(p.sporting_ready),"projection preserves metric distance without sporting activation")
+	check(M.import_geojson_reference(raw,"wrong","Lab",445.0,"synthetic").is_empty(),"wrong circuit identity rejected")
+	check(M.import_geojson_reference(raw,"lab","Wrong city",445.0,"synthetic").is_empty(),"wrong location rejected")
+
+func brazil_identity_fixture(directory: String, manifest: Dictionary, references: Dictionary) -> void:
+	var audit: Dictionary=manifest.geojson_identity_audit
+	var geo: Dictionary={}
+	for row in audit.references:
+		var path: String=directory.path_join(str(row.file))
+		check(FileAccess.file_exists(path),"pinned geographical source "+str(row.id))
+		if not FileAccess.file_exists(path): continue
+		var raw: String=FileAccess.get_file_as_string(path)
+		var p: Dictionary=M.import_geojson_reference(raw,str(row.id),str(row.location),float(row.declared_m),str(audit.source)+"@"+str(audit.commit))
+		check(not p.is_empty(),"geographic identity verified "+str(row.id))
+		if not p.is_empty(): geo[str(row.id)]=p
+	if not geo.has("br-1940") or not geo.has("br-1977"): return
+	var source: Dictionary=M.import_metric_csv(FileAccess.get_file_as_string(directory.path_join("SaoPaulo.csv")),4309.0,"pinned TUM reference")
+	check(not source.is_empty(),"Interlagos independent metric reference")
+	if source.is_empty(): return
+	var correct: Dictionary=M.alignment(geo["br-1940"].points_m,source.points_m)
+	var wrong: Dictionary=M.alignment(geo["br-1977"].points_m,source.points_m)
+	var legacy: Dictionary=M.alignment(references["BRA"].points_m,source.points_m)
+	var legacy_wrong: Dictionary=M.alignment(references["BRA"].points_m,geo["br-1977"].points_m)
+	check(not correct.is_empty() and not wrong.is_empty() and not legacy.is_empty() and not legacy_wrong.is_empty(),"four Brazil identity comparisons")
+	if correct.is_empty() or wrong.is_empty() or legacy.is_empty() or legacy_wrong.is_empty(): return
+	# New research fixture thresholds, not modified sporting requirements.
+	check(float(correct.best.normalized_rms)<0.03,"correct independent Interlagos shapes agree")
+	check(float(wrong.best.normalized_rms)>0.3,"Jacarepagua is distinct from Interlagos")
+	check(float(legacy.best.normalized_rms)>0.3 and float(legacy_wrong.best.normalized_rms)<0.2,"legacy Brazil shape matches wrong circuit, not Interlagos")
+	check(str(references["BRA"].source_id)=="br-1977" and not bool(geo["br-1940"].sporting_ready),"legacy untouched, corrected research reference not promoted")
+	print("METRIC_BRA_IDENTITY_REPORT ",JSON.stringify({"legacy_id":references["BRA"].source_id,"correct_id":geo["br-1940"].source_id,"correct_name":geo["br-1940"].name,"correct_length_m":geo["br-1940"].length_m,"correct_rms":correct.best.normalized_rms,"wrong_rms":wrong.best.normalized_rms,"legacy_rms":legacy.best.normalized_rms,"legacy_to_wrong_rms":legacy_wrong.best.normalized_rms,"sporting_ready":false}))
+
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
 	var p: Dictionary=M.import_metric_csv(sample,400.0,"synthetic CSV")
@@ -177,6 +214,7 @@ func external_geometry_fixture() -> void:
 	var manifest: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/research/metric_source_manifest.json"))
 	var season: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
 	var references: Dictionary=M.calendar_profiles(season.tracks)
+	brazil_identity_fixture(directory,manifest,references)
 	var alignments: Array=[]
 	var reports: Array=[]
 	for row in manifest.tracks:
@@ -205,6 +243,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	identity_fixture()
 	alignment_fixture()
 	external_geometry_fixture()
 	corridor_fixture()

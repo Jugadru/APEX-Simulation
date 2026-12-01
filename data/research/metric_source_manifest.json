@@ -116,5 +116,28 @@
       "declared_m": 4309,
       "rows": 862
     }
-  ]
+  ],
+  "geojson_identity_audit": {
+    "source": "https://github.com/bacinger/f1-circuits",
+    "commit": "fda4a2f74728fa033c81ba8d3b628966a4a095d2",
+    "license": "MIT; existing attribution data/LICENSE-f1-circuits-MIT.txt",
+    "references": [
+      {
+        "file": "br-1940.geojson",
+        "blob_sha": "8a4c39663393646f983b4987ec71fecf7b26b1b0",
+        "id": "br-1940",
+        "location": "São Paulo",
+        "declared_m": 4309,
+        "role": "correct_circuit_research_reference"
+      },
+      {
+        "file": "br-1977.geojson",
+        "blob_sha": "ec59eae48feadc9caca6ad3b2048212c8c372004",
+        "id": "br-1977",
+        "location": "Jacarepaguá",
+        "declared_m": 5031,
+        "role": "incorrect_legacy_source_negative_control"
+      }
+    ]
+  }
 }
