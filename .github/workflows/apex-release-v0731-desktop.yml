@@ -1,9 +1,12 @@
 name: APEX - Release oficial v0.7.3.1 desktop
 
-# One-shot release, explicitly authorized. Never execute on PR events.
+# Publish only from main after the release PR is integrated.
+# The checkout below remains pinned to the already-approved sporting snapshot.
 on:
   push:
-    branches: [release/v0.7.3.1-desktop]
+    branches: [main]
+    paths:
+      - '.github/workflows/apex-release-v0731-desktop.yml'
   workflow_dispatch:
 
 permissions:
@@ -15,7 +18,7 @@ concurrency:
 
 jobs:
   export-pc:
-    if: ${{ github.repository == 'Jugadru/APEX-Simulation' && github.ref == 'refs/heads/release/v0.7.3.1-desktop' }}
+    if: ${{ github.repository == 'Jugadru/APEX-Simulation' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
     name: Exportar desktop Godot 4.7.2
@@ -217,18 +220,29 @@ jobs:
           test "$(cat dist/SOURCE_COMMIT.txt)" = "$sha"
           test "$(git rev-parse HEAD)" = "$sha"
           (cd dist && sha256sum -c SHA256SUMS.txt)
-          # Never replace an existing tag or release. Distinguish absence
-          # from permission/network failures; abort on unexpected response.
+          # Never overwrite an existing release or retarget a tag.
+          # A correct pre-existing lightweight tag is safe for a retry.
           python3 - <<'PY'
           import json, os, urllib.request, urllib.error
-          for suffix in ("releases/tags/v0.7.3.1", "git/ref/tags/v0.7.3.1"):
-              req = urllib.request.Request("https://api.github.com/repos/Jugadru/APEX-Simulation/" + suffix, headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "User-Agent": "APEX-release-ci"})
+          base = "https://api.github.com/repos/Jugadru/APEX-Simulation/"
+          headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "User-Agent": "APEX-release-ci"}
+          def get(suffix):
               try:
-                  with urllib.request.urlopen(req, timeout=30) as response:
-                      raise SystemExit("Existing resource; refusing overwrite: " + suffix)
+                  with urllib.request.urlopen(urllib.request.Request(base + suffix, headers=headers), timeout=30) as response:
+                      return json.load(response)
               except urllib.error.HTTPError as exc:
                   if exc.code != 404:
                       raise
+                  return None
+          assert get("releases/tags/v0.7.3.1") is None, "Existing release; refusing overwrite"
+          tag = get("git/ref/tags/v0.7.3.1")
+          expected = "e15efce341fb417a499a97a4d7eba77891f6f152"
+          if tag is None:
+              body = json.dumps({"ref": "refs/tags/v0.7.3.1", "sha": expected}).encode()
+              req = urllib.request.Request(base + "git/refs", headers={**headers, "Content-Type": "application/json"}, data=body, method="POST")
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  tag = json.load(response)
+          assert tag["object"]["type"] == "commit" and tag["object"]["sha"] == expected, "Wrong tag target; refusing publication"
           PY
           cat > release-notes.md <<'EOF'
           ## APEX Motorsport Manager v0.7.3.1 — Braking Intelligence
@@ -241,7 +255,7 @@ jobs:
           
           Promoção oficial: PR #206; FAST pós-promoção 46202405024 PASS. Base integrada 048 com padrão 047: FAST 46273343071 PASS.
           EOF
-          gh release create "$tag" --target "$sha" --title "APEX v0.7.3.1 — Braking Intelligence" --notes-file release-notes.md --draft dist/*.zip dist/manifest.json dist/SHA256SUMS.txt dist/SOURCE_COMMIT.txt
+          gh release create "$tag" --verify-tag --title "APEX v0.7.3.1 — Braking Intelligence" --notes-file release-notes.md --draft dist/*.zip dist/manifest.json dist/SHA256SUMS.txt dist/SOURCE_COMMIT.txt
           # Inspect the draft and its assets before making it public.
           gh release view "$tag" --json isDraft,assets,tagName > release-verification.json
           python3 - <<'PY'
