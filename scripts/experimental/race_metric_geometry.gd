@@ -1568,7 +1568,18 @@ static func predictive_duel(defender: Dictionary, attacker: Dictionary, defender
 # Stage 23: opposing entry/exit pulses, with crossing at the nominal
 # source station. This is a predefined laboratory path pair, not a
 # driver decision or induced mistake. Both cars retain the same limits.
-static func switchback_curve(loop: Dictionary, incumbent: Dictionary, center: float, side: int) -> Dictionary:
+# Stage 27: retain the original pulse up to +60m; extend its flat
+# exit support by 40m, then use the identical quintic taper.
+static func extended_switchback_exit(s: float, center: float, lap: float) -> float:
+	if not is_finite(s) or not is_finite(center) or not is_finite(lap) or lap<=280.0: return -1.0
+	var relative: float=fposmod(s-center+lap*0.5,lap)-lap*0.5
+	if relative<=60.0: return attack_pulse(s,center+40.0,lap)
+	if relative<=100.0: return 1.0
+	if relative>=140.0: return 0.0
+	var u: float=(140.0-relative)/40.0
+	return u*u*u*(10.0+u*(-15.0+6.0*u))
+
+static func switchback_curve(loop: Dictionary, incumbent: Dictionary, center: float, side: int, extended_exit: bool=false) -> Dictionary:
 	if loop.is_empty() or incumbent.is_empty() or not side in [-1,1] or not is_finite(center): return {}
 	var n: int=loop.points_m.size()
 	if incumbent.curves.size()!=n: return {}
@@ -1580,6 +1591,8 @@ static func switchback_curve(loop: Dictionary, incumbent: Dictionary, center: fl
 		var station: float=loop.stations_m[i]
 		var entry: float=attack_pulse(station,center-40.0,float(loop.length_m))
 		var exit: float=attack_pulse(station,center+40.0,float(loop.length_m))
+		if extended_exit:
+			exit=extended_switchback_exit(station,center,float(loop.length_m))
 		var frame: Dictionary=station_frame(loop,station,30.0)
 		if entry<0.0 or exit<0.0 or frame.is_empty(): return {}
 		var offset: float=(0.0 if offsets.is_empty() else offsets[i])+float(side)*1.375*(entry-exit)

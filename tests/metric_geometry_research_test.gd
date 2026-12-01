@@ -1174,9 +1174,41 @@ func switchback_witness_fixture() -> void:
 	var jb: Dictionary=M.cubic_join_audit(b)
 	check(not ja.is_empty() and not jb.is_empty() and float(ja.curvature_jump_per_m)<0.00001 and float(jb.curvature_jump_per_m)<0.00001,"switchback C2 continuity")
 
-func switchback_reference_pair(loop: Dictionary,incumbent: Dictionary,target: float,inside: int) -> Dictionary:
+func advanced_switchback_fixture() -> void:
+	var lap: float=600.0
+	for station in [-100.0,-20.0,0.0,20.0,60.0]:
+		check(absf(M.extended_switchback_exit(station,0.0,lap)-M.attack_pulse(station,40.0,lap))<0.000000001,"extended exit preserves approach pulse")
+	check(M.extended_switchback_exit(80.0,0.0,lap)==1.0 and M.extended_switchback_exit(100.0,0.0,lap)==1.0,"extended exit holds corridor")
+	check(absf(M.extended_switchback_exit(120.0,0.0,lap)-0.5)<0.000000001 and M.extended_switchback_exit(140.0,0.0,lap)==0.0,"extended exit smooth return")
+	check(M.extended_switchback_exit(680.0,0.0,lap)==1.0 and M.extended_switchback_exit(-520.0,0.0,lap)==1.0,"extended exit periodic seam")
+	check(M.extended_switchback_exit(0.0,0.0,200.0)<0.0,"short loop rejected")
+	var pts: Array[Vector2]=[]
+	for i in range(180):
+		var angle: float=TAU*float(i)/180.0
+		pts.append(Vector2(cos(angle),sin(angle))*100.0)
+	var loop: Dictionary=M.station_loop(pts)
+	var base: Dictionary=M.lateral_candidate(loop,"center",0.0)
+	var frozen: PackedByteArray=var_to_bytes([loop,base])
+	var original: Dictionary=M.switchback_curve(loop,base,0.0,-1)
+	var extended: Dictionary=M.switchback_curve(loop,base,0.0,-1,true)
+	check(not original.is_empty() and not extended.is_empty(),"extended candidate geometry")
+	if original.is_empty() or extended.is_empty(): return
+	var changed: int=0
+	for i in range(pts.size()):
+		var station: float=loop.stations_m[i]
+		if station<=60.0 or station>=140.0:
+			check(absf(float(original.offsets_m[i])-float(extended.offsets_m[i]))<0.000000001,"unchanged source knots outside exit extension")
+		elif absf(float(original.offsets_m[i])-float(extended.offsets_m[i]))>0.000001:
+			changed+=1
+	check(changed>0,"extended exit actually changes source geometry")
+	var joins: Dictionary=M.cubic_join_audit(extended)
+	check(not joins.is_empty() and float(joins.curvature_jump_per_m)<0.00001,"extended exit C2 continuity")
+	check(var_to_bytes([loop,base])==frozen,"extended exit source immutable")
+	check(var_to_bytes(extended)==var_to_bytes(M.switchback_curve(loop,base,0.0,-1,true)),"extended exit deterministic")
+
+func switchback_reference_pair(loop: Dictionary,incumbent: Dictionary,target: float,inside: int,extended_exit: bool=false) -> Dictionary:
 	var a: Dictionary=M.switchback_curve(loop,incumbent,target,inside)
-	var b: Dictionary=M.switchback_curve(loop,incumbent,target,-inside)
+	var b: Dictionary=M.switchback_curve(loop,incumbent,target,-inside,extended_exit)
 	if a.is_empty() or b.is_empty(): return {"accepted":false,"reason":"candidate_geometry"}
 	for curve in [a,b]:
 		var audit: Dictionary=M.evaluate_candidate_curve(loop,curve)
@@ -1272,6 +1304,21 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var inside_safety_vetoes: int=0
 	var inside_overlaps: int=0
 	var inside_completed: int=0
+	var advanced_reports: Array=[]
+	var advanced_attempts: int=0
+	var advanced_accepted: int=0
+	var advanced_vetoes: int=0
+	var advanced_unresolved: int=0
+	var advanced_predictions: int=0
+	var advanced_safe: int=0
+	var advanced_safety_vetoes: int=0
+	var advanced_crossings: int=0
+	var advanced_overlaps: int=0
+	var advanced_completed: int=0
+	var advanced_matched: int=0
+	var advanced_gain: int=0
+	var advanced_loss: int=0
+	var advanced_equal: int=0
 	var switch_reports: Array=[]
 	var switch_attempts: int=0
 	var switch_accepted: int=0
@@ -1604,6 +1651,41 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 			switch_unresolved+=1
 		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"switchback source immutable "+code)
 		switch_reports.append({"code":code,"target_station_m":target,"pair":switch_result})
+		var advanced: Dictionary=switchback_reference_pair(loop,incumbent,target,inside,true)
+		advanced_attempts+=1
+		if bool(advanced.get("accepted",false)):
+			advanced_accepted+=1
+			for p in advanced.predictions:
+				advanced_predictions+=1
+				if bool(p.get("accepted",false)):
+					advanced_safe+=1
+					var witness: Dictionary=p.get("switchback",{})
+					check(not witness.is_empty() and float(p.minimum_margin_lower_m)>0.0,"advanced positive interval and witness "+code)
+					if bool(witness.get("cross_behind",false)): advanced_crossings+=1
+					if bool(witness.get("exit_overlap",false)): advanced_overlaps+=1
+					if bool(witness.get("completed",false)):
+						check(str(p.outcome)=="projected_clearance" and bool(witness.exit_overlap) and bool(witness.cross_behind),"advanced full causal switchback "+code)
+						advanced_completed+=1
+					if bool(switch_result.get("accepted",false)):
+						for baseline in switch_result.predictions:
+							if baseline.condition==p.condition and baseline.initial_gap_m==p.initial_gap_m and bool(baseline.get("accepted",false)):
+								advanced_matched+=1
+								var delta: float=float(p.final_relative_m)-float(baseline.final_relative_m)
+								p["matched_final_gap_delta_m"]=delta
+								if delta>0.000001: advanced_gain+=1
+								elif delta< -0.000001: advanced_loss+=1
+								else: advanced_equal+=1
+								break
+				elif str(p.get("reason","")) in ["initial_body_margin_veto","body_margin_veto","clearance_not_certified"]:
+					advanced_safety_vetoes+=1
+				else:
+					advanced_unresolved+=1
+		elif str(advanced.get("reason",""))=="source_tube_width":
+			advanced_vetoes+=1
+		else:
+			advanced_unresolved+=1
+		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"advanced switchback source immutable "+code)
+		advanced_reports.append({"code":code,"target_station_m":target,"pair":advanced})
 	check(reports.size()==count and attempts==count*5,"complete lateral candidate matrix")
 	check(unresolved==0 and accepted+rejected==attempts,"candidate matrix no unexplained failures or unresolved convergence")
 	check(phase_reports.size()==count and phase_attempts==count*4,"complete phase candidate matrix")
@@ -1627,6 +1709,9 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	_emit_lateral_report("METRIC_DIVEBOMB_REPORT",{"count":dive_reports.size(),"attempts":dive_attempts,"accepted":dive_accepted,"geometric_vetoes":dive_geometric_vetoes,"unresolved":dive_unresolved,"predictions":dive_predictions,"interval_certified":dive_safe,"safety_vetoes":dive_safety_vetoes,"braking_pairs":dive_braking_pairs,"late_closing_certified":dive_late_safe,"ordered_inside_overlaps":dive_overlaps,"completed_projected":dive_completed,"tracks":dive_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_OUTSIDE_OVERTAKE_REPORT",{"count":outside_reports.size(),"attempts":outside_attempts,"accepted":outside_accepted,"geometric_vetoes":outside_geometric_vetoes,"unresolved":outside_unresolved,"predictions":outside_predictions,"interval_certified":outside_safe,"safety_vetoes":outside_safety_vetoes,"outside_overlap_witnesses":outside_overlaps,"completed_projected":outside_completed,"tracks":outside_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_INSIDE_OVERTAKE_REPORT",{"count":inside_reports.size(),"attempts":inside_attempts,"accepted":inside_accepted,"geometric_vetoes":inside_geometric_vetoes,"unresolved":inside_unresolved,"predictions":inside_predictions,"interval_certified":inside_safe,"safety_vetoes":inside_safety_vetoes,"inside_overlap_witnesses":inside_overlaps,"completed_projected":inside_completed,"tracks":inside_reports,"sporting_ready":false})
+	check(advanced_reports.size()==count and advanced_attempts==count,"complete advanced switchback matrix")
+	check(advanced_unresolved==0 and advanced_accepted+advanced_vetoes==advanced_attempts and advanced_predictions==advanced_accepted*4 and advanced_safe+advanced_safety_vetoes==advanced_predictions and advanced_matched==advanced_gain+advanced_loss+advanced_equal,"advanced matrix no unexplained outcomes")
+	_emit_lateral_report("METRIC_ADVANCED_SWITCHBACK_REPORT",{"count":advanced_reports.size(),"attempts":advanced_attempts,"accepted":advanced_accepted,"width_rejected":advanced_vetoes,"unresolved":advanced_unresolved,"predictions":advanced_predictions,"interval_certified":advanced_safe,"safety_vetoes":advanced_safety_vetoes,"cross_behind_witnesses":advanced_crossings,"exit_overlap_witnesses":advanced_overlaps,"completed_projected":advanced_completed,"matched_safe":advanced_matched,"gap_improved":advanced_gain,"gap_worsened":advanced_loss,"gap_equal":advanced_equal,"tracks":advanced_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_SWITCHBACK_RESEARCH_REPORT",{"count":switch_reports.size(),"attempts":switch_attempts,"accepted":switch_accepted,"width_rejected":switch_vetoes,"unresolved":switch_unresolved,"predictions":switch_predictions,"interval_certified":switch_safe,"safety_vetoes":switch_safety_vetoes,"cross_behind_witnesses":switch_crossings,"completed_projected":switch_completed,"tracks":switch_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_PREDICTIVE_DUEL_REPORT",{"count":prediction_reports.size(),"attempts":prediction_attempts,"interval_certified":prediction_safe,"safety_vetoes":prediction_vetoes,"unresolved":prediction_unresolved,"projected_clearances":prediction_clearances,"tracks":prediction_reports,"approximate_arc_length_clock":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_DEFENSIVE_PAIR_REPORT",{"count":defense_reports.size(),"attempts":defense_attempts,"accepted":defense_accepted,"geometric_vetoes":defense_vetoes,"unresolved":defense_unresolved,"tracks":defense_reports,"same_station_only":true,"sporting_ready":false})
@@ -1703,6 +1788,7 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	advanced_switchback_fixture()
 	divebomb_braking_fixture()
 	switchback_witness_fixture()
 	predictive_duel_fixture()
