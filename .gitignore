@@ -32,3 +32,6 @@ __pycache__/
 .venv/
 .vscode/
 .idea/
+
+# Local homologated vehicle preview assets
+/assets/next_gen_preview/
