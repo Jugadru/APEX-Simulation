@@ -1825,3 +1825,43 @@ static func divebomb_prediction(defender: Dictionary,attacker: Dictionary,target
 			witness["completed"]=bool(witness.ordered_inside_overlap) and bool(inside.get("completed",false))
 	result["divebomb_witness"]=witness
 	return result
+
+
+# Stage 28: fixed earlier crossover candidate, same extended exit
+# envelope and immutable source, no change to physical limits.
+static func cutback_curve(loop: Dictionary,incumbent: Dictionary,target: float,inside_side: int) -> Dictionary:
+	if not inside_side in [-1,1] or not is_finite(target): return {}
+	return switchback_curve(loop,incumbent,target-10.0,-inside_side,true)
+
+# Additional exit evidence requires station gain after a certified
+# behind-crossing, within the unchanged exit witness zone. Completion
+# still requires the Stage 23 full-body clearance predicate.
+static func cutback_exit_evidence(gain_m: float,start_s: float,end_s: float,horizon_s: float) -> bool:
+	return is_finite(gain_m) and is_finite(start_s) and is_finite(end_s) and is_finite(horizon_s) and start_s>=0.0 and end_s>start_s and end_s<=horizon_s and gain_m>=0.5
+
+static func cutback_prediction(defender: Dictionary,attacker: Dictionary,target: float,inside_side: int,gap_m: float,horizon_s: float=8.0) -> Dictionary:
+	var result: Dictionary=switchback_prediction(defender,attacker,target,inside_side,gap_m,horizon_s)
+	if not bool(result.get("accepted",false)): return result
+	var sw: Dictionary=result.get("switchback",{})
+	if sw.is_empty(): return {}
+	var evidence: Dictionary={"exit_gain_witness":false,"completed":false,"sporting_ready":false}
+	if bool(sw.cross_behind):
+		var td: float=station_clock_time(defender,target-60.0)
+		var ta: float=station_clock_time(attacker,target-60.0-gap_m)
+		var start: float=maxf(float(sw.crossing_witness_s),station_clock_time(attacker,target)-ta)
+		var end: float=minf(horizon_s,station_clock_time(attacker,target+80.0)-ta)
+		if bool(sw.exit_overlap): end=minf(end,float(sw.overlap_witness_s))
+		if is_finite(start) and is_finite(end) and start>=0.0 and end>start and end<=horizon_s:
+			var a0: Dictionary=timed_pose(defender,td+start)
+			var b0: Dictionary=timed_pose(attacker,ta+start)
+			var a1: Dictionary=timed_pose(defender,td+end)
+			var b1: Dictionary=timed_pose(attacker,ta+end)
+			if a0.is_empty() or b0.is_empty() or a1.is_empty() or b1.is_empty(): return {}
+			var gain: float=(float(b1.s)-float(a1.s))-(float(b0.s)-float(a0.s))
+			evidence["exit_gain_m"]=gain
+			evidence["exit_start_s"]=start
+			evidence["exit_end_s"]=end
+			evidence["exit_gain_witness"]=cutback_exit_evidence(gain,start,end,horizon_s) and float(b0.s)<float(a0.s)
+			evidence["completed"]=bool(evidence.exit_gain_witness) and bool(sw.completed)
+	result["cutback"]=evidence
+	return result

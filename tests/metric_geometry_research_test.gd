@@ -1206,9 +1206,36 @@ func advanced_switchback_fixture() -> void:
 	check(var_to_bytes([loop,base])==frozen,"extended exit source immutable")
 	check(var_to_bytes(extended)==var_to_bytes(M.switchback_curve(loop,base,0.0,-1,true)),"extended exit deterministic")
 
-func switchback_reference_pair(loop: Dictionary,incumbent: Dictionary,target: float,inside: int,extended_exit: bool=false) -> Dictionary:
+func cutback_fixture() -> void:
+	check(M.cutback_exit_evidence(0.5,2.0,3.0,8.0),"cutback synthetic exit gain positive control")
+	check(not M.cutback_exit_evidence(0.49,2.0,3.0,8.0),"cutback insufficient gain veto")
+	check(not M.cutback_exit_evidence(1.0,3.0,2.0,8.0),"cutback reversed time veto")
+	check(not M.cutback_exit_evidence(1.0,2.0,9.0,8.0),"cutback horizon veto")
+	var pts: Array[Vector2]=[]
+	for i in range(180):
+		var angle: float=TAU*float(i)/180.0
+		pts.append(Vector2(cos(angle),sin(angle))*100.0)
+	var loop: Dictionary=M.station_loop(pts)
+	var base: Dictionary=M.lateral_candidate(loop,"center",0.0)
+	var frozen: PackedByteArray=var_to_bytes([loop,base])
+	var curve: Dictionary=M.cutback_curve(loop,base,0.0,1)
+	var expected: Dictionary=M.switchback_curve(loop,base,-10.0,-1,true)
+	var baseline: Dictionary=M.switchback_curve(loop,base,0.0,-1,true)
+	check(not curve.is_empty() and not expected.is_empty() and not baseline.is_empty(),"cutback phase geometry")
+	if curve.is_empty() or expected.is_empty() or baseline.is_empty(): return
+	check(var_to_bytes(curve)==var_to_bytes(expected),"cutback fixed earlier phase")
+	check(var_to_bytes(curve)!=var_to_bytes(baseline),"cutback candidate differs from advanced baseline")
+	var joins: Dictionary=M.cubic_join_audit(curve)
+	check(not joins.is_empty() and float(joins.curvature_jump_per_m)<0.00001,"cutback C2 continuity")
+	check(var_to_bytes([loop,base])==frozen,"cutback immutable inputs")
+	check(var_to_bytes(curve)==var_to_bytes(M.cutback_curve(loop,base,0.0,1)),"cutback deterministic geometry")
+	check(M.cutback_curve(loop,base,0.0,0).is_empty(),"cutback invalid side rejected")
+
+func switchback_reference_pair(loop: Dictionary,incumbent: Dictionary,target: float,inside: int,extended_exit: bool=false,cutback: bool=false) -> Dictionary:
 	var a: Dictionary=M.switchback_curve(loop,incumbent,target,inside)
 	var b: Dictionary=M.switchback_curve(loop,incumbent,target,-inside,extended_exit)
+	if cutback:
+		b=M.cutback_curve(loop,incumbent,target,inside)
 	if a.is_empty() or b.is_empty(): return {"accepted":false,"reason":"candidate_geometry"}
 	for curve in [a,b]:
 		var audit: Dictionary=M.evaluate_candidate_curve(loop,curve)
@@ -1222,6 +1249,8 @@ func switchback_reference_pair(loop: Dictionary,incumbent: Dictionary,target: fl
 		if ca.is_empty() or cb.is_empty(): return {"accepted":false,"reason":"clock"}
 		for gap in [8.0,15.0]:
 			var result: Dictionary=M.switchback_prediction(ca,cb,target,inside,gap)
+			if cutback:
+				result=M.cutback_prediction(ca,cb,target,inside,gap)
 			result["condition"]=condition
 			result["initial_gap_m"]=gap
 			predictions.append(result)
@@ -1304,6 +1333,22 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var inside_safety_vetoes: int=0
 	var inside_overlaps: int=0
 	var inside_completed: int=0
+	var cutback_reports: Array=[]
+	var cutback_attempts: int=0
+	var cutback_accepted: int=0
+	var cutback_vetoes: int=0
+	var cutback_unresolved: int=0
+	var cutback_predictions: int=0
+	var cutback_safe: int=0
+	var cutback_safety_vetoes: int=0
+	var cutback_crossings: int=0
+	var cutback_overlaps: int=0
+	var cutback_completed: int=0
+	var cutback_matched: int=0
+	var cutback_gain: int=0
+	var cutback_loss: int=0
+	var cutback_equal: int=0
+	var cutback_exit_gains: int=0
 	var advanced_reports: Array=[]
 	var advanced_attempts: int=0
 	var advanced_accepted: int=0
@@ -1686,6 +1731,44 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 			advanced_unresolved+=1
 		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"advanced switchback source immutable "+code)
 		advanced_reports.append({"code":code,"target_station_m":target,"pair":advanced})
+		var cutback: Dictionary=switchback_reference_pair(loop,incumbent,target,inside,true,true)
+		cutback_attempts+=1
+		if bool(cutback.get("accepted",false)):
+			cutback_accepted+=1
+			for p in cutback.predictions:
+				cutback_predictions+=1
+				if bool(p.get("accepted",false)):
+					cutback_safe+=1
+					var witness: Dictionary=p.get("switchback",{})
+					check(not witness.is_empty() and float(p.minimum_margin_lower_m)>0.0,"cutback positive interval and witness "+code)
+					if bool(witness.get("cross_behind",false)): cutback_crossings+=1
+					if bool(witness.get("exit_overlap",false)): cutback_overlaps+=1
+					var cutback_witness: Dictionary=p.get("cutback",{})
+					check(not cutback_witness.is_empty(),"cutback exit evidence available "+code)
+					if bool(cutback_witness.get("exit_gain_witness",false)): cutback_exit_gains+=1
+					if bool(cutback_witness.get("completed",false)):
+						check(str(p.outcome)=="projected_clearance" and bool(witness.exit_overlap) and bool(witness.cross_behind) and bool(cutback_witness.exit_gain_witness),"cutback full causal switchback "+code)
+						cutback_completed+=1
+					if bool(advanced.get("accepted",false)):
+						for baseline in advanced.predictions:
+							if baseline.condition==p.condition and baseline.initial_gap_m==p.initial_gap_m and bool(baseline.get("accepted",false)):
+								cutback_matched+=1
+								var delta: float=float(p.final_relative_m)-float(baseline.final_relative_m)
+								p["matched_final_gap_delta_m"]=delta
+								if delta>0.000001: cutback_gain+=1
+								elif delta< -0.000001: cutback_loss+=1
+								else: cutback_equal+=1
+								break
+				elif str(p.get("reason","")) in ["initial_body_margin_veto","body_margin_veto","clearance_not_certified"]:
+					cutback_safety_vetoes+=1
+				else:
+					cutback_unresolved+=1
+		elif str(cutback.get("reason",""))=="source_tube_width":
+			cutback_vetoes+=1
+		else:
+			cutback_unresolved+=1
+		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"cutback switchback source immutable "+code)
+		cutback_reports.append({"code":code,"target_station_m":target,"pair":cutback})
 	check(reports.size()==count and attempts==count*5,"complete lateral candidate matrix")
 	check(unresolved==0 and accepted+rejected==attempts,"candidate matrix no unexplained failures or unresolved convergence")
 	check(phase_reports.size()==count and phase_attempts==count*4,"complete phase candidate matrix")
@@ -1712,6 +1795,9 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	check(advanced_reports.size()==count and advanced_attempts==count,"complete advanced switchback matrix")
 	check(advanced_unresolved==0 and advanced_accepted+advanced_vetoes==advanced_attempts and advanced_predictions==advanced_accepted*4 and advanced_safe+advanced_safety_vetoes==advanced_predictions and advanced_matched==advanced_gain+advanced_loss+advanced_equal,"advanced matrix no unexplained outcomes")
 	_emit_lateral_report("METRIC_ADVANCED_SWITCHBACK_REPORT",{"count":advanced_reports.size(),"attempts":advanced_attempts,"accepted":advanced_accepted,"width_rejected":advanced_vetoes,"unresolved":advanced_unresolved,"predictions":advanced_predictions,"interval_certified":advanced_safe,"safety_vetoes":advanced_safety_vetoes,"cross_behind_witnesses":advanced_crossings,"exit_overlap_witnesses":advanced_overlaps,"completed_projected":advanced_completed,"matched_safe":advanced_matched,"gap_improved":advanced_gain,"gap_worsened":advanced_loss,"gap_equal":advanced_equal,"tracks":advanced_reports,"sporting_ready":false})
+	check(cutback_reports.size()==count and cutback_attempts==count,"complete cutback switchback matrix")
+	check(cutback_unresolved==0 and cutback_accepted+cutback_vetoes==cutback_attempts and cutback_predictions==cutback_accepted*4 and cutback_safe+cutback_safety_vetoes==cutback_predictions and cutback_matched==cutback_gain+cutback_loss+cutback_equal,"cutback matrix no unexplained outcomes")
+	_emit_lateral_report("METRIC_CUTBACK_REPORT",{"count":cutback_reports.size(),"attempts":cutback_attempts,"accepted":cutback_accepted,"width_rejected":cutback_vetoes,"unresolved":cutback_unresolved,"predictions":cutback_predictions,"interval_certified":cutback_safe,"safety_vetoes":cutback_safety_vetoes,"cross_behind_witnesses":cutback_crossings,"exit_overlap_witnesses":cutback_overlaps,"exit_gain_witnesses":cutback_exit_gains,"completed_projected":cutback_completed,"matched_safe":cutback_matched,"gap_improved":cutback_gain,"gap_worsened":cutback_loss,"gap_equal":cutback_equal,"tracks":cutback_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_SWITCHBACK_RESEARCH_REPORT",{"count":switch_reports.size(),"attempts":switch_attempts,"accepted":switch_accepted,"width_rejected":switch_vetoes,"unresolved":switch_unresolved,"predictions":switch_predictions,"interval_certified":switch_safe,"safety_vetoes":switch_safety_vetoes,"cross_behind_witnesses":switch_crossings,"completed_projected":switch_completed,"tracks":switch_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_PREDICTIVE_DUEL_REPORT",{"count":prediction_reports.size(),"attempts":prediction_attempts,"interval_certified":prediction_safe,"safety_vetoes":prediction_vetoes,"unresolved":prediction_unresolved,"projected_clearances":prediction_clearances,"tracks":prediction_reports,"approximate_arc_length_clock":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_DEFENSIVE_PAIR_REPORT",{"count":defense_reports.size(),"attempts":defense_attempts,"accepted":defense_accepted,"geometric_vetoes":defense_vetoes,"unresolved":defense_unresolved,"tracks":defense_reports,"same_station_only":true,"sporting_ready":false})
@@ -1788,6 +1874,7 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	cutback_fixture()
 	advanced_switchback_fixture()
 	divebomb_braking_fixture()
 	switchback_witness_fixture()

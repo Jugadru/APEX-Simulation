@@ -100,6 +100,7 @@ jobs:
               "METRIC_PREDICTIVE_DUEL_REPORT": (None, "interval_certified", "safety_vetoes"),
               "METRIC_SWITCHBACK_RESEARCH_REPORT": (1, "accepted", "width_rejected"),
               "METRIC_ADVANCED_SWITCHBACK_REPORT": (1, "accepted", "width_rejected"),
+              "METRIC_CUTBACK_REPORT": (1, "accepted", "width_rejected"),
               "METRIC_INSIDE_OVERTAKE_REPORT": (1, "accepted", "geometric_vetoes"),
               "METRIC_OUTSIDE_OVERTAKE_REPORT": (1, "accepted", "geometric_vetoes"),
               "METRIC_DIVEBOMB_REPORT": (1, "accepted", "geometric_vetoes"),
@@ -162,7 +163,9 @@ jobs:
                           if track["pair_accepted"]:
                               assert {(p["condition"],p["initial_gap_m"]) for p in track["predictions"]} == {("dry",8),("dry",15),("wet",8),("wet",15)}
                       assert sum(len(track["predictions"]) for track in report["tracks"]) == report["predictions"]
-                  if name == "METRIC_ADVANCED_SWITCHBACK_REPORT":
+                  if name in ("METRIC_ADVANCED_SWITCHBACK_REPORT","METRIC_CUTBACK_REPORT"):
+                      if name == "METRIC_CUTBACK_REPORT":
+                          assert 0 <= report["completed_projected"] <= report["exit_gain_witnesses"] <= report["cross_behind_witnesses"]
                       assert report["predictions"] == report["accepted"] * 4
                       assert report["predictions"] == report["interval_certified"] + report["safety_vetoes"]
                       assert 0 <= report["completed_projected"] <= report["exit_overlap_witnesses"] <= report["cross_behind_witnesses"] <= report["interval_certified"]
@@ -213,6 +216,9 @@ jobs:
           switch = combined["METRIC_SWITCHBACK_RESEARCH_REPORT"]
           for key,value in {"accepted":13,"width_rejected":2,"predictions":52,"interval_certified":22,"safety_vetoes":30,"cross_behind_witnesses":22,"completed_projected":0,"unresolved":0}.items():
               assert switch[key] == value, ("stage 23 regression",key)
+          advanced = combined["METRIC_ADVANCED_SWITCHBACK_REPORT"]
+          for key,value in {"accepted":13,"width_rejected":2,"predictions":52,"interval_certified":22,"safety_vetoes":30,"cross_behind_witnesses":22,"exit_overlap_witnesses":2,"completed_projected":0,"matched_safe":22,"gap_improved":12,"gap_worsened":5,"gap_equal":5,"unresolved":0}.items():
+              assert advanced[key] == value, ("stage 27 regression",key)
           print("METRIC_RESEARCH_SHARD_SUMMARY", json.dumps({"tracks": expected, "elapsed_ms": timings, "base_pass": True, "all_shards_pass": True}))
           print("METRIC_GEOMETRY_RESEARCH_PASS")
           PY
