@@ -75,3 +75,26 @@ Stage 18 a64d319 native 46731546259 job 142943971574 PASS, FAST 46731546284 PASS
 
 ## Stage 20 — offensive corridor feasibility (research only)
 Stage 19 00661ec native 46733820029 job 142952117948 PASS; FAST 46733819907 PASS. All 30 localized exit arms accepted, 120 additional speed solves, zero unresolved. Spa +0.5 exit bias improved dry 0.314399896s and reduced grip 0.398371839s; Yas Marina -0.5 improved dry 1.000522701s and reduced grip 1.309088025s. Other 13 retained incumbent in both conditions; Silverstone's small raw gain did not clear guard. Stage 20 uses actual selected dry incumbent and adds one local +/-2.75m lateral pulse per side, plateau +/-20m, quintic transition to zero at +/-60m, periodic source stations; target deterministically highest absolute 30m-supported curvature (not selected by feasible width). Keep C2 and continuous source tube; audit projected separation of all four cubic difference controls against each source chord's signed normal on complete edges touching hold +/-10m. Require 2.5m projected separation (illustrative 2m body width plus 0.5m gap), numerical padding unchanged; fail closed on insufficient separation or width. Equal source station only, NOT time synchronization, oriented body clearance, collision avoidance or actual passing permission. Evaluate surviving candidates with unchanged speed/grip/refinement gates and report dry and reduced-grip time cost relative to SAME dry incumbent. No forced improvement or availability; no new candidate promoted. 30 arms on 15 sources, up to 120 extra solves; geometry vetoes expected and legitimate, unexplained failures not accepted. Wide/narrow synthetic circle, seam pulse, wrong-side and overlapping reference vetoes, immutable inputs. Parameters chosen experimentally. All previous matrices retained; CI pending; no main/release/PR208 edits.
+
+
+## Agreed continuation roadmap — after Stage 20 (2026-12-01)
+
+Finish the current research sequence first, one stage at a time:
+- Stage 21 — Defensive Racing Line: legal defensive corridor and position preservation, including room for the opponent.
+- Stage 22 — Predictive Overtaking: time-synchronized relative motion, braking/acceleration feasibility, overlap and clearance prediction; abort when unsafe.
+- Stage 23 — Switchback Intelligence: research integration and validation of the existing switchback problem; not a claim that PR #208's natural same-rival clearance gate has passed.
+
+Only after the current sequence is completed and its acceptance gates are met, begin the following separate maneuver-specific block (provisional sequential stage numbering, approved scope 2026-12-01):
+
+| Stage | Maneuver | Required research outcome |
+| --- | --- | --- |
+| 24 | Inside Overtake | Detect inside space, feasible braking and entry, alongside overlap, reserved room, exit and full-body clearance against the same rival. |
+| 25 | Outside Overtake | Account for longer path, available outside grip, opponent room and exit; complete pass only with verified full-body clearance. |
+| 26 | Divebomb | Late-braking attack only when closing speed, remaining braking distance, combined grip and opponent corridor permit; distinguish legal successful attack, abort and failed attempt. |
+| 27 | Switchback | Full maneuver-specific behavior: provoke or observe an opponent's compromised line, cross behind safely, change corridor, exploit exit pace, complete same-rival pass. Builds on Stage 23 rather than duplicating or weakening its gate. |
+| 28 | Cutback | Use a tighter/revised line and exit traction to regain or gain position; distinguish from a full cross-behind switchback by observed trajectory and timing, not just a radio label. |
+| 29 | Slipstream Overtake | Exploit physically modeled wake benefit on straights, account for dirty air, closing rate, pull-out drag, available braking distance and clearance. |
+
+Shared acceptance: staged synthetic fixtures followed by multi-seed circuit comparisons (Suzuka, Monza, Silverstone including reduced grip, then broader calendar), matched-state on/off diagnostics, deterministic replay, time-synchronized oriented footprint and track-boundary checks, legal room, no collisions or teleporting, no artificial pace/grip boost, no forced success or pass counted by lane change alone. Count completed passes only after same-rival longitudinal full-body clearance; separately report attempts, aborts and failures. Require native Godot 4.7.2 and FAST regression gates before advancing. Calibrate vehicle and track geometry before sporting activation; no claim of surveyed widths or physical validation based only on the research tube. Preserve existing release, historical regression hashes and PR #208 gates. Do not merge/promote the research branch merely because the roadmap is recorded.
+
+This is a documentation-only roadmap addition. Stages 21–29 are planned, not implemented or homologated by this entry. Stage 20 retains its existing pending/actual CI status; verify exact implementation commit before advancing.
