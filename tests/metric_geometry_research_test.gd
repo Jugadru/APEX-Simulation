@@ -577,6 +577,97 @@ func fixed_support_audit(directory: String, manifest: Dictionary) -> void:
 	check(reports.size()==15 and complete==43 and rejected==2,"complete fixed geometry resolution matrix")
 	print("METRIC_FIXED_SUPPORT_REPORT ",JSON.stringify({"count":reports.size(),"complete_paths":complete,"width_rejected":rejected,"unresolved_resolution_paths":sensitive,"support_m":10.0,"resolution_diagnostic_threshold":0.01,"tracks":reports,"sporting_ready":false,"road_curvature_certified":false}))
 
+
+func cubic_geometry_fixture() -> void:
+	var line: Array=[Vector2(0,0),Vector2(1,0),Vector2(2,0),Vector2(3,0)]
+	var straight: Dictionary=M.cubic_bounds(line,2)
+	check(not straight.is_empty(),"continuous straight bound")
+	if not straight.is_empty():
+		check(float(straight.curvature_upper)<0.000001 and absf(float(straight.length_upper)-3.0)<0.000001 and absf(float(straight.length_lower)-3.0)<0.000001,"straight length and curvature")
+	# r(u)=(u,u^2), maximum curvature 2 at u=0.
+	var parabola: Array=[Vector2.ZERO,Vector2(1.0/3.0,0),Vector2(2.0/3.0,1.0/3.0),Vector2(1,1)]
+	var mirror: Array=[]
+	for p in parabola: mirror.append(Vector2(p.x,-p.y))
+	var first: Dictionary=M.cubic_derivatives(parabola,0.0)
+	var reflected: Dictionary=M.cubic_derivatives(mirror,0.0)
+	check(not first.is_empty() and not reflected.is_empty(),"analytic parabola derivatives")
+	if not first.is_empty() and not reflected.is_empty():
+		check(absf(float(first.curvature)-2.0)<0.00001 and absf(float(reflected.curvature)+2.0)<0.00001,"analytic parabola and mirror curvature")
+	var coarse: Dictionary=M.cubic_bounds(parabola,1)
+	var fine: Dictionary=M.cubic_bounds(parabola,4)
+	check(not coarse.is_empty() and not fine.is_empty(),"parabola subdivision bounds")
+	if not coarse.is_empty() and not fine.is_empty():
+		var exact_length: float=0.5*sqrt(5.0)+0.25*asinh(2.0)
+		check(float(fine.curvature_upper)>=2.0 and float(fine.curvature_upper)<=float(coarse.curvature_upper)+0.00001,"parabola curvature bounded under refinement")
+		check(float(fine.length_lower)<=exact_length+0.00001 and float(fine.length_upper)>=exact_length-0.00001,"analytic parabola arc length bracket")
+		check(float(fine.length_upper)-float(fine.length_lower)<float(coarse.length_upper)-float(coarse.length_lower),"length bracket tightens")
+	check(M.cubic_bounds([Vector2.ZERO,Vector2.ZERO,Vector2(1,0),Vector2(2,0)],4).is_empty(),"stationary derivative rejected")
+	var circle: Array[Vector2]=[]
+	for i in range(360):
+		var theta: float=TAU*float(i)/360.0
+		circle.append(Vector2(cos(theta),sin(theta))*100.0)
+	var path: Dictionary=M.cubic_centerline(M.station_loop(circle))
+	check(not path.is_empty(),"periodic cubic circle")
+	if path.is_empty(): return
+	var last: Dictionary=path.curves[-1]
+	var next: Dictionary=path.curves[0]
+	var ending: Dictionary=M.cubic_derivatives(last.control,1.0)
+	var beginning: Dictionary=M.cubic_derivatives(next.control,0.0)
+	check(not ending.is_empty() and not beginning.is_empty(),"periodic cubic seam derivatives")
+	if not ending.is_empty() and not beginning.is_empty():
+		var v0: Vector2=ending.derivative/float(last.station_span_m)
+		var v1: Vector2=beginning.derivative/float(next.station_span_m)
+		check(v0.distance_to(v1)<0.00001,"periodic C1 tangent continuity")
+
+func cubic_reference_audit(directory: String, manifest: Dictionary) -> void:
+	var reports: Array=[]
+	for row in manifest.tracks:
+		var code: String=str(row.code)
+		var src: Dictionary=M.import_metric_csv(FileAccess.get_file_as_string(directory.path_join(str(row.file))),float(row.declared_m),"pinned TUM metric source")
+		check(not src.is_empty(),"continuous curve source "+code)
+		if src.is_empty(): continue
+		var path: Dictionary=M.cubic_centerline(M.station_loop(src.points_m,src.edges))
+		check(not path.is_empty(),"continuous curve reconstruction "+code)
+		if path.is_empty(): continue
+		var frozen: PackedByteArray=var_to_bytes(path)
+		var levels: Array=[]
+		var max_deviation: float=0.0
+		var max_join_error: float=0.0
+		for i in range(path.curves.size()):
+			var curve: Dictionary=path.curves[i]
+			var next: Dictionary=path.curves[(i+1)%path.curves.size()]
+			max_deviation=maxf(max_deviation,M.cubic_chord_deviation(curve.control))
+			var end: Dictionary=M.cubic_derivatives(curve.control,1.0)
+			var start: Dictionary=M.cubic_derivatives(next.control,0.0)
+			check(not end.is_empty() and not start.is_empty(),"continuous curve knot derivatives "+code)
+			if end.is_empty() or start.is_empty(): continue
+			var a: Vector2=end.derivative/float(curve.station_span_m)
+			var b: Vector2=start.derivative/float(next.station_span_m)
+			max_join_error=maxf(max_join_error,a.distance_to(b))
+		check(max_join_error<0.00001 and is_finite(max_deviation),"continuous curve C1 joins "+code)
+		for depth in [1,3]:
+			var unresolved: int=0
+			var lower: float=0.0
+			var upper: float=0.0
+			var peak: float=0.0
+			var bound: float=0.0
+			for curve in path.curves:
+				var b: Dictionary=M.cubic_bounds(curve.control,depth)
+				if b.is_empty():
+					unresolved+=1
+					continue
+				check(float(b.curvature_upper)+0.000001>=float(b.sampled_peak),"curvature bound covers evaluated points "+code)
+				lower+=float(b.length_lower)
+				upper+=float(b.length_upper)
+				peak=maxf(peak,float(b.sampled_peak))
+				bound=maxf(bound,float(b.curvature_upper))
+			check(upper>=lower and is_finite(bound),"continuous curve length bracket "+code)
+			levels.append({"depth":depth,"unresolved_edges":unresolved,"bounded_length_lower_m":lower,"bounded_length_upper_m":upper,"sampled_peak_curvature":peak,"curvature_upper_estimate":bound})
+		check(var_to_bytes(path)==frozen,"continuous curve audit immutable "+code)
+		reports.append({"code":code,"source_edges":path.curves.size(),"source_length_m":path.source_length_m,"control_hull_deviation_m":max_deviation,"max_c1_join_error":max_join_error,"levels":levels,"sporting_ready":false})
+	check(reports.size()==15,"continuous reconstruction comparison all 15 sources")
+	print("METRIC_CUBIC_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"quality":"C1 cubic model with numerical hull bounds; no survey or interval certification","width_transfer":false,"sporting_ready":false}))
+
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
 	var p: Dictionary=M.import_metric_csv(sample,400.0,"synthetic CSV")
@@ -604,6 +695,7 @@ func external_geometry_fixture() -> void:
 	metric_station_audit(directory,manifest)
 	metric_speed_audit(directory,manifest)
 	fixed_support_audit(directory,manifest)
+	cubic_reference_audit(directory,manifest)
 	var alignments: Array=[]
 	var reports: Array=[]
 	for row in manifest.tracks:
@@ -632,6 +724,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	cubic_geometry_fixture()
 	fixed_support_fixture()
 	periodic_speed_fixture()
 	station_fixture()

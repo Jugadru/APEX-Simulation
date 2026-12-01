@@ -739,3 +739,135 @@ static func refine_fixed_support(path: Dictionary, subdivisions: int) -> Diction
 			out_k.append(lerpf(k[i],k[j],float(u)/float(subdivisions)))
 			out_bound.append(bound[i])
 	return {"segments_m":out_ds,"node_curvature":out_k,"edge_bounds":out_bound,"sporting_ready":false}
+
+# C1 Hermite laboratory centreline. Each knot shares a unit tangent
+# (bisector of neighbouring source chord directions). Control coordinates
+# are local to the original edge to reduce float32 cancellation.
+# The interpolation follows source knots, not a certified road surface.
+static func cubic_centerline(loop: Dictionary) -> Dictionary:
+	if loop.is_empty(): return {}
+	var pts: Array=loop.points_m
+	var stations: PackedFloat64Array=loop.stations_m
+	var n: int=pts.size()
+	if n<4 or stations.size()!=n: return {}
+	var tangents: Array[Vector2]=[]
+	for i in range(n):
+		var p: Vector2=pts[i]
+		var prev: Vector2=pts[posmod(i-1,n)]
+		var next: Vector2=pts[(i+1)%n]
+		var tangent: Vector2=(p-prev).normalized()+(next-p).normalized()
+		if not tangent.is_finite() or tangent.length_squared()<0.000001: return {}
+		tangents.append(tangent.normalized())
+	var curves: Array=[]
+	for i in range(n):
+		var j: int=(i+1)%n
+		var p: Vector2=pts[i]
+		var end: Vector2=pts[j]
+		var h: float=(stations[j] if j!=0 else float(loop.length_m))-stations[i]
+		if not is_finite(h) or h<=0.0: return {}
+		var chord: Vector2=end-p
+		curves.append({"origin":p,"station_span_m":h,"control":[Vector2.ZERO,tangents[i]*(h/3.0),chord-tangents[j]*(h/3.0),chord]})
+	return {"curves":curves,"source_length_m":loop.length_m,"sporting_ready":false}
+
+static func cubic_derivatives(control: Array, u: float) -> Dictionary:
+	if control.size()!=4 or not is_finite(u) or u<0.0 or u>1.0: return {}
+	for p in control:
+		if not p is Vector2 or not p.is_finite(): return {}
+	var a: Vector2=control[0]
+	var b: Vector2=control[1]
+	var c: Vector2=control[2]
+	var d: Vector2=control[3]
+	var v0: Vector2=3.0*(b-a)
+	var v1: Vector2=3.0*(c-b)
+	var v2: Vector2=3.0*(d-c)
+	var v: Vector2=v0.lerp(v1,u).lerp(v1.lerp(v2,u),u)
+	var acc: Vector2=(2.0*(v1-v0)).lerp(2.0*(v2-v1),u)
+	var speed: float=v.length()
+	if not is_finite(speed) or speed<=0.0000001: return {}
+	var k: float=v.cross(acc)/(speed*speed*speed)
+	if not is_finite(k): return {}
+	return {"derivative":v,"curvature":k}
+
+# In exact arithmetic: derivative lies in the quadratic Bezier hull,
+# second derivative in its linear hull. A positive projection lower bound
+# guarantees nonzero derivative; max pairwise cross products bound the
+# numerator of curvature. Numerical padding is not formal interval arithmetic.
+static func cubic_leaf_bounds(control: Array) -> Dictionary:
+	if control.size()!=4: return {}
+	for p in control:
+		if not p is Vector2 or not p.is_finite(): return {}
+	var a: Vector2=control[0]
+	var b: Vector2=control[1]
+	var c: Vector2=control[2]
+	var d: Vector2=control[3]
+	var chord: Vector2=d-a
+	var length_lower: float=chord.length()
+	if not is_finite(length_lower) or length_lower<=0.0000001: return {}
+	var axis: Vector2=chord/length_lower
+	var v0: Vector2=3.0*(b-a)
+	var v1: Vector2=3.0*(c-b)
+	var v2: Vector2=3.0*(d-c)
+	var acc0: Vector2=2.0*(v1-v0)
+	var acc1: Vector2=2.0*(v2-v1)
+	var projection: float=minf(v0.dot(axis),minf(v1.dot(axis),v2.dot(axis)))
+	if not is_finite(projection) or projection<=0.0000001: return {}
+	var numerator: float=0.0
+	for v in [v0,v1,v2]:
+		numerator=maxf(numerator,absf(v.cross(acc0)))
+		numerator=maxf(numerator,absf(v.cross(acc1)))
+	var k_bound: float=numerator/(projection*projection*projection)
+	var length_upper: float=a.distance_to(b)+b.distance_to(c)+c.distance_to(d)
+	if not is_finite(k_bound) or not is_finite(length_upper): return {}
+	return {"curvature_upper":k_bound*(1.0+0.00002)+0.00000001,"length_lower":length_lower,"length_upper":maxf(length_lower,length_upper),"projection_lower":projection}
+
+static func cubic_split(control: Array) -> Array:
+	var a: Vector2=control[0]
+	var b: Vector2=control[1]
+	var c: Vector2=control[2]
+	var d: Vector2=control[3]
+	var ab: Vector2=a.lerp(b,0.5)
+	var bc: Vector2=b.lerp(c,0.5)
+	var cd: Vector2=c.lerp(d,0.5)
+	var abc: Vector2=ab.lerp(bc,0.5)
+	var bcd: Vector2=bc.lerp(cd,0.5)
+	var mid: Vector2=abc.lerp(bcd,0.5)
+	return [[a,ab,abc,mid],[mid,bcd,cd,d]]
+
+# Nested subdivision computes bounds on the SAME continuous cubic.
+# A degenerate or unresolved leaf is never assigned a fabricated radius.
+static func cubic_bounds(control: Array, depth: int) -> Dictionary:
+	if control.size()!=4 or depth<0 or depth>6: return {}
+	for p in control:
+		if not p is Vector2 or not p.is_finite(): return {}
+	if depth==0:
+		var bound: Dictionary=cubic_leaf_bounds(control)
+		if bound.is_empty(): return {}
+		var sampled: float=0.0
+		for u in [0.0,0.5,1.0]:
+			var frame: Dictionary=cubic_derivatives(control,u)
+			if frame.is_empty(): return {}
+			sampled=maxf(sampled,absf(float(frame.curvature)))
+		bound["sampled_peak"]=sampled
+		bound["leaves"]=1
+		return bound
+	var children: Array=cubic_split(control)
+	var a: Dictionary=cubic_bounds(children[0],depth-1)
+	var b: Dictionary=cubic_bounds(children[1],depth-1)
+	if a.is_empty() or b.is_empty(): return {}
+	return {"curvature_upper":maxf(float(a.curvature_upper),float(b.curvature_upper)),"sampled_peak":maxf(float(a.sampled_peak),float(b.sampled_peak)),"length_lower":float(a.length_lower)+float(b.length_lower),"length_upper":float(a.length_upper)+float(b.length_upper),"leaves":int(a.leaves)+int(b.leaves)}
+
+# Bound deviation from the original finite source chord using its convex
+# control hull. This is not a width transfer or a vehicle footprint check.
+static func cubic_chord_deviation(control: Array) -> float:
+	if control.size()!=4: return INF
+	var a: Vector2=control[0]
+	var b: Vector2=control[3]
+	var chord: Vector2=b-a
+	var q: float=chord.length_squared()
+	if q<=0.0 or not is_finite(q): return INF
+	var deviation: float=0.0
+	for p in control:
+		var v: Vector2=p
+		var u: float=clampf((v-a).dot(chord)/q,0.0,1.0)
+		deviation=maxf(deviation,v.distance_to(a+chord*u))
+	return deviation
