@@ -101,6 +101,7 @@ jobs:
               "METRIC_SWITCHBACK_RESEARCH_REPORT": (1, "accepted", "width_rejected"),
               "METRIC_INSIDE_OVERTAKE_REPORT": (1, "accepted", "geometric_vetoes"),
               "METRIC_OUTSIDE_OVERTAKE_REPORT": (1, "accepted", "geometric_vetoes"),
+              "METRIC_DIVEBOMB_REPORT": (1, "accepted", "geometric_vetoes"),
           }
           combined = {}
           timings = {}
@@ -149,6 +150,17 @@ jobs:
                           assert len(track["predictions"]) == (4 if track["pair_accepted"] else 0)
                           if track["pair_accepted"]:
                               assert {(p["condition"], p["initial_gap_m"]) for p in track["predictions"]} == {("dry", 8), ("dry", 15), ("wet", 8), ("wet", 15)}
+                  if name == "METRIC_DIVEBOMB_REPORT":
+                      assert report["predictions"] == report["accepted"] * 4
+                      assert report["predictions"] == report["interval_certified"] + report["safety_vetoes"]
+                      assert 0 <= report["completed_projected"] <= report["ordered_inside_overlaps"] <= report["late_closing_certified"] <= report["interval_certified"]
+                      assert report["late_closing_certified"] <= report["braking_pairs"] <= report["predictions"]
+                      assert sum(track["pair_accepted"] for track in report["tracks"]) == report["accepted"]
+                      for track in report["tracks"]:
+                          assert len(track["predictions"]) == (4 if track["pair_accepted"] else 0)
+                          if track["pair_accepted"]:
+                              assert {(p["condition"],p["initial_gap_m"]) for p in track["predictions"]} == {("dry",8),("dry",15),("wet",8),("wet",15)}
+                      assert sum(len(track["predictions"]) for track in report["tracks"]) == report["predictions"]
                   if name not in combined:
                       combined[name] = dict(report)
                   else:
@@ -176,6 +188,12 @@ jobs:
           assert [t["pair_accepted"] for t in inside["tracks"]] == [t["pair_accepted"] for t in outside["tracks"]]
           for key, value in {"accepted":9,"geometric_vetoes":6,"predictions":36,"interval_certified":6,"safety_vetoes":30,"inside_overlap_witnesses":4,"completed_projected":0,"unresolved":0}.items():
               assert inside[key] == value, ("stage 24 regression", key, inside[key], value)
+          for key,value in {"accepted":9,"geometric_vetoes":6,"predictions":36,"interval_certified":12,"safety_vetoes":24,"outside_overlap_witnesses":0,"completed_projected":0,"unresolved":0}.items():
+              assert outside[key] == value, ("stage 25 regression",key)
+          dive = combined["METRIC_DIVEBOMB_REPORT"]
+          assert [t["pair_accepted"] for t in dive["tracks"]] == [t["pair_accepted"] for t in inside["tracks"]]
+          for key in ("predictions","interval_certified","safety_vetoes"):
+              assert dive[key] == inside[key], ("stage 26 changed baseline",key)
           print("METRIC_RESEARCH_SHARD_SUMMARY", json.dumps({"tracks": expected, "elapsed_ms": timings, "base_pass": True, "all_shards_pass": True}))
           print("METRIC_GEOMETRY_RESEARCH_PASS")
           PY

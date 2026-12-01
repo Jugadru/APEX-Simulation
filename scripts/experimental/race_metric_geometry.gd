@@ -1722,3 +1722,93 @@ static func outside_prediction(defender: Dictionary, attacker: Dictionary, targe
 	result.erase("inside_witness")
 	result["outside_witness"]={"outside_overlap":witness.inside_overlap,"first_outside_overlap_s":witness.first_inside_overlap_s,"other_overlap":witness.other_overlap,"completed":witness.completed,"sporting_ready":false}
 	return result
+
+
+# Stage 26: read the actual piecewise braking schedule from the existing
+# feasible clock. Select the largest complete speed-loss run in a fixed
+# approach zone. No speed, grip, brake or geometry changes.
+static func braking_run(clock: Dictionary,target: float) -> Dictionary:
+	if clock.is_empty() or not is_finite(target): return {}
+	var stations: PackedFloat64Array=clock.stations
+	var speed: PackedFloat64Array=clock.speed
+	var distances: PackedFloat64Array=clock.distances
+	var n: int=speed.size()
+	var lap: float=clock.lap_m
+	if n<3 or stations.size()!=n+1 or distances.size()!=n or not is_finite(lap) or lap<=150.0: return {}
+	var lower: float=target-120.0
+	var upper: float=target+30.0
+	var cycle: int=floori(lower/lap)
+	var first: int=_clock_index(stations,fposmod(lower,lap))
+	var active: bool=false
+	var onset: float=0.0
+	var entry_speed: float=0.0
+	var peak: float=0.0
+	var best: Dictionary={"available":false}
+	# Include one preceding edge to detect a run already underway at
+	# the search boundary, and an edge after the zone to close the run.
+	for j in range(first-1,first+n+2):
+		var i: int=posmod(j,n)
+		var lap_index: int=cycle+floori(float(j)/float(n))
+		var s0: float=stations[i]+float(lap_index)*lap
+		var s1: float=stations[i+1]+float(lap_index)*lap
+		var v0: float=speed[i]
+		var v1: float=speed[(i+1)%n]
+		if not is_finite(v0) or not is_finite(v1) or v0<0.0 or v1<0.0 or not is_finite(distances[i]) or distances[i]<=0.0: return {}
+		var decel: float=(v0*v0-v1*v1)/(2.0*distances[i])
+		if not is_finite(decel): return {}
+		if decel>0.05:
+			if not active:
+				active=true
+				onset=s0
+				entry_speed=v0
+				peak=0.0
+			peak=maxf(peak,decel)
+		elif active:
+			var loss: float=entry_speed-v0
+			if onset>=lower and onset<target and s0<=upper and loss>float(best.get("speed_loss_mps",0.0)):
+				best={"available":true,"onset_m":onset,"end_m":s0,"entry_mps":entry_speed,"exit_mps":v0,"speed_loss_mps":loss,"peak_decel_mps2":peak}
+			active=false
+		if s1>upper and not active: break
+	return best
+
+# Conservative sampled order predicate; a late braking witness is not
+# itself an overtaking event. Explicit numerical thresholds are research
+# choices, not calibrated driver behavior or sporting rules.
+static func late_brake_order(station_delay: float,time_delay: float,closing_gain: float,defender_time: float,attacker_time: float,horizon: float) -> bool:
+	for v in [station_delay,time_delay,closing_gain,defender_time,attacker_time,horizon]:
+		if not is_finite(float(v)): return false
+	return defender_time>=0.0 and attacker_time<=horizon and station_delay>=1.0 and time_delay>=0.1 and closing_gain>=0.5 and attacker_time>defender_time
+
+static func divebomb_prediction(defender: Dictionary,attacker: Dictionary,target: float,inside_side: int,defender_station: float,gap_m: float,horizon_s: float=8.0) -> Dictionary:
+	var result: Dictionary=inside_prediction(defender,attacker,target,inside_side,defender_station,gap_m,horizon_s)
+	if result.is_empty(): return {}
+	var da: Dictionary=braking_run(defender,target)
+	var aa: Dictionary=braking_run(attacker,target)
+	if da.is_empty() or aa.is_empty(): return {}
+	var witness: Dictionary={"defender_brake":da,"attacker_brake":aa,"late_closing":false,"ordered_inside_overlap":false,"completed":false,"sporting_ready":false}
+	if bool(da.available) and bool(aa.available):
+		var limit: float=7.0 if str(defender.condition)=="wet" else 12.0
+		if str(defender.condition)!=str(attacker.condition) or float(da.peak_decel_mps2)>limit+0.000001 or float(aa.peak_decel_mps2)>limit+0.000001: return {}
+		var td0: float=station_clock_time(defender,defender_station)
+		var ta0: float=station_clock_time(attacker,defender_station-gap_m)
+		var td: float=station_clock_time(defender,float(da.onset_m))-td0
+		var ta: float=station_clock_time(attacker,float(aa.onset_m))-ta0
+		var station_delay: float=float(aa.onset_m)-float(da.onset_m)
+		witness["defender_onset_s"]=td
+		witness["attacker_onset_s"]=ta
+		witness["station_delay_m"]=station_delay
+		witness["time_delay_s"]=ta-td
+		if td>=0.0 and ta>td and ta<=horizon_s:
+			var d0: Dictionary=timed_pose(defender,td0+td)
+			var a0: Dictionary=timed_pose(attacker,ta0+td)
+			var d1: Dictionary=timed_pose(defender,td0+ta)
+			var a1: Dictionary=timed_pose(attacker,ta0+ta)
+			if d0.is_empty() or a0.is_empty() or d1.is_empty() or a1.is_empty(): return {}
+			var gain: float=(float(a1.s)-float(d1.s))-(float(a0.s)-float(d0.s))
+			witness["closing_gain_m"]=gain
+			witness["late_closing"]=late_brake_order(station_delay,ta-td,gain,td,ta,horizon_s) and float(a0.s)<float(d0.s) and float(a1.s)<float(d1.s)
+			var inside: Dictionary=result.get("inside_witness",{})
+			witness["ordered_inside_overlap"]=bool(result.get("accepted",false)) and bool(witness.late_closing) and bool(inside.get("inside_overlap",false)) and float(inside.get("first_inside_overlap_s",-1.0))>=ta
+			witness["completed"]=bool(witness.ordered_inside_overlap) and bool(inside.get("completed",false))
+	result["divebomb_witness"]=witness
+	return result

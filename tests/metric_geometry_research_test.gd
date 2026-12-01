@@ -1123,6 +1123,24 @@ func predictive_duel_fixture() -> void:
 	check(var_to_bytes(pass_result)==var_to_bytes(M.predictive_duel(slow,fast,0.0,-8.0,2.0)),"deterministic timed prediction")
 
 
+func divebomb_braking_fixture() -> void:
+	# Synthetic clock verifies extraction only, not racing geometry.
+	var clock: Dictionary={"stations":PackedFloat64Array([0,20,40,60,80,100,120,140,160]),"speed":PackedFloat64Array([20,20,20,18,15,15,20,20]),"distances":PackedFloat64Array([20,20,20,20,20,20,20,20]),"lap_m":160.0}
+	var frozen: PackedByteArray=var_to_bytes(clock)
+	var run: Dictionary=M.braking_run(clock,100.0)
+	check(bool(run.get("available",false)) and float(run.get("onset_m",-1.0))==40.0 and float(run.get("end_m",-1.0))==80.0 and float(run.get("speed_loss_mps",-1.0))==5.0,"complete braking run extraction")
+	var seam: Dictionary=M.braking_run(clock,260.0)
+	check(bool(seam.get("available",false)) and float(seam.get("onset_m",-1.0))==200.0 and float(seam.get("end_m",-1.0))==240.0,"braking run periodic station")
+	var flat: Dictionary=clock.duplicate(true)
+	flat["speed"]=PackedFloat64Array([20,20,20,20,20,20,20,20])
+	check(not bool(M.braking_run(flat,100.0).get("available",true)),"no braking not invented")
+	check(M.late_brake_order(2.0,0.3,1.0,1.0,1.3,8.0),"synthetic later braking closing order")
+	check(not M.late_brake_order(-2.0,0.3,1.0,1.0,1.3,8.0),"earlier station veto")
+	check(not M.late_brake_order(2.0,-0.3,1.0,1.3,1.0,8.0),"earlier time veto")
+	check(not M.late_brake_order(2.0,0.3,-1.0,1.0,1.3,8.0),"no closing veto")
+	check(not M.late_brake_order(2.0,0.3,1.0,7.8,8.1,8.0),"outside horizon veto")
+	check(var_to_bytes(clock)==frozen,"braking observation immutable")
+
 func switchback_witness_fixture() -> void:
 	var events: Array=[
 		{"t_s":0.0,"outside":true,"inside":false,"rear":true,"rear_interval":false,"exit_overlap":false},
@@ -1222,6 +1240,18 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var unresolved: int=0
 	var selected_dry: int=0
 	var selected_wet: int=0
+	var dive_reports: Array=[]
+	var dive_attempts: int=0
+	var dive_accepted: int=0
+	var dive_geometric_vetoes: int=0
+	var dive_unresolved: int=0
+	var dive_predictions: int=0
+	var dive_safe: int=0
+	var dive_safety_vetoes: int=0
+	var dive_braking_pairs: int=0
+	var dive_late_safe: int=0
+	var dive_overlaps: int=0
+	var dive_completed: int=0
 	var outside_reports: Array=[]
 	var outside_attempts: int=0
 	var outside_accepted: int=0
@@ -1416,6 +1446,8 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 		var predictions: Array=[]
 		var inside_track: Dictionary={"code":code,"target_station_m":target,"inside_side":inside,"pair_accepted":false,"predictions":[]}
 		var outside_track: Dictionary={"code":code,"target_station_m":target,"inside_side":inside,"pair_accepted":false,"predictions":[]}
+		var dive_track: Dictionary={"code":code,"target_station_m":target,"inside_side":inside,"pair_accepted":false,"predictions":[]}
+		dive_attempts+=1
 		outside_attempts+=1
 		inside_attempts+=1
 		for shift in [1.0,1.375,1.75]:
@@ -1471,6 +1503,29 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 							else:
 								inside_unresolved+=1
 							inside_track.predictions.append(inside_result)
+							dive_predictions+=1
+							var dive: Dictionary=M.divebomb_prediction(attacker_clock,defender_clock,target,inside,target-60.0,gap)
+							var dive_witness: Dictionary=dive.get("divebomb_witness",{})
+							var dive_base: Dictionary=dive.duplicate(true)
+							dive_base.erase("divebomb_witness")
+							dive_base["condition"]=condition
+							dive_base["initial_gap_m"]=gap
+							check(dive_base==inside_result and not dive_witness.is_empty(),"divebomb preserves stage 24 and supplies diagnostic "+code)
+							dive["condition"]=condition
+							dive["initial_gap_m"]=gap
+							if not dive_witness.is_empty() and bool(dive_witness.defender_brake.available) and bool(dive_witness.attacker_brake.available): dive_braking_pairs+=1
+							if bool(dive.get("accepted",false)):
+								dive_safe+=1
+								if bool(dive_witness.get("late_closing",false)): dive_late_safe+=1
+								if bool(dive_witness.get("ordered_inside_overlap",false)): dive_overlaps+=1
+								if bool(dive_witness.get("completed",false)):
+									check(bool(dive_witness.ordered_inside_overlap) and bool(dive.inside_witness.completed),"divebomb completion requires ordered inside witness and full clearance "+code)
+									dive_completed+=1
+							elif str(dive.get("reason","")) in ["initial_body_margin_veto","body_margin_veto","clearance_not_certified"]:
+								dive_safety_vetoes+=1
+							else:
+								dive_unresolved+=1
+							dive_track.predictions.append(dive)
 							# Same symmetric pair, Stage 22 roles unchanged.
 							outside_predictions+=1
 							var outside_result: Dictionary=M.outside_prediction(defender_clock,attacker_clock,target,inside,target-60.0,gap)
@@ -1505,17 +1560,23 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 					inside_track["pair_accepted"]=true
 					outside_accepted+=1
 					outside_track["pair_accepted"]=true
+					dive_accepted+=1
+					dive_track["pair_accepted"]=true
 				elif str(pair.get("reason","")) in ["source_tube_width","insufficient_projected_separation"]:
 					inside_geometric_vetoes+=1
 					inside_track["reason"]=pair.reason
 					outside_geometric_vetoes+=1
 					outside_track["reason"]=pair.reason
+					dive_geometric_vetoes+=1
+					dive_track["reason"]=pair.reason
 				else:
 					inside_unresolved+=1
 					outside_unresolved+=1
+					dive_unresolved+=1
 			pairs.append(pair)
 		inside_reports.append(inside_track)
 		outside_reports.append(outside_track)
+		dive_reports.append(dive_track)
 		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"defensive pair inputs immutable "+code)
 		defense_reports.append({"code":code,"target_station_m":target,"inside_side":inside,"incumbent_id":selected.id,"pairs":pairs,"sporting_ready":false})
 		prediction_reports.append({"code":code,"target_station_m":target,"predictions":predictions})
@@ -1561,6 +1622,9 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	check(inside_unresolved==0 and inside_accepted+inside_geometric_vetoes==inside_attempts and inside_predictions==inside_accepted*4 and inside_safe+inside_safety_vetoes==inside_predictions,"inside matrix no unexplained outcomes")
 	check(outside_reports.size()==count and outside_attempts==count,"complete outside pair matrix")
 	check(outside_unresolved==0 and outside_accepted+outside_geometric_vetoes==outside_attempts and outside_predictions==outside_accepted*4 and outside_safe+outside_safety_vetoes==outside_predictions,"outside matrix no unexplained outcomes")
+	check(dive_reports.size()==count and dive_attempts==count,"complete divebomb pair matrix")
+	check(dive_unresolved==0 and dive_accepted+dive_geometric_vetoes==dive_attempts and dive_predictions==dive_accepted*4 and dive_safe+dive_safety_vetoes==dive_predictions,"divebomb matrix no unexplained outcomes")
+	_emit_lateral_report("METRIC_DIVEBOMB_REPORT",{"count":dive_reports.size(),"attempts":dive_attempts,"accepted":dive_accepted,"geometric_vetoes":dive_geometric_vetoes,"unresolved":dive_unresolved,"predictions":dive_predictions,"interval_certified":dive_safe,"safety_vetoes":dive_safety_vetoes,"braking_pairs":dive_braking_pairs,"late_closing_certified":dive_late_safe,"ordered_inside_overlaps":dive_overlaps,"completed_projected":dive_completed,"tracks":dive_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_OUTSIDE_OVERTAKE_REPORT",{"count":outside_reports.size(),"attempts":outside_attempts,"accepted":outside_accepted,"geometric_vetoes":outside_geometric_vetoes,"unresolved":outside_unresolved,"predictions":outside_predictions,"interval_certified":outside_safe,"safety_vetoes":outside_safety_vetoes,"outside_overlap_witnesses":outside_overlaps,"completed_projected":outside_completed,"tracks":outside_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_INSIDE_OVERTAKE_REPORT",{"count":inside_reports.size(),"attempts":inside_attempts,"accepted":inside_accepted,"geometric_vetoes":inside_geometric_vetoes,"unresolved":inside_unresolved,"predictions":inside_predictions,"interval_certified":inside_safe,"safety_vetoes":inside_safety_vetoes,"inside_overlap_witnesses":inside_overlaps,"completed_projected":inside_completed,"tracks":inside_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_SWITCHBACK_RESEARCH_REPORT",{"count":switch_reports.size(),"attempts":switch_attempts,"accepted":switch_accepted,"width_rejected":switch_vetoes,"unresolved":switch_unresolved,"predictions":switch_predictions,"interval_certified":switch_safe,"safety_vetoes":switch_safety_vetoes,"cross_behind_witnesses":switch_crossings,"completed_projected":switch_completed,"tracks":switch_reports,"sporting_ready":false})
@@ -1639,6 +1703,7 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	divebomb_braking_fixture()
 	switchback_witness_fixture()
 	predictive_duel_fixture()
 	defensive_pair_fixture()
