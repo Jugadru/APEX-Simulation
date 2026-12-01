@@ -338,6 +338,71 @@ func cross_source_fixture(directory: String, manifest: Dictionary) -> void:
 	check(reports.size()==15 and geo_reports.size()==17,"complete independent cross-source inventory")
 	print("METRIC_CROSS_SOURCE_REPORT ",JSON.stringify({"metric_count":reports.size(),"geo_count":geo_reports.size(),"metric":reports,"geographic":geo_reports,"car_width_m":2.0,"edge_m":0.5,"gap_m":0.5,"historical_width_transfer":false,"sporting_ready":false}))
 
+
+func station_fixture() -> void:
+	var circle: Array[Vector2]=[]
+	var mirror: Array[Vector2]=[]
+	for i in range(720):
+		var angle: float=TAU*float(i)/720.0
+		circle.append(Vector2(cos(angle),sin(angle))*100.0)
+		mirror.append(Vector2(cos(angle),-sin(angle))*100.0)
+	var loop: Dictionary=M.station_loop(circle)
+	var mirrored: Dictionary=M.station_loop(mirror)
+	check(not loop.is_empty() and not mirrored.is_empty(),"periodic circle station index")
+	if loop.is_empty() or mirrored.is_empty(): return
+	var lap: float=float(loop.length_m)
+	check(absf(lap-TAU*100.0)<0.01,"circle polygon length")
+	check(M.station_point(loop,0.0).distance_to(M.station_point(loop,lap))<0.00001,"station seam")
+	check(M.station_point(loop,-7.0).distance_to(M.station_point(loop,lap-7.0))<0.00001,"negative station wraps")
+	var frame: Dictionary=M.station_frame(loop,0.0,10.0)
+	var other: Dictionary=M.station_frame(mirrored,0.0,10.0)
+	check(not frame.is_empty() and not other.is_empty(),"circle frames valid")
+	if frame.is_empty() or other.is_empty(): return
+	check(absf(float(frame.curvature)-0.01)<0.00001 and absf(float(other.curvature)+0.01)<0.00001,"signed curvature mirror")
+	check(Vector2(frame.normal).distance_to(Vector2(-1.0,0.0))<0.00001,"circle inward left normal")
+	check(is_zero_approx(M.three_point_curvature(Vector2(0,0),Vector2(5,0),Vector2(10,0))),"straight curvature zero")
+	check(is_inf(M.three_point_curvature(Vector2.ZERO,Vector2.ZERO,Vector2(10,0))),"degenerate curvature rejected")
+	var inner: Dictionary=M.constant_offset_lap(loop,2.0,10.0,2.0,2.0,0.5)
+	var outer: Dictionary=M.constant_offset_lap(loop,-2.0,10.0,2.0,2.0,0.5)
+	var reverse_inner: Dictionary=M.constant_offset_lap(mirrored,-2.0,10.0,2.0,2.0,0.5)
+	check(bool(inner.get("accepted",false)) and bool(outer.get("accepted",false)) and bool(reverse_inner.get("accepted",false)),"circle offset paths valid")
+	if bool(inner.get("accepted",false)) and bool(outer.get("accepted",false)) and bool(reverse_inner.get("accepted",false)):
+		check(absf(float(inner.length_m)-TAU*98.0)<0.03 and absf(float(outer.length_m)-TAU*102.0)<0.03,"physical offset circle distances")
+		check(absf(float(inner.length_m)-float(reverse_inner.length_m))<0.001,"mirrored offset length invariant")
+		check(str(inner.width_status)=="unknown" and not bool(inner.sporting_ready),"no width inferred from centreline")
+	var source: Dictionary=M.import_metric_csv("# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n",400.0,"synthetic source")
+	var indexed: Dictionary=M.station_loop(source.points_m,source.edges)
+	check(not indexed.is_empty() and M.station_point(indexed,150.0).is_equal_approx(Vector2(100,50)),"source arc station uses original width coordinates")
+	check(M.constant_offset_lap(indexed,-2.0,10.0,5.0,2.0,0.5).get("reason","")=="static_width","narrowest asymmetric edge vetoes fixed offset")
+	check(M.station_loop([Vector2.ZERO,Vector2.ZERO,Vector2(1,0),Vector2(0,1)]).is_empty(),"duplicate station rejected")
+
+# Audit all original TUM metric sources independently; no SVG width fusion.
+func metric_station_audit(directory: String, manifest: Dictionary) -> void:
+	var reports: Array=[]
+	for row in manifest.tracks:
+		var code: String=str(row.code)
+		var source: Dictionary=M.import_metric_csv(FileAccess.get_file_as_string(directory.path_join(str(row.file))),float(row.declared_m),"pinned TUM metric source")
+		if source.is_empty():
+			check(false,"station audit source available "+code)
+			continue
+		var loop: Dictionary=M.station_loop(source.points_m,source.edges)
+		check(not loop.is_empty(),"source metric station index "+code)
+		if loop.is_empty(): continue
+		check(absf(float(loop.length_m)-float(source.length_m))<0.000001,"source stations preserved "+code)
+		var frozen: PackedByteArray=var_to_bytes(loop)
+		var arms: Array=[]
+		for offset in [-2.0,0.0,2.0]:
+			for window in [5.0,10.0,20.0]:
+				var result: Dictionary=M.constant_offset_lap(loop,offset,window,5.0,2.0,0.5)
+				check(not result.is_empty() and not bool(result.get("sporting_ready",true)),"diagnostic offset arm "+code)
+				if bool(result.get("accepted",false)):
+					check(float(result.length_m)>0.0 and is_finite(float(result.peak_path_curvature)),"finite diagnostic offset lap "+code)
+				arms.append({"offset_m":offset,"window_m":window,"result":result})
+		check(var_to_bytes(loop)==frozen,"station audit immutable "+code)
+		reports.append({"code":code,"source_length_m":loop.length_m,"arms":arms})
+	check(reports.size()==15,"all 15 source station audits")
+	print("METRIC_STATION_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"quality":"sampled metric source geometry only","sporting_ready":false}))
+
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
 	var p: Dictionary=M.import_metric_csv(sample,400.0,"synthetic CSV")
@@ -362,6 +427,7 @@ func external_geometry_fixture() -> void:
 	historical_calendar_fixture(directory,manifest,season)
 	historical_outline_fixture(directory,manifest,references)
 	cross_source_fixture(directory,manifest)
+	metric_station_audit(directory,manifest)
 	var alignments: Array=[]
 	var reports: Array=[]
 	for row in manifest.tracks:
@@ -390,6 +456,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	station_fixture()
 	capacity_fraction_fixture()
 	identity_fixture()
 	alignment_fixture()

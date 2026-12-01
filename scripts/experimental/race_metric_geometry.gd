@@ -477,3 +477,111 @@ static func static_capacity_fraction(profile: Dictionary, n: int, car_width: flo
 		elif maxf(wa,wb)>threshold:
 			available+=span*(maxf(wa,wb)-threshold)/absf(wb-wa)
 	return available/lap
+
+# Periodic metric station index. For an imported width source, retain its
+# original double-precision station knots (not normalized SVG stations).
+# The source points are Vector2, so allow a small representation tolerance
+# when comparing chord lengths to the original station differences.
+static func station_loop(points: Array, edges: Dictionary={}) -> Dictionary:
+	if points.size()<4: return {}
+	var stations: PackedFloat64Array=PackedFloat64Array()
+	var total: float=0.0
+	var has_edges: bool=not edges.is_empty()
+	if has_edges and (not edges.has_all(["knots","lap_m"]) or edges.knots.size()!=points.size()): return {}
+	for i in range(points.size()):
+		if not points[i] is Vector2 or not points[(i+1)%points.size()] is Vector2: return {}
+		var a: Vector2=points[i]
+		var b: Vector2=points[(i+1)%points.size()]
+		var chord: float=a.distance_to(b)
+		if not a.is_finite() or not is_finite(chord) or chord<=0.0: return {}
+		if has_edges:
+			var station: float=float(edges.knots[i].s)
+			var next: float=float(edges.knots[i+1].s) if i+1<points.size() else float(edges.lap_m)
+			if not is_finite(station) or not is_finite(next) or next<=station or absf(next-station-chord)>0.01 or absf(station-total)>0.000001: return {}
+			stations.append(station)
+			total=next
+		else:
+			stations.append(total)
+			total+=chord
+	if not is_finite(total) or total<=0.0: return {}
+	return {"points_m":points.duplicate(),"stations_m":stations,"length_m":total,"edges":edges.duplicate(true),"sporting_ready":false}
+
+# Binary search on a validated closed station index; never search by
+# nearest spatial point, which would confuse Suzuka's crossing branches.
+static func station_point(loop: Dictionary, s: float) -> Vector2:
+	if loop.is_empty() or not is_finite(s): return Vector2(INF,INF)
+	var lap: float=float(loop.length_m)
+	var x: float=fposmod(s,lap)
+	var stations: PackedFloat64Array=loop.stations_m
+	var points: Array=loop.points_m
+	var lo: int=0
+	var hi: int=stations.size()
+	while hi-lo>1:
+		var mid: int=(lo+hi)>>1
+		if stations[mid]<=x: lo=mid
+		else: hi=mid
+	var end: float=stations[lo+1] if lo+1<stations.size() else lap
+	var a: Vector2=points[lo]
+	var b: Vector2=points[(lo+1)%points.size()]
+	return a.lerp(b,(x-stations[lo])/(end-stations[lo]))
+
+# Signed Menger curvature through three points, in source coordinate
+# handedness. Zero for collinear nondegenerate points; no radius invented
+# for collapsed points. A chord-based estimate, not a smooth survey spline.
+static func three_point_curvature(a: Vector2, b: Vector2, c: Vector2) -> float:
+	var ab: Vector2=b-a
+	var bc: Vector2=c-b
+	var ac: Vector2=c-a
+	var denominator: float=ab.length()*bc.length()*ac.length()
+	if not is_finite(denominator) or denominator<=0.000000001: return INF
+	return 2.0*ab.cross(bc)/denominator
+
+static func station_frame(loop: Dictionary, s: float, window_m: float) -> Dictionary:
+	if loop.is_empty() or not is_finite(s) or not is_finite(window_m) or window_m<=0.0 or window_m>=float(loop.length_m)*0.25: return {}
+	var a: Vector2=station_point(loop,s-window_m)
+	var b: Vector2=station_point(loop,s)
+	var c: Vector2=station_point(loop,s+window_m)
+	var tangent: Vector2=(c-a).normalized()
+	var curvature: float=three_point_curvature(a,b,c)
+	if not tangent.is_finite() or tangent.length_squared()<0.5 or not is_finite(curvature): return {}
+	return {"point":b,"tangent":tangent,"normal":Vector2(-tangent.y,tangent.x),"curvature":curvature}
+
+# Fixed-offset full-lap laboratory candidates. Width checks are exact only
+# for the static Frenet lateral interval, not an oriented swept footprint.
+# No permission to drive a trajectory: all outputs remain non-sporting.
+static func constant_offset_lap(loop: Dictionary, offset: float, window_m: float, sample_m: float, car_width: float, edge: float) -> Dictionary:
+	if loop.is_empty(): return {}
+	for value in [offset,window_m,sample_m,car_width,edge]:
+		if not is_finite(float(value)): return {}
+	if window_m<=0.0 or sample_m<=0.0 or car_width<=0.0 or edge<0.0: return {}
+	var lap: float=float(loop.length_m)
+	var n: int=ceili(lap/sample_m)
+	if n<8 or n>8192: return {}
+	var edges: Dictionary=loop.edges
+	var width_status: String="unknown"
+	if not edges.is_empty():
+		width_status="static_lateral_interval_clear"
+		for knot in edges.knots:
+			var bounds: Vector2=lane_bounds(float(knot.left),float(knot.right),car_width,edge)
+			if offset<bounds.x or offset>bounds.y:
+				return {"accepted":false,"reason":"static_width","sporting_ready":false}
+	var points: Array[Vector2]=[]
+	var peak_center: float=0.0
+	for i in range(n):
+		var frame: Dictionary=station_frame(loop,lap*float(i)/float(n),window_m)
+		if frame.is_empty(): return {"accepted":false,"reason":"invalid_frame","sporting_ready":false}
+		var k: float=float(frame.curvature)
+		if 1.0-k*offset<=0.0: return {"accepted":false,"reason":"sampled_singular_offset","sporting_ready":false}
+		var p: Vector2=frame.point
+		var normal: Vector2=frame.normal
+		points.append(p+normal*offset)
+		peak_center=maxf(peak_center,absf(k))
+	var total: float=0.0
+	var peak_path: float=0.0
+	for i in range(n):
+		var chord: float=points[i].distance_to(points[(i+1)%n])
+		var k: float=three_point_curvature(points[posmod(i-1,n)],points[i],points[(i+1)%n])
+		if not is_finite(chord) or chord<=0.0 or not is_finite(k): return {"accepted":false,"reason":"invalid_path","sporting_ready":false}
+		total+=chord
+		peak_path=maxf(peak_path,absf(k))
+	return {"accepted":true,"length_m":total,"samples":n,"offset_m":offset,"window_m":window_m,"peak_center_curvature":peak_center,"peak_path_curvature":peak_path,"width_status":width_status,"sporting_ready":false}
