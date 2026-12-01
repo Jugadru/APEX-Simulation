@@ -2,6 +2,8 @@
 
 Simulador de gerenciamento de equipes automobilísticas em **Godot 4.7.2**. O jogador administra pilotos, funcionários, estratégia, engenharia e operações; as corridas de 24 carros são simuladas pelo Core 2, com apresentação 2D/3D. Temporada histórica inicial: Fórmula 1 de 2012. O APEX 2 Next Engine continua experimental e separado.
 
+**[⬇ DOWNLOAD — APEX v0.7.3.1 (ZIP do projeto)](https://github.com/Jugadru/APEX-Simulation/archive/e15efce341fb417a499a97a4d7eba77891f6f152.zip)** · [Releases PC](https://github.com/Jugadru/APEX-Simulation/releases)
+
 ## Estado atual
 
 | Item | Versão / situação |
@@ -54,9 +56,15 @@ A identificação de versão acompanha a última revisão **oficial**, não a nu
 
 [Notas técnicas, evidências e limitações da 9.22](docs/APEX_RELEASE_v0.6.6.9.22_RACE_ENGINEER.md). FULL/endurance, GPU física, qualidade de áudio real e exportação da 9.22 não foram comprovados por estes testes.
 
-## Baixar e jogar a versão atual
+## Baixar e jogar — v0.7.3.1 oficial
 
-**Código-fonte (recomendado para jogar a versão integrada):** [baixar ZIP da main](https://github.com/Jugadru/APEX-Simulation/archive/refs/heads/main.zip). Para uma referência esportiva imutável, [ZIP do merge 048 com padrão 047](https://github.com/Jugadru/APEX-Simulation/archive/9869ca56399803bf062a5b19940d9968091e7535.zip) — este snapshot antecede a atualização de identificação e ainda exibe v0.6.8.
+**[⬇ Baixar APEX v0.7.3.1 — ZIP completo para Godot 4.7.2](https://github.com/Jugadru/APEX-Simulation/archive/e15efce341fb417a499a97a4d7eba77891f6f152.zip)**
+
+Snapshot imutável `e15efce341fb417a499a97a4d7eba77891f6f152`, com identificação interna v0.7.3.1 e revisão esportiva oficial 047. Não é um executável; extraia o ZIP completo e siga os passos abaixo.
+
+**[Releases e pacotes PC (Linux/Windows)](https://github.com/Jugadru/APEX-Simulation/releases)** — confira a release v0.7.3.1 e seus anexos quando a exportação e publicação forem aprovadas. Não baixe releases 0.6.x esperando a física atual.
+
+[ZIP da main para desenvolvimento](https://github.com/Jugadru/APEX-Simulation/archive/refs/heads/main.zip). A revisão 048 está integrada mas experimental; 049 e Real Track Geometry não fazem parte desta build oficial.
 
 1. Extraia **todo** o ZIP em uma pasta nova; não copie somente `project.godot` nem misture arquivos de versões antigas.
 2. Instale/abra Godot **4.7.2**, importe `project.godot` da pasta extraída, aguarde a importação e pressione **F5**.
@@ -65,7 +73,7 @@ A identificação de versão acompanha a última revisão **oficial**, não a nu
 
 Para atualização de um clone Git limpo, execute `git switch main` e `git pull --ff-only`, depois importe/execute no Godot. Não descarte alterações locais.
 
-**Executáveis:** as [releases históricas](https://github.com/Jugadru/APEX-Simulation/releases) não são builds da versão atual. Para gerar uma build PC atual, siga [exportação Linux e Windows via CI](docs/EXPORTACAO_PC_CI.md). Mantenha executável e `.pck` juntos após extrair. Uma exportação bem-sucedida não prova FPS, GPU ou funcionamento em todo hardware.
+**Executáveis:** confira a [página de releases](https://github.com/Jugadru/APEX-Simulation/releases) e a versão indicada em cada pacote. A exportação da v0.7.3.1 está vinculada ao snapshot fixo acima; as releases antigas continuam históricas. Para outras builds, siga [exportação Linux e Windows via CI](docs/EXPORTACAO_PC_CI.md). Mantenha executável e `.pck` juntos após extrair. Uma exportação bem-sucedida não prova FPS, GPU ou funcionamento em todo hardware.
 
 ## Evolução recente
 
