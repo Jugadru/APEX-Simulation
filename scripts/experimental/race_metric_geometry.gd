@@ -549,7 +549,7 @@ static func station_frame(loop: Dictionary, s: float, window_m: float) -> Dictio
 # Fixed-offset full-lap laboratory candidates. Width checks are exact only
 # for the static Frenet lateral interval, not an oriented swept footprint.
 # No permission to drive a trajectory: all outputs remain non-sporting.
-static func constant_offset_lap(loop: Dictionary, offset: float, window_m: float, sample_m: float, car_width: float, edge: float) -> Dictionary:
+static func constant_offset_lap(loop: Dictionary, offset: float, window_m: float, sample_m: float, car_width: float, edge: float, include_samples: bool=false) -> Dictionary:
 	if loop.is_empty(): return {}
 	for value in [offset,window_m,sample_m,car_width,edge]:
 		if not is_finite(float(value)): return {}
@@ -578,10 +578,104 @@ static func constant_offset_lap(loop: Dictionary, offset: float, window_m: float
 		peak_center=maxf(peak_center,absf(k))
 	var total: float=0.0
 	var peak_path: float=0.0
+	var segments: PackedFloat64Array=PackedFloat64Array()
+	var curvature: PackedFloat64Array=PackedFloat64Array()
 	for i in range(n):
 		var chord: float=points[i].distance_to(points[(i+1)%n])
 		var k: float=three_point_curvature(points[posmod(i-1,n)],points[i],points[(i+1)%n])
 		if not is_finite(chord) or chord<=0.0 or not is_finite(k): return {"accepted":false,"reason":"invalid_path","sporting_ready":false}
 		total+=chord
 		peak_path=maxf(peak_path,absf(k))
-	return {"accepted":true,"length_m":total,"samples":n,"offset_m":offset,"window_m":window_m,"peak_center_curvature":peak_center,"peak_path_curvature":peak_path,"width_status":width_status,"sporting_ready":false}
+		if include_samples:
+			segments.append(chord)
+			curvature.append(k)
+	var result: Dictionary={"accepted":true,"length_m":total,"samples":n,"offset_m":offset,"window_m":window_m,"peak_center_curvature":peak_center,"peak_path_curvature":peak_path,"width_status":width_status,"sporting_ready":false}
+	if include_samples:
+		result["segments_m"]=segments
+		result["node_curvature"]=curvature
+	return result
+
+# Research-only conservative sampled friction ellipse. For one segment,
+# use the larger endpoint squared speed and absolute curvature. The
+# longitudinal budget is the appropriate acceleration OR braking limit.
+# This is not a continuous tyre model, aero map or real 2012 car calibration.
+static func ellipse_utilization(q0: float, q1: float, ds: float, k: float, lateral: float, accel: float, brake: float) -> float:
+	if not is_finite(q0) or not is_finite(q1) or not is_finite(ds) or not is_finite(k) or not is_finite(lateral) or not is_finite(accel) or not is_finite(brake) or q0<0.0 or q1<0.0 or ds<=0.0 or lateral<=0.0 or accel<=0.0 or brake<=0.0: return INF
+	var limit: float=accel if q1>=q0 else brake
+	var longitudinal: float=(q1-q0)/(2.0*ds*limit)
+	var sideways: float=absf(k)*maxf(q0,q1)/lateral
+	return longitudinal*longitudinal+sideways*sideways
+
+# Monotone bound on the higher endpoint given the lower endpoint.
+# Bisection only decreases speed; never creates extra grip or acceleration.
+static func _ellipse_upper(low_q: float, high_q: float, ds: float, k: float, lateral: float, longitudinal: float) -> float:
+	if high_q<=low_q: return high_q
+	if ellipse_utilization(low_q,high_q,ds,k,lateral,longitudinal,longitudinal)<=1.0: return high_q
+	var lo: float=low_q
+	var hi: float=high_q
+	for iteration in range(48):
+		var mid: float=(lo+hi)*0.5
+		if ellipse_utilization(low_q,mid,ds,k,lateral,longitudinal,longitudinal)<=1.0: lo=mid
+		else: hi=mid
+	return lo
+
+# Closed lap speed envelope, including braking across the timing seam.
+# Node caps use both adjacent sampled edges. Forward/backward relaxation
+# has a bounded convergence budget and an independent final edge audit.
+# All lengths and speeds are SI; no artificial lap-time target.
+static func periodic_speed_profile(segments: PackedFloat64Array, curvature: PackedFloat64Array, maximum_mps: float, lateral: float, accel: float, brake: float) -> Dictionary:
+	var n: int=segments.size()
+	if n<3 or n>8192 or curvature.size()!=n: return {}
+	for v in [maximum_mps,lateral,accel,brake]:
+		if not is_finite(float(v)) or float(v)<=0.0: return {}
+	var edges: PackedFloat64Array=PackedFloat64Array()
+	var q: PackedFloat64Array=PackedFloat64Array()
+	edges.resize(n)
+	q.resize(n)
+	q.fill(maximum_mps*maximum_mps)
+	for i in range(n):
+		if not is_finite(segments[i]) or segments[i]<=0.0 or not is_finite(curvature[i]): return {}
+		var j: int=(i+1)%n
+		var k: float=maxf(absf(curvature[i]),absf(curvature[j]))
+		if not is_finite(k): return {}
+		edges[i]=k
+		if k>0.0:
+			var cap: float=lateral/k
+			q[i]=minf(q[i],cap)
+			q[j]=minf(q[j],cap)
+	var converged: bool=false
+	var iterations: int=0
+	for sweep in range(64):
+		var change: float=0.0
+		for i in range(n):
+			var j: int=(i+1)%n
+			var upper: float=_ellipse_upper(q[i],q[j],segments[i],edges[i],lateral,accel)
+			change=maxf(change,q[j]-upper)
+			q[j]=upper
+		for i in range(n-1,-1,-1):
+			var j: int=(i+1)%n
+			var upper: float=_ellipse_upper(q[j],q[i],segments[i],edges[i],lateral,brake)
+			change=maxf(change,q[i]-upper)
+			q[i]=upper
+		iterations=sweep+1
+		if change<=0.00000001:
+			converged=true
+			break
+	if not converged: return {"accepted":false,"reason":"nonconvergent","sporting_ready":false}
+	var speed: PackedFloat64Array=PackedFloat64Array()
+	var elapsed: float=0.0
+	var length: float=0.0
+	var max_usage: float=0.0
+	var braking_edges: int=0
+	for i in range(n):
+		var j: int=(i+1)%n
+		var usage: float=ellipse_utilization(q[i],q[j],segments[i],edges[i],lateral,accel,brake)
+		var v: float=sqrt(q[i])
+		var next: float=sqrt(q[j])
+		if not is_finite(usage) or usage>1.0000001 or not is_finite(v) or not is_finite(next) or v+next<=0.0: return {"accepted":false,"reason":"ellipse_audit","sporting_ready":false}
+		speed.append(v)
+		elapsed+=2.0*segments[i]/(v+next)
+		length+=segments[i]
+		max_usage=maxf(max_usage,usage)
+		if next<v-0.000001: braking_edges+=1
+	return {"accepted":true,"time_s":elapsed,"length_m":length,"speed_mps":speed,"edge_curvature":edges,"max_ellipse_squared":max_usage,"braking_edges":braking_edges,"iterations":iterations,"sporting_ready":false}

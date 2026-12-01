@@ -423,6 +423,80 @@ func metric_station_audit(directory: String, manifest: Dictionary) -> void:
 	check(reports.size()==15,"all 15 source station audits")
 	print("METRIC_STATION_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"quality":"sampled metric source geometry only","sporting_ready":false}))
 
+
+func periodic_speed_fixture() -> void:
+	var ds: PackedFloat64Array=PackedFloat64Array([100.0,100.0,100.0,100.0,100.0,100.0])
+	var circle: PackedFloat64Array=PackedFloat64Array([0.01,0.01,0.01,0.01,0.01,0.01])
+	var p: Dictionary=M.periodic_speed_profile(ds,circle,85.0,20.0,5.0,12.0)
+	check(bool(p.get("accepted",false)),"periodic constant curvature envelope")
+	if bool(p.get("accepted",false)):
+		check(absf(float(p.time_s)-600.0/sqrt(2000.0))<0.000001,"analytic periodic circle time")
+		for v in p.speed_mps: check(absf(float(v)-sqrt(2000.0))<0.000001,"analytic circle speed")
+	var k: PackedFloat64Array=PackedFloat64Array([0.04,0.0,0.0,0.0,0.0,0.0])
+	var dry: Dictionary=M.periodic_speed_profile(ds,k,85.0,20.0,5.0,12.0)
+	var wet: Dictionary=M.periodic_speed_profile(ds,k,85.0,12.0,3.0,7.0)
+	check(bool(dry.get("accepted",false)) and bool(wet.get("accepted",false)),"periodic braking and reduced grip envelopes")
+	if bool(dry.get("accepted",false)) and bool(wet.get("accepted",false)):
+		check(float(wet.time_s)>float(dry.time_s),"reduced grip increases lap time")
+		check(float(dry.speed_mps[4])>float(dry.speed_mps[5]),"braking before seam")
+		check(float(dry.speed_mps[5])<=sqrt(500.0)+0.000001 and float(dry.speed_mps[0])<=sqrt(500.0)+0.000001,"curve cap extends across seam")
+		check(float(dry.max_ellipse_squared)<=1.0000001 and int(dry.braking_edges)>0,"combined envelope audited")
+		var shifted: PackedFloat64Array=PackedFloat64Array([0.0,0.0,0.04,0.0,0.0,0.0])
+		var rotation: Dictionary=M.periodic_speed_profile(ds,shifted,85.0,20.0,5.0,12.0)
+		check(bool(rotation.get("accepted",false)) and absf(float(rotation.get("time_s",0.0))-float(dry.time_s))<0.000001,"rotation invariant periodic lap time")
+	check(M.ellipse_utilization(100.0,120.0,10.0,0.0,20.0,1.0,2.0)==1.0,"pure longitudinal limit")
+	check(M.ellipse_utilization(100.0,100.0,10.0,0.2,20.0,1.0,2.0)==1.0,"pure lateral limit")
+	check(M.ellipse_utilization(100.0,120.0,10.0,0.1,20.0,1.0,2.0)>1.0,"combined demand rejects independent full budgets")
+	check(M.periodic_speed_profile(ds,k,85.0,0.0,5.0,12.0).is_empty(),"zero lateral grip rejected")
+
+func metric_speed_audit(directory: String, manifest: Dictionary) -> void:
+	var reports: Array=[]
+	var total_arms: int=0
+	for row in manifest.tracks:
+		var code: String=str(row.code)
+		var source: Dictionary=M.import_metric_csv(FileAccess.get_file_as_string(directory.path_join(str(row.file))),float(row.declared_m),"pinned TUM metric source")
+		if source.is_empty():
+			check(false,"speed audit source "+code)
+			continue
+		var loop: Dictionary=M.station_loop(source.points_m,source.edges)
+		check(not loop.is_empty(),"speed audit station index "+code)
+		if loop.is_empty(): continue
+		var arms: Array=[]
+		var frozen: PackedByteArray=var_to_bytes(loop)
+		for offset in [-2.0,0.0,2.0]:
+			for resolution in [5.0,2.5]:
+				var path: Dictionary=M.constant_offset_lap(loop,offset,10.0,resolution,2.0,0.5,true)
+				check(not path.is_empty(),"speed path calculated "+code)
+				total_arms+=1
+				var entry: Dictionary={"offset_m":offset,"sample_m":resolution,"path_accepted":bool(path.get("accepted",false))}
+				if not entry.path_accepted:
+					entry["reason"]=path.get("reason","missing")
+					check(str(entry.reason)=="static_width","explicit width rejection "+code)
+					arms.append(entry)
+					continue
+				var segments: PackedFloat64Array=path.segments_m
+				var curvature: PackedFloat64Array=path.node_curvature
+				var dry: Dictionary=M.periodic_speed_profile(segments,curvature,85.0,20.0,5.0,12.0)
+				var wet: Dictionary=M.periodic_speed_profile(segments,curvature,85.0,12.0,3.0,7.0)
+				check(bool(dry.get("accepted",false)) and bool(wet.get("accepted",false)),"audited full lap speed envelopes "+code+" "+str(offset)+" "+str(resolution))
+				if bool(dry.get("accepted",false)) and bool(wet.get("accepted",false)):
+					check(float(wet.time_s)>float(dry.time_s),"reduced grip slower "+code)
+					for result in [dry,wet]:
+						check(absf(float(result.length_m)-float(path.length_m))<0.000001 and float(result.max_ellipse_squared)<=1.0000001,"path length and combined grip preserved "+code)
+					entry["dry_time_s"]=dry.time_s
+					entry["wet_time_s"]=wet.time_s
+					entry["dry_max_ellipse_squared"]=dry.max_ellipse_squared
+					entry["wet_max_ellipse_squared"]=wet.max_ellipse_squared
+					entry["dry_braking_edges"]=dry.braking_edges
+					entry["dry_iterations"]=dry.iterations
+					entry["wet_iterations"]=wet.iterations
+					entry["path_length_m"]=path.length_m
+				arms.append(entry)
+		check(var_to_bytes(loop)==frozen,"speed audit source immutable "+code)
+		reports.append({"code":code,"arms":arms})
+	check(reports.size()==15 and total_arms==90,"complete periodic speed matrix")
+	print("METRIC_SPEED_REPORT ",JSON.stringify({"count":reports.size(),"path_arms":total_arms,"tracks":reports,"quality":"synthetic vehicle limits on sampled reference geometry","sporting_ready":false}))
+
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
 	var p: Dictionary=M.import_metric_csv(sample,400.0,"synthetic CSV")
@@ -448,6 +522,7 @@ func external_geometry_fixture() -> void:
 	historical_outline_fixture(directory,manifest,references)
 	cross_source_fixture(directory,manifest)
 	metric_station_audit(directory,manifest)
+	metric_speed_audit(directory,manifest)
 	var alignments: Array=[]
 	var reports: Array=[]
 	for row in manifest.tracks:
@@ -476,6 +551,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	periodic_speed_fixture()
 	station_fixture()
 	capacity_fraction_fixture()
 	identity_fixture()
