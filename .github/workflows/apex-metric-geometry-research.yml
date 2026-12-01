@@ -67,31 +67,99 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/apex-outline-venv"
           "$RUNNER_TEMP/apex-outline-venv/bin/pip" install 'svgpathtools==1.6.1'
           "$RUNNER_TEMP/apex-outline-venv/bin/python" tools/research_historical_outlines.py --directory "$APEX_METRIC_SOURCE_DIR" --manifest data/research/metric_source_manifest.json --season data/season_2012.json
-      - name: Metric geometry research
+      - name: Metric geometry base and isolated lateral shards
         shell: bash
         run: |
           set -euo pipefail
-          bash tools/apex_ci_isolated_test.sh metric_geometry_research_test.gd | tee metric-geometry.log
+          mkdir -p metric-research-logs
+          for shard in base lateral_0 lateral_1 lateral_2; do
+            echo "METRIC_RESEARCH_START $shard"
+            APEX_METRIC_RESEARCH_SHARD="$shard" bash tools/apex_ci_isolated_test.sh metric_geometry_research_test.gd 2>&1 | tee "metric-research-logs/$shard.log"
+            grep -Fx "METRIC_RESEARCH_SHARD_PASS $shard" "metric-research-logs/$shard.log"
+            ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|METRIC_GEOMETRY_FAIL|METRIC_EXTERNAL_SOURCE_NOT_RUN)' "metric-research-logs/$shard.log"
+          done
+      - name: Verify complete metric coverage and aggregate reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee metric-geometry.log
+          import json, pathlib
+          root = pathlib.Path("metric-research-logs")
+          expected = [row["code"] for row in json.loads(pathlib.Path("data/research/metric_source_manifest.json").read_text())["tracks"]]
+          assert len(expected) == len(set(expected)) == 15
+          base = (root / "base.log").read_text().splitlines()
+          assert base.count("METRIC_RESEARCH_SHARD_PASS base") == 1
+          for marker in ("METRIC_EXTERNAL_SOURCE_REPORT", "METRIC_BRA_IDENTITY_REPORT", "METRIC_HISTORICAL_CALENDAR_REPORT", "METRIC_HISTORICAL_OUTLINE_REPORT", "METRIC_CROSS_SOURCE_REPORT", "METRIC_STATION_REPORT", "METRIC_SPEED_REPORT", "METRIC_FIXED_SUPPORT_REPORT", "METRIC_CUBIC_REPORT", "METRIC_C2_REPORT", "METRIC_CUBIC_SPEED_REPORT", "METRIC_CUBIC_PRECISION_REPORT", "METRIC_GEOMETRY_REPORT"):
+              assert sum(line.startswith(marker + " ") for line in base) == 1, marker
+          specs = {
+              "METRIC_LATERAL_CANDIDATE_REPORT": (5, "accepted", "width_rejected"),
+              "METRIC_PHASE_RESPONSE_REPORT": (4, "accepted", "width_rejected"),
+              "METRIC_EXIT_RESPONSE_REPORT": (2, "accepted", "width_rejected"),
+              "METRIC_OFFENSIVE_CORRIDOR_REPORT": (2, "accepted", "geometric_vetoes"),
+              "METRIC_DEFENSIVE_PAIR_REPORT": (3, "accepted", "geometric_vetoes"),
+              "METRIC_PREDICTIVE_DUEL_REPORT": (None, "interval_certified", "safety_vetoes"),
+          }
+          combined = {}
+          timings = {}
+          for i in range(3):
+              shard = f"lateral_{i}"
+              lines = (root / f"{shard}.log").read_text().splitlines()
+              assert lines.count("METRIC_RESEARCH_SHARD_PASS " + shard) == 1
+              begin = [json.loads(line.split(" ", 1)[1]) for line in lines if line.startswith("METRIC_SHARD_BEGIN ")]
+              elapsed = [json.loads(line.split(" ", 1)[1]) for line in lines if line.startswith("METRIC_SHARD_ELAPSED ")]
+              assert len(begin) == len(elapsed) == 1
+              assert begin[0]["shard"] == elapsed[0]["shard"] == shard
+              assert begin[0]["codes"] == expected[i*5:i*5+5]
+              timings[shard] = elapsed[0]["elapsed_ms"]
+              reports = {}
+              for line in lines:
+                  if not line.startswith("METRIC_SHARD_REPORT "): continue
+                  envelope = json.loads(line.split(" ", 1)[1])
+                  name = envelope["kind"]
+                  assert envelope["shard"] == shard and name in specs and name not in reports
+                  reports[name] = envelope["report"]
+              assert set(reports) == set(specs)
+              for name, (per_track, good, veto) in specs.items():
+                  report = reports[name]
+                  assert report["count"] == 5 and report["unresolved"] == 0 and report["sporting_ready"] is False
+                  assert [track["code"] for track in report["tracks"]] == expected[i*5:i*5+5]
+                  assert report["attempts"] == report[good] + report[veto]
+                  if per_track is not None:
+                      assert report["attempts"] == 5 * per_track
+                  else:
+                      assert report["attempts"] == reports["METRIC_DEFENSIVE_PAIR_REPORT"]["accepted"] * 4
+                      assert sum(len(track["predictions"]) for track in report["tracks"]) == report["attempts"]
+                      assert 0 <= report["projected_clearances"] <= report["interval_certified"]
+                  if name not in combined:
+                      combined[name] = dict(report)
+                  else:
+                      total = combined[name]
+                      assert total.keys() == report.keys()
+                      for key, value in report.items():
+                          if key == "tracks":
+                              total[key] += value
+                          elif type(value) is int:
+                              total[key] += value
+                          else:
+                              assert total[key] == value
+          for name, (per_track, good, veto) in specs.items():
+              report = combined[name]
+              assert report["count"] == 15 and report["unresolved"] == 0
+              assert [track["code"] for track in report["tracks"]] == expected
+              assert report["attempts"] == report[good] + report[veto]
+              if per_track is not None:
+                  assert report["attempts"] == 15 * per_track
+              else:
+                  assert report["attempts"] == combined["METRIC_DEFENSIVE_PAIR_REPORT"]["accepted"] * 4
+              print(name, json.dumps(report, separators=(",", ":")))
+          print("METRIC_RESEARCH_SHARD_SUMMARY", json.dumps({"tracks": expected, "elapsed_ms": timings, "base_pass": True, "all_shards_pass": True}))
+          print("METRIC_GEOMETRY_RESEARCH_PASS")
+          PY
           grep -Fx METRIC_GEOMETRY_RESEARCH_PASS metric-geometry.log
-          grep -F 'METRIC_EXTERNAL_SOURCE_REPORT ' metric-geometry.log
-          grep -F 'METRIC_BRA_IDENTITY_REPORT ' metric-geometry.log
-          grep -F 'METRIC_HISTORICAL_CALENDAR_REPORT ' metric-geometry.log
-          grep -F 'METRIC_HISTORICAL_OUTLINE_REPORT ' metric-geometry.log
-          grep -F 'METRIC_SPEED_REPORT ' metric-geometry.log
-          grep -F 'METRIC_FIXED_SUPPORT_REPORT ' metric-geometry.log
-          grep -F 'METRIC_CUBIC_REPORT ' metric-geometry.log
-          grep -F 'METRIC_C2_REPORT ' metric-geometry.log
-          grep -F 'METRIC_CUBIC_SPEED_REPORT ' metric-geometry.log
-          grep -F 'METRIC_LATERAL_CANDIDATE_REPORT ' metric-geometry.log
-          grep -F 'METRIC_PHASE_RESPONSE_REPORT ' metric-geometry.log
-          grep -F 'METRIC_EXIT_RESPONSE_REPORT ' metric-geometry.log
-          grep -F 'METRIC_OFFENSIVE_CORRIDOR_REPORT ' metric-geometry.log
-          grep -F 'METRIC_DEFENSIVE_PAIR_REPORT ' metric-geometry.log
-          grep -F 'METRIC_PREDICTIVE_DUEL_REPORT ' metric-geometry.log
-          ! grep -F 'METRIC_EXTERNAL_SOURCE_NOT_RUN' metric-geometry.log
-          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|METRIC_GEOMETRY_FAIL)' metric-geometry.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: metric-geometry-research
-          path: metric-geometry.log
+          path: |
+            metric-geometry.log
+            metric-research-logs/

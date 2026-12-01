@@ -1102,7 +1102,44 @@ func predictive_duel_fixture() -> void:
 	check(var_to_bytes([slow,fast])==frozen,"timed prediction immutable profiles")
 	check(var_to_bytes(pass_result)==var_to_bytes(M.predictive_duel(slow,fast,0.0,-8.0,2.0)),"deterministic timed prediction")
 
+# Partial reports are deliberately distinct from full-matrix CI markers.
+func _emit_lateral_report(kind: String, report: Dictionary) -> void:
+	var shard: String=OS.get_environment("APEX_METRIC_RESEARCH_SHARD")
+	if shard.begins_with("lateral_"):
+		print("METRIC_SHARD_REPORT ",JSON.stringify({"shard":shard,"kind":kind,"report":report}))
+	else:
+		print(kind," ",JSON.stringify(report))
+
+func _run_lateral_shard(shard: String) -> void:
+	var directory: String=OS.get_environment("APEX_METRIC_SOURCE_DIR")
+	check(not directory.is_empty(),"shard requires pinned external source directory")
+	var manifest: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/research/metric_source_manifest.json"))
+	check(manifest.tracks.size()==15,"shard manifest has exactly fifteen tracks")
+	if not failures.is_empty():
+		quit(1)
+		return
+	var index: int=int(shard.get_slice("_",1))
+	var subset: Dictionary=manifest.duplicate(true)
+	subset["tracks"]=manifest.tracks.slice(index*5,index*5+5)
+	check(subset.tracks.size()==5,"shard has five distinct manifest rows")
+	var codes: Array=[]
+	for row in subset.tracks:
+		check(not codes.has(row.code),"shard track unique")
+		codes.append(row.code)
+		check(FileAccess.file_exists(directory.path_join(str(row.file))),"shard pinned source exists "+str(row.code))
+	if not failures.is_empty():
+		quit(1)
+		return
+	print("METRIC_SHARD_BEGIN ",JSON.stringify({"shard":shard,"codes":codes}))
+	var started: int=Time.get_ticks_msec()
+	lateral_reference_audit(directory,subset)
+	print("METRIC_SHARD_ELAPSED ",JSON.stringify({"shard":shard,"elapsed_ms":Time.get_ticks_msec()-started}))
+	if failures.is_empty(): print("METRIC_RESEARCH_SHARD_PASS ",shard)
+	quit(0 if failures.is_empty() else 1)
+
 func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
+	var count: int=manifest.tracks.size()
+	check(count==15 or count==5,"expected full matrix or five-circuit shard")
 	var reports: Array=[]
 	var attempts: int=0
 	var accepted: int=0
@@ -1313,24 +1350,24 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"defensive pair inputs immutable "+code)
 		defense_reports.append({"code":code,"target_station_m":target,"inside_side":inside,"incumbent_id":selected.id,"pairs":pairs,"sporting_ready":false})
 		prediction_reports.append({"code":code,"target_station_m":target,"predictions":predictions})
-	check(reports.size()==15 and attempts==75,"complete lateral candidate matrix")
+	check(reports.size()==count and attempts==count*5,"complete lateral candidate matrix")
 	check(unresolved==0 and accepted+rejected==attempts,"candidate matrix no unexplained failures or unresolved convergence")
-	check(phase_reports.size()==15 and phase_attempts==60,"complete phase candidate matrix")
+	check(phase_reports.size()==count and phase_attempts==count*4,"complete phase candidate matrix")
 	check(phase_unresolved==0 and phase_accepted+phase_width_rejected==phase_attempts,"phase matrix no unexplained failures or unresolved convergence")
-	check(exit_reports.size()==15 and exit_attempts==30,"complete localized exit candidate matrix")
+	check(exit_reports.size()==count and exit_attempts==count*2,"complete localized exit candidate matrix")
 	check(exit_unresolved==0 and exit_accepted+exit_width_rejected==exit_attempts,"exit matrix no unexplained failures or unresolved convergence")
-	check(attack_reports.size()==15 and attack_attempts==30,"complete offensive corridor matrix")
+	check(attack_reports.size()==count and attack_attempts==count*2,"complete offensive corridor matrix")
 	check(attack_unresolved==0 and attack_accepted+attack_vetoes==attack_attempts,"offensive matrix no unexplained failures or unresolved convergence")
-	check(defense_reports.size()==15 and defense_attempts==45,"complete defensive pair matrix")
+	check(defense_reports.size()==count and defense_attempts==count*3,"complete defensive pair matrix")
 	check(defense_unresolved==0 and defense_accepted+defense_vetoes==defense_attempts,"defensive matrix no unexplained failures or unresolved convergence")
-	check(prediction_reports.size()==15 and prediction_attempts==defense_accepted*4,"complete timed duel matrix for every accepted pair")
+	check(prediction_reports.size()==count and prediction_attempts==defense_accepted*4,"complete timed duel matrix for every accepted pair")
 	check(prediction_unresolved==0 and prediction_safe+prediction_vetoes==prediction_attempts,"prediction matrix no unexplained failures")
-	print("METRIC_PREDICTIVE_DUEL_REPORT ",JSON.stringify({"count":prediction_reports.size(),"attempts":prediction_attempts,"interval_certified":prediction_safe,"safety_vetoes":prediction_vetoes,"unresolved":prediction_unresolved,"projected_clearances":prediction_clearances,"tracks":prediction_reports,"approximate_arc_length_clock":true,"sporting_ready":false}))
-	print("METRIC_DEFENSIVE_PAIR_REPORT ",JSON.stringify({"count":defense_reports.size(),"attempts":defense_attempts,"accepted":defense_accepted,"geometric_vetoes":defense_vetoes,"unresolved":defense_unresolved,"tracks":defense_reports,"same_station_only":true,"sporting_ready":false}))
-	print("METRIC_OFFENSIVE_CORRIDOR_REPORT ",JSON.stringify({"count":attack_reports.size(),"attempts":attack_attempts,"accepted":attack_accepted,"geometric_vetoes":attack_vetoes,"unresolved":attack_unresolved,"tracks":attack_reports,"same_station_only":true,"sporting_ready":false}))
-	print("METRIC_EXIT_RESPONSE_REPORT ",JSON.stringify({"count":exit_reports.size(),"attempts":exit_attempts,"accepted":exit_accepted,"width_rejected":exit_width_rejected,"unresolved":exit_unresolved,"selected_dry":exit_selected_dry,"selected_reduced_grip":exit_selected_wet,"tracks":exit_reports,"sporting_ready":false}))
-	print("METRIC_PHASE_RESPONSE_REPORT ",JSON.stringify({"count":phase_reports.size(),"attempts":phase_attempts,"accepted":phase_accepted,"width_rejected":phase_width_rejected,"unresolved":phase_unresolved,"selected_dry":phase_selected_dry,"selected_reduced_grip":phase_selected_wet,"tracks":phase_reports,"sporting_ready":false}))
-	print("METRIC_LATERAL_CANDIDATE_REPORT ",JSON.stringify({"count":reports.size(),"attempts":attempts,"accepted":accepted,"width_rejected":rejected,"unresolved":unresolved,"selected_dry":selected_dry,"selected_reduced_grip":selected_wet,"tracks":reports,"quality":"finite candidate search in estimated source tube; no sporting authorization","sporting_ready":false}))
+	_emit_lateral_report("METRIC_PREDICTIVE_DUEL_REPORT",{"count":prediction_reports.size(),"attempts":prediction_attempts,"interval_certified":prediction_safe,"safety_vetoes":prediction_vetoes,"unresolved":prediction_unresolved,"projected_clearances":prediction_clearances,"tracks":prediction_reports,"approximate_arc_length_clock":true,"sporting_ready":false})
+	_emit_lateral_report("METRIC_DEFENSIVE_PAIR_REPORT",{"count":defense_reports.size(),"attempts":defense_attempts,"accepted":defense_accepted,"geometric_vetoes":defense_vetoes,"unresolved":defense_unresolved,"tracks":defense_reports,"same_station_only":true,"sporting_ready":false})
+	_emit_lateral_report("METRIC_OFFENSIVE_CORRIDOR_REPORT",{"count":attack_reports.size(),"attempts":attack_attempts,"accepted":attack_accepted,"geometric_vetoes":attack_vetoes,"unresolved":attack_unresolved,"tracks":attack_reports,"same_station_only":true,"sporting_ready":false})
+	_emit_lateral_report("METRIC_EXIT_RESPONSE_REPORT",{"count":exit_reports.size(),"attempts":exit_attempts,"accepted":exit_accepted,"width_rejected":exit_width_rejected,"unresolved":exit_unresolved,"selected_dry":exit_selected_dry,"selected_reduced_grip":exit_selected_wet,"tracks":exit_reports,"sporting_ready":false})
+	_emit_lateral_report("METRIC_PHASE_RESPONSE_REPORT",{"count":phase_reports.size(),"attempts":phase_attempts,"accepted":phase_accepted,"width_rejected":phase_width_rejected,"unresolved":phase_unresolved,"selected_dry":phase_selected_dry,"selected_reduced_grip":phase_selected_wet,"tracks":phase_reports,"sporting_ready":false})
+	_emit_lateral_report("METRIC_LATERAL_CANDIDATE_REPORT",{"count":reports.size(),"attempts":attempts,"accepted":accepted,"width_rejected":rejected,"unresolved":unresolved,"selected_dry":selected_dry,"selected_reduced_grip":selected_wet,"tracks":reports,"quality":"finite candidate search in estimated source tube; no sporting authorization","sporting_ready":false})
 
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
@@ -1362,7 +1399,8 @@ func external_geometry_fixture() -> void:
 	cubic_reference_audit(directory,manifest)
 	c2_reference_audit(directory,manifest)
 	cubic_speed_audit(directory,manifest)
-	lateral_reference_audit(directory,manifest)
+	if OS.get_environment("APEX_METRIC_RESEARCH_SHARD")!="base":
+		lateral_reference_audit(directory,manifest)
 	var alignments: Array=[]
 	var reports: Array=[]
 	for row in manifest.tracks:
@@ -1391,6 +1429,14 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	var shard: String=OS.get_environment("APEX_METRIC_RESEARCH_SHARD")
+	if shard in ["lateral_0","lateral_1","lateral_2"]:
+		_run_lateral_shard(shard)
+		return
+	if shard!="" and shard!="base":
+		check(false,"unknown metric research shard "+shard)
+		quit(1)
+		return
 	predictive_duel_fixture()
 	defensive_pair_fixture()
 	offensive_corridor_fixture()
@@ -1439,5 +1485,7 @@ func run() -> void:
 	check(inside<outside,"shorter inside path has tighter curvature speed cap")
 	check(M.curvature_speed_cap(INF,20.0)==0.0,"invalid curvature fails closed")
 	print("METRIC_GEOMETRY_REPORT ",JSON.stringify({"track":"JPN","length_m":profile.length_m,"measured_polyline_m":measured,"scale":profile.scale,"quality":profile.geometry_quality,"capacity_10_12_16":[3,4,6],"inside_cap_mps":inside,"outside_cap_mps":outside}))
-	if failures.is_empty(): print("METRIC_GEOMETRY_RESEARCH_PASS")
+	if failures.is_empty():
+		if shard=="base": print("METRIC_RESEARCH_SHARD_PASS base")
+		else: print("METRIC_GEOMETRY_RESEARCH_PASS")
 	quit(0 if failures.is_empty() else 1)
