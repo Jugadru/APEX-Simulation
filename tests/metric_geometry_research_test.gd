@@ -497,6 +497,86 @@ func metric_speed_audit(directory: String, manifest: Dictionary) -> void:
 	check(reports.size()==15 and total_arms==90,"complete periodic speed matrix")
 	print("METRIC_SPEED_REPORT ",JSON.stringify({"count":reports.size(),"path_arms":total_arms,"tracks":reports,"quality":"synthetic vehicle limits on sampled reference geometry","sporting_ready":false}))
 
+
+func fixed_support_fixture() -> void:
+	# A regular polygon is held fixed; refinement changes only the solver grid.
+	var pts: Array[Vector2]=[]
+	for i in range(360):
+		var a: float=TAU*float(i)/360.0
+		pts.append(Vector2(cos(a),sin(a))*100.0)
+	var loop: Dictionary=M.station_loop(pts)
+	var path: Dictionary=M.fixed_support_path(loop,0.0,10.0,2.0,0.5)
+	check(bool(path.get("accepted",false)),"fixed support circle path")
+	if not bool(path.get("accepted",false)): return
+	var frozen: PackedByteArray=var_to_bytes(path)
+	var previous: float=0.0
+	for n in [1,2,4]:
+		var mesh: Dictionary=M.refine_fixed_support(path,n)
+		check(not mesh.is_empty(),"fixed support subdivision")
+		if mesh.is_empty(): continue
+		var speed: Dictionary=M.periodic_speed_profile(mesh.segments_m,mesh.node_curvature,85.0,20.0,5.0,12.0,mesh.edge_bounds)
+		check(bool(speed.get("accepted",false)),"fixed support circle speed")
+		if bool(speed.get("accepted",false)):
+			check(absf(float(speed.length_m)-float(path.length_m))<0.000001,"refinement conserves path length")
+			if previous>0.0: check(absf(float(speed.time_s)-previous)<0.001,"circle time invariant to solver subdivision")
+			previous=float(speed.time_s)
+		for i in range(mesh.edge_bounds.size()):
+			check(mesh.edge_bounds[i]==path.edge_bounds[i/n],"fixed edge bound repeated exactly")
+	check(var_to_bytes(path)==frozen,"fixed path immutable")
+	var ds: PackedFloat64Array=PackedFloat64Array([10.0,10.0,10.0])
+	var k: PackedFloat64Array=PackedFloat64Array([0.01,0.0,0.0])
+	check(M.periodic_speed_profile(ds,k,85.0,20.0,5.0,12.0,PackedFloat64Array([0.0,0.0,0.0])).is_empty(),"understated fixed bound rejected")
+
+func fixed_support_audit(directory: String, manifest: Dictionary) -> void:
+	var reports: Array=[]
+	var complete: int=0
+	var rejected: int=0
+	var sensitive: int=0
+	for row in manifest.tracks:
+		var code: String=str(row.code)
+		var src: Dictionary=M.import_metric_csv(FileAccess.get_file_as_string(directory.path_join(str(row.file))),float(row.declared_m),"pinned TUM metric source")
+		check(not src.is_empty(),"fixed support source "+code)
+		if src.is_empty(): continue
+		var loop: Dictionary=M.station_loop(src.points_m,src.edges)
+		check(not loop.is_empty(),"fixed support stations "+code)
+		if loop.is_empty(): continue
+		var arms: Array=[]
+		for offset in [-2.0,0.0,2.0]:
+			var path: Dictionary=M.fixed_support_path(loop,offset,10.0,2.0,0.5)
+			var entry: Dictionary={"offset_m":offset,"accepted":bool(path.get("accepted",false))}
+			if not entry.accepted:
+				entry["reason"]=path.get("reason","missing")
+				check(str(entry.reason)=="static_width","explicit fixed path rejection "+code)
+				rejected+=1
+				arms.append(entry)
+				continue
+			var results: Array=[]
+			var frozen: PackedByteArray=var_to_bytes(path)
+			for n in [1,2,4]:
+				var mesh: Dictionary=M.refine_fixed_support(path,n)
+				check(not mesh.is_empty(),"fixed path mesh "+code)
+				if mesh.is_empty(): continue
+				var dry: Dictionary=M.periodic_speed_profile(mesh.segments_m,mesh.node_curvature,85.0,20.0,5.0,12.0,mesh.edge_bounds)
+				var wet: Dictionary=M.periodic_speed_profile(mesh.segments_m,mesh.node_curvature,85.0,12.0,3.0,7.0,mesh.edge_bounds)
+				check(bool(dry.get("accepted",false)) and bool(wet.get("accepted",false)),"fixed support combined envelope "+code)
+				if not bool(dry.get("accepted",false)) or not bool(wet.get("accepted",false)): continue
+				check(absf(float(dry.length_m)-float(path.length_m))<0.000001 and absf(float(wet.length_m)-float(path.length_m))<0.000001,"fixed path physical length unchanged "+code)
+				check(float(wet.time_s)>float(dry.time_s) and float(dry.max_ellipse_squared)<=1.0000001 and float(wet.max_ellipse_squared)<=1.0000001,"fixed support physical audit "+code)
+				results.append({"subdivisions":n,"segments":mesh.segments_m.size(),"dry_s":dry.time_s,"wet_s":wet.time_s,"dry_usage":dry.max_ellipse_squared,"wet_usage":wet.max_ellipse_squared})
+			check(var_to_bytes(path)==frozen,"fixed support audit immutable "+code)
+			entry["levels"]=results
+			if results.size()==3:
+				var dry_delta: float=absf(float(results[2].dry_s)-float(results[1].dry_s))/float(results[2].dry_s)
+				var wet_delta: float=absf(float(results[2].wet_s)-float(results[1].wet_s))/float(results[2].wet_s)
+				entry["fine_relative_delta"]=maxf(dry_delta,wet_delta)
+				entry["resolution_diagnostic"]= "within_1_percent" if float(entry.fine_relative_delta)<=0.01 else "unresolved"
+				if str(entry.resolution_diagnostic)=="unresolved": sensitive+=1
+				complete+=1
+			arms.append(entry)
+		reports.append({"code":code,"arms":arms})
+	check(reports.size()==15 and complete==43 and rejected==2,"complete fixed geometry resolution matrix")
+	print("METRIC_FIXED_SUPPORT_REPORT ",JSON.stringify({"count":reports.size(),"complete_paths":complete,"width_rejected":rejected,"unresolved_resolution_paths":sensitive,"support_m":10.0,"resolution_diagnostic_threshold":0.01,"tracks":reports,"sporting_ready":false,"road_curvature_certified":false}))
+
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
 	var p: Dictionary=M.import_metric_csv(sample,400.0,"synthetic CSV")
@@ -523,6 +603,7 @@ func external_geometry_fixture() -> void:
 	cross_source_fixture(directory,manifest)
 	metric_station_audit(directory,manifest)
 	metric_speed_audit(directory,manifest)
+	fixed_support_audit(directory,manifest)
 	var alignments: Array=[]
 	var reports: Array=[]
 	for row in manifest.tracks:
@@ -551,6 +632,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	fixed_support_fixture()
 	periodic_speed_fixture()
 	station_fixture()
 	capacity_fraction_fixture()

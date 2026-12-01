@@ -623,9 +623,9 @@ static func _ellipse_upper(low_q: float, high_q: float, ds: float, k: float, lat
 # Node caps use both adjacent sampled edges. Forward/backward relaxation
 # has a bounded convergence budget and an independent final edge audit.
 # All lengths and speeds are SI; no artificial lap-time target.
-static func periodic_speed_profile(segments: PackedFloat64Array, curvature: PackedFloat64Array, maximum_mps: float, lateral: float, accel: float, brake: float) -> Dictionary:
+static func periodic_speed_profile(segments: PackedFloat64Array, curvature: PackedFloat64Array, maximum_mps: float, lateral: float, accel: float, brake: float, fixed_edge_bounds: PackedFloat64Array=PackedFloat64Array()) -> Dictionary:
 	var n: int=segments.size()
-	if n<3 or n>8192 or curvature.size()!=n: return {}
+	if n<3 or n>8192 or curvature.size()!=n or (not fixed_edge_bounds.is_empty() and fixed_edge_bounds.size()!=n): return {}
 	for v in [maximum_mps,lateral,accel,brake]:
 		if not is_finite(float(v)) or float(v)<=0.0: return {}
 	var edges: PackedFloat64Array=PackedFloat64Array()
@@ -638,6 +638,10 @@ static func periodic_speed_profile(segments: PackedFloat64Array, curvature: Pack
 		var j: int=(i+1)%n
 		var k: float=maxf(absf(curvature[i]),absf(curvature[j]))
 		if not is_finite(k): return {}
+		if not fixed_edge_bounds.is_empty():
+			var bound: float=fixed_edge_bounds[i]
+			if not is_finite(bound) or bound<k: return {}
+			k=bound
 		edges[i]=k
 		if k>0.0:
 			var cap: float=lateral/k
@@ -679,3 +683,59 @@ static func periodic_speed_profile(segments: PackedFloat64Array, curvature: Pack
 		max_usage=maxf(max_usage,usage)
 		if next<v-0.000001: braking_edges+=1
 	return {"accepted":true,"time_s":elapsed,"length_m":length,"speed_mps":speed,"edge_curvature":edges,"max_ellipse_squared":max_usage,"braking_edges":braking_edges,"iterations":iterations,"sporting_ready":false}
+
+# Build a single immutable diagnostic path at the ORIGINAL source knots.
+# Fixed physical support for normal/curvature, independent of solver grid.
+# This does not smooth or certify the true road surface; polyline vertices
+# still represent corners and the support-based curvature is an estimate.
+static func fixed_support_path(loop: Dictionary, offset: float, support_m: float, car_width: float, edge: float) -> Dictionary:
+	if loop.is_empty() or not is_finite(offset) or not is_finite(support_m) or not is_finite(car_width) or not is_finite(edge) or support_m<=0.0 or car_width<=0.0 or edge<0.0: return {}
+	var width_status: String="unknown"
+	if not loop.edges.is_empty():
+		width_status="static_lateral_interval_clear"
+		for knot in loop.edges.knots:
+			var bounds: Vector2=lane_bounds(float(knot.left),float(knot.right),car_width,edge)
+			if offset<bounds.x or offset>bounds.y: return {"accepted":false,"reason":"static_width","sporting_ready":false}
+	var pts: Array[Vector2]=[]
+	for station in loop.stations_m:
+		var frame: Dictionary=station_frame(loop,float(station),support_m)
+		if frame.is_empty(): return {"accepted":false,"reason":"invalid_frame","sporting_ready":false}
+		if 1.0-float(frame.curvature)*offset<=0.0: return {"accepted":false,"reason":"sampled_singular_offset","sporting_ready":false}
+		var p: Vector2=frame.point
+		var normal: Vector2=frame.normal
+		pts.append(p+normal*offset)
+	var path: Dictionary=station_loop(pts)
+	if path.is_empty(): return {"accepted":false,"reason":"invalid_path","sporting_ready":false}
+	var k: PackedFloat64Array=PackedFloat64Array()
+	var segments: PackedFloat64Array=PackedFloat64Array()
+	for i in range(pts.size()):
+		var frame: Dictionary=station_frame(path,path.stations_m[i],support_m)
+		if frame.is_empty(): return {"accepted":false,"reason":"invalid_support","sporting_ready":false}
+		k.append(float(frame.curvature))
+		var next: float=path.stations_m[i+1] if i+1<pts.size() else float(path.length_m)
+		segments.append(next-path.stations_m[i])
+	var bounds: PackedFloat64Array=PackedFloat64Array()
+	for i in range(k.size()):
+		bounds.append(maxf(absf(k[i]),absf(k[(i+1)%k.size()])))
+	return {"accepted":true,"segments_m":segments,"node_curvature":k,"edge_bounds":bounds,"length_m":path.length_m,"support_m":support_m,"width_status":width_status,"sporting_ready":false}
+
+# Subdivide source edges without recomputing geometry or curvature bounds.
+# Nested integer refinement makes the underlying model identical between
+# arms. A bound is only on the support-based approximation, not the road.
+static func refine_fixed_support(path: Dictionary, subdivisions: int) -> Dictionary:
+	if not bool(path.get("accepted",false)) or subdivisions<1 or subdivisions>8: return {}
+	var ds: PackedFloat64Array=path.segments_m
+	var k: PackedFloat64Array=path.node_curvature
+	var bound: PackedFloat64Array=path.edge_bounds
+	if ds.size()<3 or ds.size()*subdivisions>8192 or k.size()!=ds.size() or bound.size()!=ds.size(): return {}
+	var out_ds: PackedFloat64Array=PackedFloat64Array()
+	var out_k: PackedFloat64Array=PackedFloat64Array()
+	var out_bound: PackedFloat64Array=PackedFloat64Array()
+	for i in range(ds.size()):
+		var j: int=(i+1)%ds.size()
+		if not is_finite(ds[i]) or ds[i]<=0.0 or not is_finite(k[i]) or not is_finite(k[j]) or not is_finite(bound[i]) or bound[i]<maxf(absf(k[i]),absf(k[j])): return {}
+		for u in range(subdivisions):
+			out_ds.append(ds[i]/float(subdivisions))
+			out_k.append(lerpf(k[i],k[j],float(u)/float(subdivisions)))
+			out_bound.append(bound[i])
+	return {"segments_m":out_ds,"node_curvature":out_k,"edge_bounds":out_bound,"sporting_ready":false}
