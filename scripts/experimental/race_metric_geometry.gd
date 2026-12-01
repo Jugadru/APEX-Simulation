@@ -1391,3 +1391,176 @@ static func defensive_pair(loop: Dictionary, incumbent: Dictionary, center: floa
 	if not bool(defender_result.get("accepted",false)) or not bool(rival_result.get("accepted",false)):
 		return {"accepted":false,"reason":"pair_physical_audit","defender":defender_result,"rival":rival_result,"sporting_ready":false}
 	return {"accepted":true,"resolution_ready":bool(defender_result.resolution_ready) and bool(rival_result.resolution_ready),"defender":defender_result,"rival":rival_result,"corridor":separation,"defender_shift_m":defender_shift,"rival_shift_m":2.75-defender_shift,"inside_side":inside_side,"same_station_only":true,"sporting_ready":false}
+
+# Stage 22: time law for a fixed candidate. Use the existing conservative
+# lower arc-length mesh and periodic speed envelope. Uniform parameter
+# within each source edge is an approximation to true arc length, not a
+# calibrated dynamics integrator. Bound actual world motion of THIS law
+# using the original cubic derivative hull and numerical curvature bounds.
+static func timed_candidate(loop: Dictionary, curve: Dictionary, condition: String, maximum_mps: float=85.0) -> Dictionary:
+	if loop.is_empty() or curve.is_empty() or not condition in ["dry","wet"]: return {}
+	var path: Dictionary=cubic_speed_path(curve,3)
+	if not bool(path.get("accepted",false)): return {}
+	var mesh: Dictionary=refine_fixed_support(path,4)
+	if mesh.is_empty(): return {}
+	var wet: bool=condition=="wet"
+	var profile: Dictionary=periodic_speed_profile(mesh.segments_m,mesh.node_curvature,maximum_mps,12.0 if wet else 20.0,3.0 if wet else 5.0,7.0 if wet else 12.0,mesh.edge_bounds)
+	if not bool(profile.get("accepted",false)): return {}
+	var times: PackedFloat64Array=PackedFloat64Array([0.0])
+	var stations: PackedFloat64Array=PackedFloat64Array([0.0])
+	var speed: PackedFloat64Array=profile.speed_mps
+	var ratio: float=0.0
+	var peak: float=0.0
+	for i in range(curve.curves.size()):
+		var edge: Dictionary=curve.curves[i]
+		for j in range(3):
+			var a: Vector2=edge.control[j]
+			var b: Vector2=edge.control[j+1]
+			var dx: float=float(b.x)-float(a.x)
+			var dy: float=float(b.y)-float(a.y)
+			ratio=maxf(ratio,3.0*sqrt(dx*dx+dy*dy)/float(path.segments_m[i]))
+		peak=maxf(peak,float(path.edge_bounds[i]))
+		var next_station: float=float(loop.length_m) if i+1==curve.curves.size() else float(loop.stations_m[i+1])
+		for j in range(4):
+			var index: int=i*4+j
+			var dt: float=2.0*mesh.segments_m[index]/(speed[index]+speed[(index+1)%speed.size()])
+			if not is_finite(dt) or dt<=0.0: return {}
+			times.append(times[-1]+dt)
+			stations.append(lerpf(float(loop.stations_m[i]),next_station,float(j+1)/4.0))
+	if absf(times[-1]-float(profile.time_s))>0.000001 or not is_finite(ratio) or ratio<=0.0: return {}
+	var motion: float=ratio*maximum_mps*(1.0+0.000000001)
+	return {"curve":curve,"times":times,"stations":stations,"distances":mesh.segments_m,"speed":speed,"lap_m":loop.length_m,"period_s":times[-1],"motion_upper_mps":motion,"turn_upper_radps":motion*peak,"condition":condition,"sporting_ready":false}
+
+static func _clock_index(values: PackedFloat64Array, value: float) -> int:
+	var lo: int=0
+	var hi: int=values.size()-1
+	while hi-lo>1:
+		var mid: int=(lo+hi)/2
+		if values[mid]<=value: lo=mid
+		else: hi=mid
+	return lo
+
+static func station_clock_time(clock: Dictionary, station: float) -> float:
+	if clock.is_empty() or not is_finite(station): return INF
+	var lap: float=clock.lap_m
+	var cycle: float=floor(station/lap)
+	var s: float=fposmod(station,lap)
+	var stations: PackedFloat64Array=clock.stations
+	var times: PackedFloat64Array=clock.times
+	var speed: PackedFloat64Array=clock.speed
+	var i: int=_clock_index(stations,s)
+	var frac: float=clampf((s-stations[i])/(stations[i+1]-stations[i]),0.0,1.0)
+	var v0: float=speed[i]
+	var v1: float=speed[(i+1)%speed.size()]
+	var v: float=sqrt(lerpf(v0*v0,v1*v1,frac))
+	return cycle*float(clock.period_s)+times[i]+2.0*float(clock.distances[i])*frac/(v0+v)
+
+# Evaluate original cubic position and tangent in scalar Float64.
+static func timed_pose(clock: Dictionary, absolute_time: float) -> Dictionary:
+	if clock.is_empty() or not is_finite(absolute_time): return {}
+	var period: float=clock.period_s
+	var cycle: float=floor(absolute_time/period)
+	var local: float=fposmod(absolute_time,period)
+	var times: PackedFloat64Array=clock.times
+	var stations: PackedFloat64Array=clock.stations
+	var speed: PackedFloat64Array=clock.speed
+	var i: int=_clock_index(times,local)
+	var dt: float=local-times[i]
+	var duration: float=times[i+1]-times[i]
+	var v0: float=speed[i]
+	var v1: float=speed[(i+1)%speed.size()]
+	var frac: float=clampf((v0*dt+0.5*(v1-v0)/duration*dt*dt)/float(clock.distances[i]),0.0,1.0)
+	var curve_index: int=i/4
+	var u: float=(float(i%4)+frac)/4.0
+	var v: float=1.0-u
+	var edge: Dictionary=clock.curve.curves[curve_index]
+	var a: Vector2=edge.control[0]
+	var b: Vector2=edge.control[1]
+	var c: Vector2=edge.control[2]
+	var d: Vector2=edge.control[3]
+	var origin: Vector2=edge.origin
+	var x: float=float(origin.x)+v*v*v*float(a.x)+3.0*v*v*u*float(b.x)+3.0*v*u*u*float(c.x)+u*u*u*float(d.x)
+	var y: float=float(origin.y)+v*v*v*float(a.y)+3.0*v*v*u*float(b.y)+3.0*v*u*u*float(c.y)+u*u*u*float(d.y)
+	var dx: float=3.0*(v*v*(float(b.x)-float(a.x))+2.0*v*u*(float(c.x)-float(b.x))+u*u*(float(d.x)-float(c.x)))
+	var dy: float=3.0*(v*v*(float(b.y)-float(a.y))+2.0*v*u*(float(c.y)-float(b.y))+u*u*(float(d.y)-float(c.y)))
+	var norm: float=sqrt(dx*dx+dy*dy)
+	if not is_finite(norm) or norm<=0.0000001: return {}
+	return {"x":x,"y":y,"tx":dx/norm,"ty":dy/norm,"s":cycle*float(clock.lap_m)+lerpf(stations[i],stations[i+1],frac),"speed_mps":lerpf(v0,v1,dt/duration)}
+
+# Fixed illustrative 5x2m bodies; positive SAT gap along any axis is a
+# separating projection with 0.5m margin. A nonpositive value is a veto,
+# not a claim of an actual collision. The actual game cars are not yet
+# mapped to this research geometry.
+static func _body_extent(p: Dictionary, ax: float, ay: float) -> float:
+	return 2.5*absf(float(p.tx)*ax+float(p.ty)*ay)+absf(-float(p.ty)*ax+float(p.tx)*ay)
+
+static func oriented_margin(a: Dictionary, b: Dictionary) -> float:
+	if a.is_empty() or b.is_empty(): return -INF
+	var dx: float=float(b.x)-float(a.x)
+	var dy: float=float(b.y)-float(a.y)
+	var gap: float=-INF
+	for p in [a,b]:
+		for axis in [[float(p.tx),float(p.ty)],[-float(p.ty),float(p.tx)]]:
+			var ax: float=axis[0]
+			var ay: float=axis[1]
+			gap=maxf(gap,absf(dx*ax+dy*ay)-_body_extent(a,ax,ay)-_body_extent(b,ax,ay)-0.5)
+	return gap
+
+# Conservative fixed-axis projection certificate for each synchronized
+# interval: center motion and rotation support-function change bounded
+# from midpoint. Bisect ambiguous intervals. No discrete-only clearance.
+# Curvature and motion bounds are numerical, not formal interval proofs.
+static func _timed_interval(a: Dictionary, b: Dictionary, start_a: float, start_b: float, lo: float, hi: float, depth: int) -> Dictionary:
+	var mid: float=(lo+hi)*0.5
+	var pa: Dictionary=timed_pose(a,start_a+mid)
+	var pb: Dictionary=timed_pose(b,start_b+mid)
+	if pa.is_empty() or pb.is_empty(): return {"safe":false,"reason":"invalid_pose","t_s":mid}
+	var gap: float=oriented_margin(pa,pb)
+	if not is_finite(gap): return {"safe":false,"reason":"invalid_pose","t_s":mid}
+	if gap<=0.0: return {"safe":false,"reason":"body_margin_veto","t_s":mid,"margin_m":gap}
+	# Euclidean center motion plus support variation <= (half length+
+	# half width)*angular change. Include numerical join allowance for
+	# stored Vector2 endpoints and tangents at source knots.
+	var allowance: float=(float(a.motion_upper_mps)+float(b.motion_upper_mps)+3.5*(float(a.turn_upper_radps)+float(b.turn_upper_radps)))*(hi-lo)*0.5+0.001
+	if gap>allowance: return {"safe":true,"lower_margin_m":gap-allowance,"intervals":1}
+	if depth>=8: return {"safe":false,"reason":"clearance_not_certified","t_s":mid,"margin_m":gap}
+	var left: Dictionary=_timed_interval(a,b,start_a,start_b,lo,mid,depth+1)
+	if not bool(left.safe): return left
+	var right: Dictionary=_timed_interval(a,b,start_a,start_b,mid,hi,depth+1)
+	if not bool(right.safe): return right
+	return {"safe":true,"lower_margin_m":minf(float(left.lower_margin_m),float(right.lower_margin_m)),"intervals":int(left.intervals)+int(right.intervals)}
+
+static func predictive_duel(defender: Dictionary, attacker: Dictionary, defender_station: float, attacker_station: float, horizon_s: float=8.0) -> Dictionary:
+	if defender.is_empty() or attacker.is_empty() or not is_finite(horizon_s) or horizon_s<=0.0 or horizon_s>15.0 or not is_finite(defender_station) or not is_finite(attacker_station) or absf(float(defender.lap_m)-float(attacker.lap_m))>0.000001: return {}
+	var ta: float=station_clock_time(defender,defender_station)
+	var tb: float=station_clock_time(attacker,attacker_station)
+	if not is_finite(ta) or not is_finite(tb): return {}
+	var initial_a: Dictionary=timed_pose(defender,ta)
+	var initial_b: Dictionary=timed_pose(attacker,tb)
+	if initial_a.is_empty() or initial_b.is_empty(): return {}
+	var initial_gap: float=float(initial_b.s)-float(initial_a.s)
+	if absf(initial_gap-(attacker_station-defender_station))>0.000001: return {}
+	if oriented_margin(initial_a,initial_b)<=0.0:
+		return {"accepted":false,"reason":"initial_body_margin_veto","t_s":0.0,"sporting_ready":false}
+	var lo: float=0.0
+	var intervals: int=0
+	var min_margin: float=INF
+	while lo<horizon_s-0.0000000001:
+		var hi: float=minf(horizon_s,lo+0.1)
+		var proof: Dictionary=_timed_interval(defender,attacker,ta,tb,lo,hi,0)
+		if not bool(proof.safe):
+			proof["accepted"]=false
+			proof["sporting_ready"]=false
+			return proof
+		intervals+=int(proof.intervals)
+		min_margin=minf(min_margin,float(proof.lower_margin_m))
+		lo=hi
+	var a: Dictionary=timed_pose(defender,ta+horizon_s)
+	var b: Dictionary=timed_pose(attacker,tb+horizon_s)
+	if a.is_empty() or b.is_empty(): return {}
+	var final_gap: float=float(b.s)-float(a.s)
+	var ax: float=a.tx
+	var ay: float=a.ty
+	var clearance: float=(float(b.x)-float(a.x))*ax+(float(b.y)-float(a.y))*ay-_body_extent(a,ax,ay)-_body_extent(b,ax,ay)-0.5
+	var passed: bool=initial_gap<=-5.5 and final_gap>=5.5 and clearance>0.0
+	return {"accepted":true,"outcome":"projected_clearance" if passed else "no_clearance","initial_relative_m":initial_gap,"final_relative_m":final_gap,"forward_body_clearance_m":clearance,"minimum_margin_lower_m":min_margin,"certified_intervals":intervals,"horizon_s":horizon_s,"sporting_ready":false}

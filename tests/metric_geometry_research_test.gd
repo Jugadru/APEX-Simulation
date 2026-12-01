@@ -1068,6 +1068,40 @@ func defensive_pair_fixture() -> void:
 	check(M.defensive_pair(loop,base,0.0,1,2.75).is_empty(),"zero opponent shift outside experiment")
 	check(var_to_bytes(loop)==frozen and var_to_bytes(base)==frozen_base,"defensive pair immutable inputs")
 
+
+func predictive_duel_fixture() -> void:
+	var a: Dictionary={"x":0.0,"y":0.0,"tx":1.0,"ty":0.0}
+	var b: Dictionary={"x":0.0,"y":3.0,"tx":1.0,"ty":0.0}
+	check(absf(M.oriented_margin(a,b)-0.5)<0.0000001,"oriented parallel body gap")
+	check(M.oriented_margin(a,a)<0.0,"oriented overlapping body veto")
+	var points: Array[Vector2]=[]
+	for i in range(180):
+		var angle: float=TAU*float(i)/180.0
+		points.append(Vector2(cos(angle),sin(angle))*100.0)
+	var loop: Dictionary=M.station_loop(points)
+	var inner: Dictionary=M.lateral_candidate(loop,"constant",2.0)
+	var outer: Dictionary=M.lateral_candidate(loop,"constant",-2.0)
+	# Explicit synthetic pace difference only for analytical positive-control
+	# fixture. Reference circuits always use identical default grip/speed.
+	var slow: Dictionary=M.timed_candidate(loop,outer,"dry",20.0)
+	var fast: Dictionary=M.timed_candidate(loop,inner,"dry",30.0)
+	check(not slow.is_empty() and not fast.is_empty(),"timed synthetic lanes")
+	if slow.is_empty() or fast.is_empty(): return
+	var frozen: PackedByteArray=var_to_bytes([slow,fast])
+	for station in [-7.0,0.0,11.0,float(loop.length_m)+3.0]:
+		var pose: Dictionary=M.timed_pose(slow,M.station_clock_time(slow,station))
+		check(not pose.is_empty() and absf(float(pose.get("s",INF))-float(station))<0.000001,"clock inversion including seam")
+	var pass_result: Dictionary=M.predictive_duel(slow,fast,0.0,-8.0,2.0)
+	check(bool(pass_result.get("accepted",false)) and str(pass_result.get("outcome",""))=="projected_clearance","synthetic faster separated lane clears same rival")
+	var no_pass: Dictionary=M.predictive_duel(slow,slow,0.0,-15.0,2.0)
+	check(bool(no_pass.get("accepted",false)) and str(no_pass.get("outcome",""))=="no_clearance","same pace does not invent pass")
+	var blocked: Dictionary=M.predictive_duel(slow,slow,0.0,0.0,2.0)
+	check(str(blocked.get("reason",""))=="initial_body_margin_veto","initial overlap veto")
+	var catch: Dictionary=M.predictive_duel(slow,M.timed_candidate(loop,outer,"dry",30.0),0.0,-8.0,2.0)
+	check(not bool(catch.get("accepted",false)) and str(catch.get("reason","")) in ["body_margin_veto","clearance_not_certified"],"same-lane closing sweep veto before pass")
+	check(var_to_bytes([slow,fast])==frozen,"timed prediction immutable profiles")
+	check(var_to_bytes(pass_result)==var_to_bytes(M.predictive_duel(slow,fast,0.0,-8.0,2.0)),"deterministic timed prediction")
+
 func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var reports: Array=[]
 	var attempts: int=0
@@ -1076,6 +1110,12 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var unresolved: int=0
 	var selected_dry: int=0
 	var selected_wet: int=0
+	var prediction_reports: Array=[]
+	var prediction_attempts: int=0
+	var prediction_safe: int=0
+	var prediction_vetoes: int=0
+	var prediction_unresolved: int=0
+	var prediction_clearances: int=0
 	var defense_reports: Array=[]
 	var defense_attempts: int=0
 	var defense_accepted: int=0
@@ -1231,6 +1271,7 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 		if target_frame.is_empty() or absf(float(target_frame.get("curvature",0.0)))<=0.0000001: continue
 		var inside: int=1 if float(target_frame.curvature)>0.0 else -1
 		var pairs: Array=[]
+		var predictions: Array=[]
 		for shift in [1.0,1.375,1.75]:
 			var pair: Dictionary=M.defensive_pair(loop,incumbent,target,inside,shift)
 			pair["defender_shift_m"]=shift
@@ -1243,6 +1284,27 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 				pair["rival_dry_cost_s"]=float(pair.rival.levels[1].dry_s)-float(selected.levels[1].dry_s)
 				pair["defender_wet_cost_s"]=float(pair.defender.levels[1].wet_s)-float(selected.levels[1].wet_s)
 				pair["rival_wet_cost_s"]=float(pair.rival.levels[1].wet_s)-float(selected.levels[1].wet_s)
+				var defender_curve: Dictionary=M.offensive_candidate(loop,incumbent,target,inside,shift)
+				var attacker_curve: Dictionary=M.offensive_candidate(loop,incumbent,target,-inside,2.75-shift)
+				for condition in ["dry","wet"]:
+					var defender_clock: Dictionary=M.timed_candidate(loop,defender_curve,condition)
+					var attacker_clock: Dictionary=M.timed_candidate(loop,attacker_curve,condition)
+					check(not defender_clock.is_empty() and not attacker_clock.is_empty(),"paired clocks available "+code)
+					for gap in [8.0,15.0]:
+						prediction_attempts+=1
+						var prediction: Dictionary=M.predictive_duel(defender_clock,attacker_clock,target-60.0,target-60.0-gap)
+						prediction["condition"]=condition
+						prediction["initial_gap_m"]=gap
+						prediction["defender_shift_m"]=shift
+						if bool(prediction.get("accepted",false)):
+							prediction_safe+=1
+							check(float(prediction.minimum_margin_lower_m)>0.0,"continuous positive oriented margin "+code)
+							if str(prediction.outcome)=="projected_clearance": prediction_clearances+=1
+						elif str(prediction.get("reason","")) in ["initial_body_margin_veto","body_margin_veto","clearance_not_certified"]:
+							prediction_vetoes+=1
+						else:
+							prediction_unresolved+=1
+						predictions.append(prediction)
 			elif str(pair.get("reason","")) in ["source_tube_width","insufficient_projected_separation"]:
 				defense_vetoes+=1
 			else:
@@ -1250,6 +1312,7 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 			pairs.append(pair)
 		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"defensive pair inputs immutable "+code)
 		defense_reports.append({"code":code,"target_station_m":target,"inside_side":inside,"incumbent_id":selected.id,"pairs":pairs,"sporting_ready":false})
+		prediction_reports.append({"code":code,"target_station_m":target,"predictions":predictions})
 	check(reports.size()==15 and attempts==75,"complete lateral candidate matrix")
 	check(unresolved==0 and accepted+rejected==attempts,"candidate matrix no unexplained failures or unresolved convergence")
 	check(phase_reports.size()==15 and phase_attempts==60,"complete phase candidate matrix")
@@ -1260,6 +1323,9 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	check(attack_unresolved==0 and attack_accepted+attack_vetoes==attack_attempts,"offensive matrix no unexplained failures or unresolved convergence")
 	check(defense_reports.size()==15 and defense_attempts==45,"complete defensive pair matrix")
 	check(defense_unresolved==0 and defense_accepted+defense_vetoes==defense_attempts,"defensive matrix no unexplained failures or unresolved convergence")
+	check(prediction_reports.size()==15 and prediction_attempts==defense_accepted*4,"complete timed duel matrix for every accepted pair")
+	check(prediction_unresolved==0 and prediction_safe+prediction_vetoes==prediction_attempts,"prediction matrix no unexplained failures")
+	print("METRIC_PREDICTIVE_DUEL_REPORT ",JSON.stringify({"count":prediction_reports.size(),"attempts":prediction_attempts,"interval_certified":prediction_safe,"safety_vetoes":prediction_vetoes,"unresolved":prediction_unresolved,"projected_clearances":prediction_clearances,"tracks":prediction_reports,"approximate_arc_length_clock":true,"sporting_ready":false}))
 	print("METRIC_DEFENSIVE_PAIR_REPORT ",JSON.stringify({"count":defense_reports.size(),"attempts":defense_attempts,"accepted":defense_accepted,"geometric_vetoes":defense_vetoes,"unresolved":defense_unresolved,"tracks":defense_reports,"same_station_only":true,"sporting_ready":false}))
 	print("METRIC_OFFENSIVE_CORRIDOR_REPORT ",JSON.stringify({"count":attack_reports.size(),"attempts":attack_attempts,"accepted":attack_accepted,"geometric_vetoes":attack_vetoes,"unresolved":attack_unresolved,"tracks":attack_reports,"same_station_only":true,"sporting_ready":false}))
 	print("METRIC_EXIT_RESPONSE_REPORT ",JSON.stringify({"count":exit_reports.size(),"attempts":exit_attempts,"accepted":exit_accepted,"width_rejected":exit_width_rejected,"unresolved":exit_unresolved,"selected_dry":exit_selected_dry,"selected_reduced_grip":exit_selected_wet,"tracks":exit_reports,"sporting_ready":false}))
@@ -1325,6 +1391,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	predictive_duel_fixture()
 	defensive_pair_fixture()
 	offensive_corridor_fixture()
 	exit_response_fixture()
