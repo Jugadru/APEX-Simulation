@@ -668,6 +668,95 @@ func cubic_reference_audit(directory: String, manifest: Dictionary) -> void:
 	check(reports.size()==15,"continuous reconstruction comparison all 15 sources")
 	print("METRIC_CUBIC_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"quality":"C1 cubic model with numerical hull bounds; no survey or interval certification","width_transfer":false,"sporting_ready":false}))
 
+
+func periodic_c2_fixture() -> void:
+	# Nonuniform stations exercise the cyclic system, including the seam.
+	var pts: Array[Vector2]=[]
+	var mirrored: Array[Vector2]=[]
+	for i in range(120):
+		var a: float=TAU*float(i)/120.0
+		var theta: float=a+0.15*sin(a)
+		var p: Vector2=Vector2(cos(theta),sin(theta))*100.0
+		pts.append(p)
+		mirrored.append(Vector2(p.x,-p.y))
+	var loop: Dictionary=M.station_loop(pts)
+	var spline: Dictionary=M.periodic_c2_centerline(loop)
+	var reflected: Dictionary=M.periodic_c2_centerline(M.station_loop(mirrored))
+	check(not spline.is_empty() and not reflected.is_empty(),"nonuniform periodic C2 spline")
+	if spline.is_empty() or reflected.is_empty(): return
+	var joins: Dictionary=M.cubic_join_audit(spline)
+	check(not joins.is_empty(),"C2 synthetic joins evaluated")
+	if not joins.is_empty():
+		check(float(joins.position_error_m)<0.00001 and float(joins.first_derivative_jump)<0.00001 and float(joins.second_derivative_jump_per_m)<0.00001 and float(joins.curvature_jump_per_m)<0.00001,"nonuniform periodic C2 continuity")
+	var frozen: PackedByteArray=var_to_bytes(loop)
+	var length_lo: float=0.0
+	var length_hi: float=0.0
+	for i in range(spline.curves.size()):
+		var curve: Dictionary=spline.curves[i]
+		var opposite: Dictionary=reflected.curves[i]
+		for u in [0.0,0.5,1.0]:
+			var a: Dictionary=M.cubic_derivatives(curve.control,u)
+			var b: Dictionary=M.cubic_derivatives(opposite.control,u)
+			check(not a.is_empty() and not b.is_empty(),"C2 circle derivative")
+			if a.is_empty() or b.is_empty(): continue
+			check(absf(float(a.curvature)-0.01)<0.00002,"C2 circle curvature approximation")
+			check(absf(float(a.curvature)+float(b.curvature))<0.0000001,"C2 reflection symmetry")
+		var bounds: Dictionary=M.cubic_bounds(curve.control,3)
+		check(not bounds.is_empty(),"C2 circle bounded")
+		if bounds.is_empty(): continue
+		length_lo+=float(bounds.length_lower)
+		length_hi+=float(bounds.length_upper)
+	check(absf((length_lo+length_hi)*0.5-TAU*100.0)<0.01,"C2 circle length approximation")
+	check(var_to_bytes(loop)==frozen,"C2 source immutable")
+	# Moving the seam must not alter the solution on the same source edge.
+	var rotated: Array[Vector2]=[]
+	for i in range(pts.size()): rotated.append(pts[(i+37)%pts.size()])
+	var shifted: Dictionary=M.periodic_c2_centerline(M.station_loop(rotated))
+	check(not shifted.is_empty(),"C2 rotated seam")
+	if not shifted.is_empty():
+		for i in range(pts.size()):
+			var a: Array=spline.curves[(i+37)%pts.size()].control
+			var b: Array=shifted.curves[i].control
+			for j in range(4): check(Vector2(a[j]).distance_to(Vector2(b[j]))<0.00001,"C2 seam rotation invariant")
+
+func c2_reference_audit(directory: String, manifest: Dictionary) -> void:
+	var reports: Array=[]
+	for row in manifest.tracks:
+		var code: String=str(row.code)
+		var src: Dictionary=M.import_metric_csv(FileAccess.get_file_as_string(directory.path_join(str(row.file))),float(row.declared_m),"pinned TUM metric source")
+		check(not src.is_empty(),"C2 reference source "+code)
+		if src.is_empty(): continue
+		var loop: Dictionary=M.station_loop(src.points_m,src.edges)
+		var frozen: PackedByteArray=var_to_bytes(loop)
+		var c1: Dictionary=M.cubic_centerline(loop)
+		var c2: Dictionary=M.periodic_c2_centerline(loop)
+		check(not c1.is_empty() and not c2.is_empty(),"both periodic spline models "+code)
+		if c1.is_empty() or c2.is_empty(): continue
+		var j1: Dictionary=M.cubic_join_audit(c1)
+		var j2: Dictionary=M.cubic_join_audit(c2)
+		check(not j1.is_empty() and not j2.is_empty(),"both spline join audits "+code)
+		if j1.is_empty() or j2.is_empty(): continue
+		check(float(j2.position_error_m)<0.001 and float(j2.first_derivative_jump)<0.00001 and float(j2.second_derivative_jump_per_m)<0.00001 and float(j2.curvature_jump_per_m)<0.00001,"C2 numerical continuity every source knot "+code)
+		check(float(j2.curvature_jump_per_m)<=float(j1.curvature_jump_per_m)+0.00001,"C2 curvature continuity not worse "+code)
+		var lo: float=0.0
+		var hi: float=0.0
+		var peak: float=0.0
+		var unresolved: int=0
+		for curve in c2.curves:
+			var b: Dictionary=M.cubic_bounds(curve.control,3)
+			if b.is_empty():
+				unresolved+=1
+				continue
+			check(float(b.curvature_upper)+0.000001>=float(b.sampled_peak),"C2 hull bound covers evaluated points "+code)
+			lo+=float(b.length_lower)
+			hi+=float(b.length_upper)
+			peak=maxf(peak,float(b.curvature_upper))
+		check(is_finite(lo) and is_finite(hi) and hi>=lo and is_finite(peak),"C2 bounded subset finite "+code)
+		check(var_to_bytes(loop)==frozen,"C2 reference immutable "+code)
+		reports.append({"code":code,"c1":j1,"c2":j2,"source_length_m":loop.length_m,"c2_bounded_length_lower_m":lo,"c2_bounded_length_upper_m":hi,"c2_curvature_upper_estimate":peak,"unresolved_edges":unresolved,"iterations":c2.iterations,"normalized_residual":c2.normalized_residual,"sporting_ready":false})
+	check(reports.size()==15,"C2 comparative audit all 15 metric sources")
+	print("METRIC_C2_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"quality":"periodic C2 interpolation comparison, no survey or width certification","sporting_ready":false}))
+
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
 	var p: Dictionary=M.import_metric_csv(sample,400.0,"synthetic CSV")
@@ -696,6 +785,7 @@ func external_geometry_fixture() -> void:
 	metric_speed_audit(directory,manifest)
 	fixed_support_audit(directory,manifest)
 	cubic_reference_audit(directory,manifest)
+	c2_reference_audit(directory,manifest)
 	var alignments: Array=[]
 	var reports: Array=[]
 	for row in manifest.tracks:
@@ -724,6 +814,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	periodic_c2_fixture()
 	cubic_geometry_fixture()
 	fixed_support_fixture()
 	periodic_speed_fixture()

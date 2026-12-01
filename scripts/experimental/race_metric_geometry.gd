@@ -786,7 +786,7 @@ static func cubic_derivatives(control: Array, u: float) -> Dictionary:
 	if not is_finite(speed) or speed<=0.0000001: return {}
 	var k: float=v.cross(acc)/(speed*speed*speed)
 	if not is_finite(k): return {}
-	return {"derivative":v,"curvature":k}
+	return {"derivative":v,"second_derivative":acc,"curvature":k}
 
 # In exact arithmetic: derivative lies in the quadratic Bezier hull,
 # second derivative in its linear hull. A positive projection lower bound
@@ -871,3 +871,110 @@ static func cubic_chord_deviation(control: Array) -> float:
 		var u: float=clampf((v-a).dot(chord)/q,0.0,1.0)
 		deviation=maxf(deviation,v.distance_to(a+chord*u))
 	return deviation
+
+# Periodic interpolating cubic spline with C2 joins in source-station
+# parameter. Solve for second derivatives in scalar float64 arrays.
+# Jacobi iteration is contractive (off-diagonal sum / diagonal = 1/2).
+# Local Bezier controls are float32 Vector2, so the exported curve's
+# continuity must be audited independently rather than assumed.
+static func periodic_c2_centerline(loop: Dictionary) -> Dictionary:
+	if loop.is_empty(): return {}
+	var pts: Array=loop.points_m
+	var stations: PackedFloat64Array=loop.stations_m
+	var n: int=pts.size()
+	if n<4 or n>8192 or stations.size()!=n: return {}
+	var h: PackedFloat64Array=PackedFloat64Array()
+	var sx: PackedFloat64Array=PackedFloat64Array()
+	var sy: PackedFloat64Array=PackedFloat64Array()
+	for i in range(n):
+		var j: int=(i+1)%n
+		var span: float=(stations[j] if j!=0 else float(loop.length_m))-stations[i]
+		var a: Vector2=pts[i]
+		var b: Vector2=pts[j]
+		if not a.is_finite() or not b.is_finite() or not is_finite(span) or span<=0.0: return {}
+		h.append(span)
+		sx.append((float(b.x)-float(a.x))/span)
+		sy.append((float(b.y)-float(a.y))/span)
+	var mx: PackedFloat64Array=PackedFloat64Array()
+	var my: PackedFloat64Array=PackedFloat64Array()
+	mx.resize(n)
+	my.resize(n)
+	mx.fill(0.0)
+	my.fill(0.0)
+	var iterations: int=0
+	var converged: bool=false
+	for sweep in range(64):
+		var nx: PackedFloat64Array=PackedFloat64Array()
+		var ny: PackedFloat64Array=PackedFloat64Array()
+		nx.resize(n)
+		ny.resize(n)
+		var change: float=0.0
+		for i in range(n):
+			var p: int=posmod(i-1,n)
+			var j: int=(i+1)%n
+			var diagonal: float=2.0*(h[p]+h[i])
+			nx[i]=(6.0*(sx[i]-sx[p])-h[p]*mx[p]-h[i]*mx[j])/diagonal
+			ny[i]=(6.0*(sy[i]-sy[p])-h[p]*my[p]-h[i]*my[j])/diagonal
+			if not is_finite(nx[i]) or not is_finite(ny[i]): return {}
+			change=maxf(change,maxf(absf(nx[i]-mx[i]),absf(ny[i]-my[i])))
+		mx=nx
+		my=ny
+		iterations=sweep+1
+		if change<=0.000000000001:
+			converged=true
+			break
+	if not converged: return {}
+	var residual: float=0.0
+	var curves: Array=[]
+	for i in range(n):
+		var p: int=posmod(i-1,n)
+		var j: int=(i+1)%n
+		var diagonal: float=2.0*(h[p]+h[i])
+		var rx: float=(h[p]*mx[p]+diagonal*mx[i]+h[i]*mx[j]-6.0*(sx[i]-sx[p]))/diagonal
+		var ry: float=(h[p]*my[p]+diagonal*my[i]+h[i]*my[j]-6.0*(sy[i]-sy[p]))/diagonal
+		residual=maxf(residual,maxf(absf(rx),absf(ry)))
+		var start: Vector2=pts[i]
+		var finish: Vector2=pts[j]
+		var chord: Vector2=finish-start
+		var v0x: float=sx[i]-h[i]*(2.0*mx[i]+mx[j])/6.0
+		var v0y: float=sy[i]-h[i]*(2.0*my[i]+my[j])/6.0
+		var v1x: float=sx[i]+h[i]*(mx[i]+2.0*mx[j])/6.0
+		var v1y: float=sy[i]+h[i]*(my[i]+2.0*my[j])/6.0
+		var c1: Vector2=Vector2(v0x*h[i]/3.0,v0y*h[i]/3.0)
+		var c2: Vector2=Vector2(float(chord.x)-v1x*h[i]/3.0,float(chord.y)-v1y*h[i]/3.0)
+		if not c1.is_finite() or not c2.is_finite(): return {}
+		curves.append({"origin":start,"station_span_m":h[i],"control":[Vector2.ZERO,c1,c2,chord]})
+	if not is_finite(residual) or residual>0.000000000002: return {}
+	return {"curves":curves,"source_length_m":loop.length_m,"iterations":iterations,"normalized_residual":residual,"model":"periodic_c2_interpolating_cubic","sporting_ready":false}
+
+# Compare actual local control derivatives across every knot and seam.
+# No assumption that a mathematical spline survives storage rounding.
+static func cubic_join_audit(path: Dictionary) -> Dictionary:
+	if path.is_empty(): return {}
+	var curves: Array=path.curves
+	if curves.size()<4: return {}
+	var position_error: float=0.0
+	var first_error: float=0.0
+	var second_error: float=0.0
+	var curvature_jump: float=0.0
+	var max_deviation: float=0.0
+	for i in range(curves.size()):
+		var a: Dictionary=curves[i]
+		var b: Dictionary=curves[(i+1)%curves.size()]
+		var end: Dictionary=cubic_derivatives(a.control,1.0)
+		var start: Dictionary=cubic_derivatives(b.control,0.0)
+		var ha: float=float(a.station_span_m)
+		var hb: float=float(b.station_span_m)
+		if end.is_empty() or start.is_empty() or ha<=0.0 or hb<=0.0: return {}
+		var endpoint: Vector2=a.origin+a.control[3]
+		var nextpoint: Vector2=b.origin+b.control[0]
+		position_error=maxf(position_error,endpoint.distance_to(nextpoint))
+		var v0: Vector2=end.derivative/ha
+		var v1: Vector2=start.derivative/hb
+		var m0: Vector2=end.second_derivative/(ha*ha)
+		var m1: Vector2=start.second_derivative/(hb*hb)
+		first_error=maxf(first_error,v0.distance_to(v1))
+		second_error=maxf(second_error,m0.distance_to(m1))
+		curvature_jump=maxf(curvature_jump,absf(float(end.curvature)-float(start.curvature)))
+		max_deviation=maxf(max_deviation,cubic_chord_deviation(a.control))
+	return {"position_error_m":position_error,"first_derivative_jump":first_error,"second_derivative_jump_per_m":second_error,"curvature_jump_per_m":curvature_jump,"control_hull_deviation_m":max_deviation,"sporting_ready":false}
