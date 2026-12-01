@@ -1,0 +1,1101 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "id": "scenario_matrix_2012",
+      "paths": [
+        "scripts/core/**",
+        "scripts/race_engine.gd",
+        "data/**",
+        "tests/ci/apex_scenario_matrix_probe.gd",
+        "tools/apex_scenario_matrix.py"
+      ],
+      "fast_tests": [],
+      "checks": [
+        {
+          "key": "scenario_matrix_shard_0",
+          "workflow": "apex-scenario-matrix-ci.yml",
+          "job": "Matrix 2012 / grupo 0 de 4",
+          "area": "Matriz 2012 (20 circuitos)",
+          "comparison": false
+        },
+        {
+          "key": "scenario_matrix_shard_1",
+          "workflow": "apex-scenario-matrix-ci.yml",
+          "job": "Matrix 2012 / grupo 1 de 4",
+          "area": "Matriz 2012 (20 circuitos)",
+          "comparison": false
+        },
+        {
+          "key": "scenario_matrix_shard_2",
+          "workflow": "apex-scenario-matrix-ci.yml",
+          "job": "Matrix 2012 / grupo 2 de 4",
+          "area": "Matriz 2012 (20 circuitos)",
+          "comparison": false
+        },
+        {
+          "key": "scenario_matrix_shard_3",
+          "workflow": "apex-scenario-matrix-ci.yml",
+          "job": "Matrix 2012 / grupo 3 de 4",
+          "area": "Matriz 2012 (20 circuitos)",
+          "comparison": false
+        }
+      ]
+    },
+    {
+      "id": "race_launch_2012",
+      "paths": [
+        "scripts/core/*launch*.gd",
+        "scripts/core/*start*.gd",
+        "tests/race_launch_14_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_launch_14_test.gd",
+          "marker": "RACE_LAUNCH_14_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "overtaking_intelligence_0912",
+      "paths": [
+        "scripts/core/race_overtaking_intelligence_066912.gd",
+        "scripts/core/race_space_0655.gd",
+        "scripts/core/race_replay_0660.gd",
+        "scripts/race_engine.gd",
+        "tests/overtaking_066912_test.gd",
+        "tests/overtaking_preparation_073_test.gd",
+        "scripts/core/race_side_by_side_074.gd",
+        "tests/side_by_side_074_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "overtaking_066912_test.gd",
+          "marker": "OVERTAKING_066912_PASS"
+        },
+        {
+          "script": "overtaking_preparation_073_test.gd",
+          "marker": "OVERTAKING_PREPARATION_073_PASS"
+        },
+        {
+          "script": "side_by_side_074_test.gd",
+          "marker": "SIDE_BY_SIDE_074_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "race_engineer_intelligence_0913",
+      "paths": [
+        "scripts/core/race_engineer_intelligence_066913.gd",
+        "scripts/core/race_engineer_0646.gd",
+        "scripts/apex_race_hud_0622.gd",
+        "tests/engineer_intelligence_066913_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "engineer_intelligence_066913_test.gd",
+          "marker": "ENGINEER_066913_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "setup_track_knowledge_0914",
+      "paths": [
+        "scripts/core/race_setup_track_knowledge_066914.gd",
+        "scripts/apex_race_hud_0622.gd",
+        "tests/setup_track_066914_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "setup_track_066914_test.gd",
+          "marker": "SETUP_TRACK_066914_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "performance_race_polish_0915",
+      "paths": [
+        "scripts/core/race_setup_track_knowledge_066914.gd",
+        "tests/performance_polish_066915_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "performance_polish_066915_test.gd",
+          "marker": "PERFORMANCE_POLISH_066915_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "race_gaps_proximity_0916",
+      "paths": [
+        "scripts/presentation/apex_hud_race_gaps_066916.gd",
+        "scripts/apex_race_hud_0622.gd",
+        "tests/race_gaps_066916_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_gaps_066916_test.gd",
+          "marker": "RACE_GAPS_066916_PASS"
+        },
+        {
+          "script": "overtaking_066912_test.gd",
+          "marker": "OVERTAKING_066912_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "race_start_spatial_0917",
+      "paths": [
+        "scripts/core/race_start_spatial_066917.gd",
+        "scripts/core/race_performance.gd",
+        "scripts/race_engine.gd",
+        "scripts/core/race_replay_0660.gd",
+        "scripts/core/race_state_codec_0660.gd",
+        "tests/race_start_066917_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_start_066917_test.gd",
+          "marker": "RACE_START_066917_PASS"
+        },
+        {
+          "script": "race_start_066911_test.gd",
+          "marker": "RACE_START_066911_PASS"
+        },
+        {
+          "script": "overtaking_066912_test.gd",
+          "marker": "OVERTAKING_066912_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "race_start_3d_sync_09171",
+      "paths": [
+        "scripts/apex_racecraft_0654.gd",
+        "scripts/track_3d.gd",
+        "tests/race_start_3d_sync_0669171_test.gd",
+        "tests/visual_stutter_06672_benchmark.gd",
+        "scripts/car_model_3d.gd",
+        "tests/car_model_smoke_test.gd",
+        "tests/race_live_without_replay_09173_test.gd",
+        "tests/grid_placement_09173_test.gd",
+        "tests/live_3d_replay_ab_09173_test.gd",
+        "tests/motion_fixture_09173.gd",
+        "tools/apex_ci_isolated_test.sh",
+        "scripts/race_view_snapshot_0658.gd",
+        "tests/tick_presentation_09173_test.gd",
+        "tests/fixed_timeline_09173_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "tick_presentation_09173_test.gd",
+          "marker": "TICK_PRESENTATION_09173_PASS"
+        },
+        {
+          "script": "race_live_without_replay_09173_test.gd",
+          "marker": "LIVE_WITHOUT_REPLAY_09173_PASS"
+        },
+        {
+          "script": "grid_placement_09173_test.gd",
+          "marker": "GRID_PLACEMENT_09173_PASS"
+        },
+        {
+          "script": "car_model_smoke_test.gd",
+          "marker": "APEX CAR MODEL TEST OK"
+        },
+        {
+          "script": "race_start_competitive_0669172_test.gd",
+          "marker": "COMPETITIVE_START_09172_PASS"
+        },
+        {
+          "script": "race_start_3d_sync_0669171_test.gd",
+          "marker": "RACE_START_3D_SYNC_09171_PASS"
+        },
+        {
+          "script": "racecraft_0654_test.gd",
+          "marker": "RACECRAFT_PASS"
+        },
+        {
+          "script": "visual_stutter_06672_benchmark.gd",
+          "marker": "VISUAL_STUTTER_06672_BENCHMARK"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "competitive_grid_race_start_09172",
+      "paths": [
+        "scripts/core/race_start_competitive_0669172.gd",
+        "scripts/core/race_space_0655.gd",
+        "scripts/race_engine.gd",
+        "scripts/core/race_replay_0660.gd",
+        "scripts/core/race_state_codec_0660.gd",
+        "tests/race_start_competitive_0669172_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_start_competitive_0669172_test.gd",
+          "marker": "COMPETITIVE_START_09172_PASS"
+        },
+        {
+          "script": "race_start_066917_test.gd",
+          "marker": "RACE_START_066917_PASS"
+        },
+        {
+          "script": "race_start_3d_sync_0669171_test.gd",
+          "marker": "RACE_START_3D_SYNC_09171_PASS"
+        },
+        {
+          "script": "visual_stutter_06672_benchmark.gd",
+          "marker": "VISUAL_STUTTER_06672_BENCHMARK"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "competitive_traffic_09174",
+      "paths": [
+        "scripts/core/race_merge_traffic_0669174.gd",
+        "scripts/core/race_space_0655.gd",
+        "scripts/race_engine.gd",
+        "scripts/core/race_replay_0660.gd",
+        "tests/competitive_traffic_09174_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "competitive_traffic_09174_test.gd",
+          "marker": "COMPETITIVE_TRAFFIC_09174_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "driver_hud_restoration_09175",
+      "paths": [
+        "scripts/apex_race_hud_0622.gd",
+        "scripts/presentation/apex_hud_driver_identity_09175.gd",
+        "tests/driver_hud_identity_09175_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "driver_hud_identity_09175_test.gd",
+          "marker": "DRIVER_HUD_IDENTITY_09175_PASS"
+        },
+        {
+          "script": "core2_06684_hidden_legacy_hud_test.gd",
+          "marker": "APEX_06684_HIDDEN_LEGACY"
+        },
+        {
+          "script": "hud_race_context_test.gd",
+          "marker": "HUD_RACE_CONTEXT_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "navigation_hotfix_09176",
+      "paths": [
+        "scripts/main.gd",
+        "scripts/apex_front_menu.gd",
+        "scripts/apex_menu_screen.gd",
+        "scripts/apex_management_hub.gd",
+        "scripts/apex_staff_screen_0648.gd",
+        "scripts/apex_workshop_0656.gd",
+        "scripts/presentation/apex_navigation_09176.gd",
+        "tests/navigation_09176_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "navigation_09176_test.gd",
+          "marker": "NAVIGATION_09176_PASS"
+        },
+        {
+          "script": "front_menu_test.gd",
+          "marker": "FRONT_MENU_PASS"
+        },
+        {
+          "script": "management_hud04_test.gd",
+          "marker": "HUD04_PASS"
+        },
+        {
+          "script": "workshop_0656_integration.gd",
+          "marker": "WORKSHOP_INTEGRATION_PASS"
+        },
+        {
+          "script": "core_0600_championship_smoke_test.gd",
+          "marker": "PASS 0600"
+        },
+        {
+          "script": "driver_hud_identity_09175_test.gd",
+          "marker": "DRIVER_HUD_IDENTITY_09175_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "race_traffic_hotfix_09177",
+      "paths": [
+        "scripts/core/race_merge_traffic_0669174.gd",
+        "scripts/core/race_space_0655.gd",
+        "scripts/core/race_replay_0660.gd",
+        "scripts/core/race_state_codec_0660.gd",
+        "scripts/race_engine.gd",
+        "tests/race_traffic_hotfix_09177_test.gd",
+        "tests/traffic_road_width_09177_test.gd",
+        "scripts/track_3d.gd",
+        "scripts/apex_racecraft_0654.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_traffic_hotfix_09177_test.gd",
+          "marker": "TRAFFIC_09177_PASS"
+        },
+        {
+          "script": "traffic_road_width_09177_test.gd",
+          "marker": "TRAFFIC_ROAD_WIDTH_09177_PASS"
+        },
+        {
+          "script": "sim_space_0655_test.gd",
+          "marker": "SIM_SPACE_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "main_menu_rework_09178",
+      "paths": [
+        "scripts/apex_front_menu.gd",
+        "scripts/presentation/apex_main_menu_layout_09178.gd",
+        "tests/main_menu_09178_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "main_menu_09178_test.gd",
+          "marker": "MAIN_MENU_09178_PASS"
+        },
+        {
+          "script": "front_menu_test.gd",
+          "marker": "FRONT_MENU_PASS"
+        },
+        {
+          "script": "navigation_09176_test.gd",
+          "marker": "NAVIGATION_09176_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "season_preparation_09179",
+      "paths": [
+        "scripts/apex_menu_screen.gd",
+        "scripts/apex_front_menu.gd",
+        "scripts/presentation/apex_season_preparation_09179.gd",
+        "scripts/apex_race_ui_layout.gd",
+        "tests/season_preparation_09179_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "season_preparation_09179_test.gd",
+          "marker": "SEASON_PREPARATION_09179_PASS"
+        },
+        {
+          "script": "front_menu_test.gd",
+          "marker": "FRONT_MENU_PASS"
+        },
+        {
+          "script": "navigation_09176_test.gd",
+          "marker": "NAVIGATION_09176_PASS"
+        },
+        {
+          "script": "core_0600_championship_smoke_test.gd",
+          "marker": "PASS 0600"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racing_line_091710",
+      "paths": [
+        "scripts/core/race_racing_line_091710.gd",
+        "scripts/core/race_space_0655.gd",
+        "scripts/core/race_driver_dynamics_0661.gd",
+        "scripts/core/race_replay_0660.gd",
+        "scripts/core/race_state_codec_0660.gd",
+        "scripts/race_engine.gd",
+        "tests/racing_line_091710_test.gd",
+        "tests/racing_follow_091710_test.gd",
+        "tests/racing_completion_091710_test.gd",
+        "scripts/core/race_pass_completion_091710.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "racing_line_091710_test.gd",
+          "marker": "RACING_LINE_091710_PASS"
+        },
+        {
+          "script": "racing_follow_091710_test.gd",
+          "marker": "FOLLOW_091710_PASS"
+        },
+        {
+          "script": "racing_completion_091710_test.gd",
+          "marker": "COMPLETION_091710_PASS"
+        },
+        {
+          "script": "sim_space_0655_test.gd",
+          "marker": "SIM_SPACE_PASS"
+        },
+        {
+          "script": "radio_0668101_booked_pit_advice_test.gd",
+          "marker": "RADIO_0668101_BOOKED_PIT_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "independent_racecraft_091710",
+      "paths": [
+        "scripts/core/race_independent_racecraft_091710.gd",
+        "scripts/core/race_space_0655.gd",
+        "scripts/race_engine.gd",
+        "tests/racing_independent_091710_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "racing_independent_091710_test.gd",
+          "marker": "INDEPENDENT_091710_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "aero_wake_091711",
+      "paths": [
+        "scripts/core/race_pit_lane.gd",
+        "scripts/core/race_aero_wake_091711.gd",
+        "scripts/core/race_space_0655.gd",
+        "scripts/core/race_replay_0660.gd",
+        "scripts/core/race_state_codec_0660.gd",
+        "scripts/race_engine.gd",
+        "tests/aero_wake_091711_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "aero_wake_091711_test.gd",
+          "marker": "AERO_WAKE_091711_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "tactical_coordination_091712",
+      "paths": [
+        "scripts/core/race_tactical_coordination_091712.gd",
+        "scripts/core/race_space_0655.gd",
+        "scripts/race_engine.gd",
+        "scripts/core/race_replay_0660.gd",
+        "scripts/core/race_state_codec_0660.gd",
+        "tests/tactical_coordination_091712_test.gd",
+        "tests/aero_wake_091711_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "tactical_coordination_091712_test.gd",
+          "marker": "COORDINATION_091712_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "wet_weather_setups_0918",
+      "paths": [
+        "scripts/core/race_wet_setup_0918.gd",
+        "scripts/presentation/apex_wet_setup_panel_0918.gd",
+        "scripts/main.gd",
+        "scripts/apex_menu_screen.gd",
+        "scripts/apex_race_session_controller.gd",
+        "tests/wet_weather_setups_0918_test.gd",
+        "scripts/core/race_weather_setup_15.gd",
+        "scripts/core/race_performance.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "wet_weather_setups_0918_test.gd",
+          "marker": "WET_SETUPS_0918_PASS"
+        },
+        {
+          "script": "weather_setup_15_test.gd",
+          "marker": "WEATHER_SETUP_15_PASS"
+        },
+        {
+          "script": "setup_track_066914_test.gd",
+          "marker": "SETUP_TRACK_066914_PASS"
+        },
+        {
+          "script": "front_menu_test.gd",
+          "marker": "FRONT_MENU_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "corner_battle_0919",
+      "paths": [
+        "scripts/core/race_corner_battle_0919.gd",
+        "scripts/core/race_space_0655.gd",
+        "scripts/race_engine.gd",
+        "scripts/core/race_replay_0660.gd",
+        "scripts/core/race_state_codec_0660.gd",
+        "tests/corner_battle_0919_test.gd",
+        "tests/aero_wake_091711_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "corner_battle_0919_test.gd",
+          "marker": "CORNER_BATTLE_0919_PASS"
+        },
+        {
+          "script": "wet_weather_setups_0918_test.gd",
+          "marker": "WET_SETUPS_0918_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "driver_traffic_0920",
+      "paths": [
+        "scripts/core/race_driver_traffic_0920.gd",
+        "scripts/core/race_space_0655.gd",
+        "scripts/race_engine.gd",
+        "scripts/core/race_replay_0660.gd",
+        "scripts/core/race_state_codec_0660.gd",
+        "tests/driver_traffic_0920_test.gd",
+        "tests/aero_wake_091711_test.gd",
+        "scripts/core/race_driver_traffic_06693.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "driver_traffic_0920_test.gd",
+          "marker": "DRIVER_TRAFFIC_0920_PASS"
+        },
+        {
+          "script": "driver_traffic_06693_test.gd",
+          "marker": "DRIVER_TRAFFIC_06693_PASS"
+        },
+        {
+          "script": "corner_battle_0919_test.gd",
+          "marker": "CORNER_BATTLE_0919_PASS"
+        },
+        {
+          "script": "wet_weather_setups_0918_test.gd",
+          "marker": "WET_SETUPS_0918_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "traffic_mega_09201",
+      "paths": [
+        "scripts/core/race_traffic_pack_09201.gd",
+        "scripts/core/race_traffic_strategy_09201.gd",
+        "scripts/core/race_space_0655.gd",
+        "scripts/race_engine.gd",
+        "scripts/core/race_replay_0660.gd",
+        "scripts/core/race_state_codec_0660.gd",
+        "scripts/core/race_tyre_thermal.gd",
+        "tests/traffic_mega_09201_test.gd",
+        "tests/aero_wake_091711_test.gd",
+        "scripts/apex_race_hud_0622.gd",
+        "scripts/apex_telemetry.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "traffic_mega_09201_test.gd",
+          "marker": "TRAFFIC_MEGA_09201_PASS"
+        },
+        {
+          "script": "driver_traffic_0920_test.gd",
+          "marker": "DRIVER_TRAFFIC_0920_PASS"
+        },
+        {
+          "script": "wet_weather_setups_0918_test.gd",
+          "marker": "WET_SETUPS_0918_PASS"
+        },
+        {
+          "script": "radio_0668101_booked_pit_advice_test.gd",
+          "marker": "RADIO_0668101_BOOKED_PIT_PASS"
+        },
+        {
+          "script": "pitwall_0649_strategy_test.gd",
+          "marker": "PITWALL_0649_STRATEGY_PASS"
+        },
+        {
+          "script": "team_radio_06689_advice_test.gd",
+          "marker": "TEAM_RADIO_06689_PASS"
+        },
+        {
+          "script": "pitwall_0649_ui_test.gd",
+          "marker": "PITWALL_0667_QUEUE_AWARE_UI_PASS"
+        },
+        {
+          "script": "hud_pitwall_quick_panel_refactor_test.gd",
+          "marker": "HUD_PITWALL_QUICK_PANEL_REFACTOR_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "driver_error_0921",
+      "paths": [
+        "scripts/core/race_driver_error_0921.gd",
+        "scripts/race_engine.gd",
+        "scripts/core/race_space_0655.gd",
+        "scripts/core/race_replay_0660.gd",
+        "scripts/core/race_state_codec_0660.gd",
+        "tests/aero_wake_091711_test.gd",
+        "tests/driver_error_0921_test.gd",
+        "scripts/apex_telemetry.gd",
+        "scripts/apex_race_hud_0622.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "driver_error_0921_test.gd",
+          "marker": "DRIVER_ERROR_0921_PASS"
+        },
+        {
+          "script": "traffic_mega_09201_test.gd",
+          "marker": "TRAFFIC_MEGA_09201_PASS"
+        },
+        {
+          "script": "radio_0668101_booked_pit_advice_test.gd",
+          "marker": "RADIO_0668101_BOOKED_PIT_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "race_engineer_context_0922",
+      "paths": [
+        "scripts/presentation/race_communication_0922.gd",
+        "scripts/apex_commentary.gd",
+        "scripts/apex_race_hud_0622.gd",
+        "scripts/presentation/race_radio_06695.gd",
+        "tests/race_engineer_0922_test.gd",
+        "scripts/core/race_engineer_career_0922.gd",
+        "scripts/presentation/race_radio_audio_0922.gd",
+        "scripts/presentation/race_radio_pt_0922.gd",
+        "scripts/apex_race_session_controller.gd",
+        "scripts/apex_championship_flow.gd",
+        "scripts/apex_race_ui_presenter.gd",
+        "tests/race_engineer_0922_ui_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_engineer_0922_test.gd",
+          "marker": "ENGINEER_0922_PASS"
+        },
+        {
+          "script": "radio_0668101_booked_pit_advice_test.gd",
+          "marker": "RADIO_0668101_BOOKED_PIT_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "lab_sporting_scenario_12",
+      "paths": [
+        "tests/apex_lab_sporting_scenario_12_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "apex_lab_sporting_scenario_12_test.gd",
+          "marker": "APEX_LAB_SPORTING_12_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "race_quality_0923",
+      "paths": [
+        "scripts/core/racecraft_audit_0662.gd",
+        "scripts/core/race_replay_0660.gd",
+        "tests/race_quality_0923_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_quality_0923_test.gd",
+          "marker": "RACE_QUALITY_0923_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "race_quality_center_0923",
+      "paths": [
+        "scripts/debug/apex_perf_panel_0657.gd",
+        "tests/race_quality_center_0923_ui_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_quality_center_0923_ui_test.gd",
+          "marker": "RACE_QUALITY_CENTER_0923_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "radio_polish_0923",
+      "paths": [
+        "scripts/presentation/race_radio_audio_0922.gd",
+        "scripts/apex_commentary.gd",
+        "scripts/race_replay_panel_0660.gd",
+        "tests/radio_polish_0923_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "radio_polish_0923_test.gd",
+          "marker": "RADIO_POLISH_0923_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "smart_graphics_0923",
+      "paths": [
+        "scripts/track_3d.gd",
+        "scripts/apex_race_ui_legacy_builder.gd",
+        "scripts/apex_race_hud_0622.gd",
+        "tests/smart_graphics_0923_ui_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "smart_graphics_0923_ui_test.gd",
+          "marker": "SMART_GRAPHICS_0923_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "revision_policy_0923",
+      "paths": [
+        "scripts/core/race_revision_policy_0923.gd",
+        "scripts/race_engine.gd",
+        "tests/race_revision_policy_0923_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_revision_policy_0923_test.gd",
+          "marker": "REVISION_POLICY_0923_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "endurance_laboratory_0923",
+      "paths": [
+        "tests/endurance_laboratory_0923_test.gd",
+        "scripts/core/race_replay_0660.gd",
+        "scripts/core/race_state_codec_0660.gd",
+        "scripts/apex_telemetry.gd",
+        "scripts/race_engine.gd",
+        "tools/apex_endurance_ci.py"
+      ],
+      "fast_tests": [
+        {
+          "script": "endurance_laboratory_0923_test.gd",
+          "marker": "ENDURANCE_LAB_0923_PASS"
+        },
+        {
+          "script": "core_0642_save_migration_test.gd",
+          "marker": "APEX 0642 SAVE MIGRATION PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "factory_slot_reservations_0924",
+      "paths": [
+        "scripts/core/workshop_0656.gd",
+        "scripts/garage.gd",
+        "scripts/core/component_inventory_0651.gd",
+        "tests/factory_slot_reservations_0924_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "factory_slot_reservations_0924_test.gd",
+          "marker": "FACTORY_SLOT_0924_PASS"
+        },
+        {
+          "script": "workshop_0656_test.gd",
+          "marker": "WORKSHOP_PASS"
+        },
+        {
+          "script": "workshop_0656_edges.gd",
+          "marker": "WORKSHOP_EDGES_PASS"
+        },
+        {
+          "script": "component_inventory_0651_test.gd",
+          "marker": "INVENTORY_0651_PASS"
+        },
+        {
+          "script": "core_0642_save_migration_test.gd",
+          "marker": "APEX 0642 SAVE MIGRATION PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "race_randomness_068",
+      "paths": [
+        "scripts/core/race_randomness_068.gd",
+        "scripts/core/race_driver_error_0921.gd",
+        "scripts/core/race_weather.gd",
+        "scripts/core/race_state_codec_0660.gd",
+        "scripts/race_engine.gd",
+        "tests/race_randomness_068_test.gd",
+        "scripts/presentation/apex_season_preparation_09179.gd",
+        "scripts/apex_front_menu.gd",
+        "scripts/apex_menu_screen.gd",
+        "scripts/apex_championship_flow.gd",
+        "scripts/apex_race_session_controller.gd",
+        "tests/wet_strategy_06698_test.gd",
+        "tests/season_preparation_09179_test.gd",
+        "tests/driver_error_0921_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_randomness_068_test.gd",
+          "marker": "RACE_RANDOMNESS_068_PASS"
+        },
+        {
+          "script": "driver_error_0921_test.gd",
+          "marker": "DRIVER_ERROR_0921_PASS"
+        },
+        {
+          "script": "wet_weather_setups_0918_test.gd",
+          "marker": "WET_SETUPS_0918_PASS"
+        },
+        {
+          "script": "perf_0657_rng.gd",
+          "marker": "PERF_RNG_PASS"
+        },
+        {
+          "script": "core_0642_save_migration_test.gd",
+          "marker": "APEX 0642 SAVE MIGRATION PASS"
+        },
+        {
+          "script": "wet_strategy_06698_test.gd",
+          "marker": "WET_STRATEGY_06698_PASS"
+        },
+        {
+          "script": "season_preparation_09179_test.gd",
+          "marker": "SEASON_PREPARATION_09179_PASS"
+        },
+        {
+          "script": "front_menu_test.gd",
+          "marker": "FRONT_MENU_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "longitudinal_physics_069",
+      "paths": [
+        "scripts/core/race_revision_policy_0923.gd",
+        "scripts/core/race_replay_0660.gd",
+        "scripts/race_engine.gd",
+        "scripts/core/race_space_0655.gd",
+        "tests/race_revision_policy_0923_test.gd",
+        "tests/race_start_066917_test.gd",
+        "tests/race_start_competitive_0669172_test.gd",
+        "tests/setup_track_066914_test.gd",
+        "tests/race_gaps_066916_test.gd",
+        "tests/performance_polish_066915_test.gd",
+        "tests/driver_error_0921_test.gd",
+        "tests/aero_wake_091711_test.gd",
+        "tests/racing_independent_p15_091710_test.gd",
+        "scripts/core/race_longitudinal_069.gd",
+        "tests/race_longitudinal_069_test.gd",
+        "tests/race_longitudinal_v21_069_test.gd",
+        "tests/braking_intelligence_0731_test.gd",
+        "scripts/core/race_braking_intelligence_0731.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_longitudinal_069_test.gd",
+          "marker": "LONGITUDINAL_069_PASS"
+        },
+        {
+          "script": "race_longitudinal_v21_069_test.gd",
+          "marker": "LONGITUDINAL_V21_PASS"
+        },
+        {
+          "script": "race_revision_policy_0923_test.gd",
+          "marker": "REVISION_POLICY_0923_PASS"
+        },
+        {
+          "script": "race_live_without_replay_09173_test.gd",
+          "marker": "LIVE_WITHOUT_REPLAY_09173_PASS"
+        },
+        {
+          "script": "race_randomness_068_test.gd",
+          "marker": "RACE_RANDOMNESS_068_PASS"
+        },
+        {
+          "script": "driver_error_0921_test.gd",
+          "marker": "DRIVER_ERROR_0921_PASS"
+        },
+        {
+          "script": "wet_strategy_06698_test.gd",
+          "marker": "WET_STRATEGY_06698_PASS"
+        },
+        {
+          "script": "pit_coordination_06697_test.gd",
+          "marker": "PIT_COORD_06697_PASS"
+        },
+        {
+          "script": "braking_intelligence_0731_test.gd",
+          "marker": "BRAKING_INTELLIGENCE_0731_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "powertrain_070",
+      "paths": [
+        "scripts/core/race_powertrain_070.gd",
+        "tests/race_powertrain_070_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_powertrain_070_test.gd",
+          "marker": "POWERTRAIN_070_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "fuel_mass_0701",
+      "paths": [
+        "scripts/core/race_fuel_mass_0701.gd",
+        "scripts/core/race_performance.gd",
+        "scripts/championship_2012.gd",
+        "scripts/presentation/race_standings_text.gd",
+        "tests/race_fuel_mass_0701_test.gd",
+        "tests/race_gearbox_v21_070_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_fuel_mass_0701_test.gd",
+          "marker": "FUEL_MASS_0701_PASS"
+        },
+        {
+          "script": "race_gearbox_v21_070_test.gd",
+          "marker": "GEARBOX_V21_070_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "tyre_grip_071",
+      "paths": [
+        "scripts/core/race_tyre_grip_071.gd",
+        "tests/race_tyre_grip_071_test.gd",
+        "tests/race_tyre_grip_v21_071_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_tyre_grip_071_test.gd",
+          "marker": "TYRE_GRIP_071_PASS"
+        },
+        {
+          "script": "race_tyre_grip_v21_071_test.gd",
+          "marker": "TYRE_GRIP_V21_071_PASS"
+        },
+        {
+          "script": "race_powertrain_070_test.gd",
+          "marker": "POWERTRAIN_070_PASS"
+        },
+        {
+          "script": "race_fuel_mass_0701_test.gd",
+          "marker": "FUEL_MASS_0701_PASS"
+        },
+        {
+          "script": "race_gearbox_v21_070_test.gd",
+          "marker": "GEARBOX_V21_070_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "project_build_identity",
+      "paths": [
+        "project.godot",
+        "tests/project_identity_test.gd",
+        "tests/wet_strategy_06698_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "project_identity_test.gd",
+          "marker": "PROJECT_IDENTITY_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "vehicle_dynamics_072",
+      "paths": [
+        "scripts/core/race_vehicle_dynamics_072.gd",
+        "tests/race_vehicle_dynamics_072_test.gd",
+        "tests/race_vehicle_dynamics_v21_072_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "race_vehicle_dynamics_072_test.gd",
+          "marker": "VEHICLE_DYNAMICS_072_PASS"
+        },
+        {
+          "script": "race_vehicle_dynamics_v21_072_test.gd",
+          "marker": "VEHICLE_DYNAMICS_V21_072_PASS"
+        },
+        {
+          "script": "race_tyre_grip_071_test.gd",
+          "marker": "TYRE_GRIP_071_PASS"
+        },
+        {
+          "script": "race_powertrain_070_test.gd",
+          "marker": "POWERTRAIN_070_PASS"
+        },
+        {
+          "script": "race_fuel_mass_0701_test.gd",
+          "marker": "FUEL_MASS_0701_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "foundation_metadata_adapter",
+      "paths": [
+        "tools/apex_foundation_metadata.py",
+        "tools/tests/test_apex_foundation_metadata.py",
+        "tests/foundation_metadata_adapter_test.gd",
+        "data/season_2012.json",
+        "data/teams.json",
+        "scripts/apex_session_settings.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "foundation_metadata_adapter_test.gd",
+          "marker": "APEX_FOUNDATION_METADATA_PASS"
+        }
+      ],
+      "checks": []
+    }
+  ]
+}

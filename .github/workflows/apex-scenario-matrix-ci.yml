@@ -16,17 +16,6 @@ on:
         required: true
         type: string
         default: '12012'
-  pull_request:
-    paths:
-      - 'tests/performance_baseline_06690.gd'
-      - 'data/season_2012.json'
-      - 'data/tyres_2012.json'
-      - 'scripts/**'
-      - 'tests/ci/apex_scenario_matrix_probe.gd'
-      - 'tools/apex_scenario_matrix.py'
-      - 'tools/tests/test_apex_scenario_matrix.py'
-      - '.github/workflows/apex-scenario-matrix-ci.yml'
-
 permissions:
   contents: read
 
@@ -36,30 +25,34 @@ concurrency:
 
 jobs:
   matrix:
+    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     name: Matrix 2012 / grupo ${{ matrix.shard }} de 4
     runs-on: ubuntu-latest
     timeout-minutes: 70
     strategy:
       fail-fast: false
       # Avoid four simultaneous Godot release downloads on cold runners.
-      max-parallel: 2
+      max-parallel: ${{ inputs.profile == 'full' && 2 || 4 }}
       matrix:
         shard: [0, 1, 2, 3]
     env:
-      APEX_MATRIX_PROFILE: ${{ inputs.profile || 'smoke' }}
+      # ci:extended selects 180 scenarios x 2 repetitions.
+      # Ordinary ci:full PRs retain 20 tracks x 2 repetitions.
+      APEX_MATRIX_PROFILE: ${{ inputs.profile || (contains(github.event.pull_request.labels.*.name, 'ci:extended') && 'full' || 'smoke') }}
       APEX_MATRIX_SEED_BASE: ${{ inputs.seed_base || '12012' }}
 
     steps:
       - name: Checkout do APEX
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Preparar Godot 4.7.2
         timeout-minutes: 15
-        uses: lihop/godot-setup@9828c040f75b0f51509f2fd9f5e0524989d1a97c # v3.0.1
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2.4.3
         with:
-          version: 4.7.2-stable
+          version: '4.7.2'
+          use-dotnet: false
 
       - name: Validar planejador e agregador com testes Python
         shell: bash
@@ -82,11 +75,18 @@ jobs:
             status=$?
             set -e
             cp "matrix-import-${attempt}.log" matrix-import.log
-            if grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' matrix-import.log; then
+            # GDScript syntax errors always fail. A native SIGSEGV can print
+            # a Godot thread ERROR before exiting 139; retry that crash only.
+            if grep -Eiq '(SCRIPT ERROR:|Parse Error:)' matrix-import.log; then
               cat matrix-import.log
               exit 1
             fi
             if test "$status" -eq 0; then
+              # Successful process exit with Godot errors is never approved.
+              if grep -Eiq '^ERROR:' matrix-import.log; then
+                cat matrix-import.log
+                exit 1
+              fi
               echo "Godot import PASS (attempt ${attempt})"
               exit 0
             fi
@@ -102,6 +102,21 @@ jobs:
             fi
             sleep "$attempt"
           done
+
+      - name: Regressao de espaco fisico em Monaco (empate sem deadlock)
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 120s godot --headless --single-threaded-scene --path . \
+            --script res://tests/ci/apex_monaco_deadlock_099_test.gd > monaco-deadlock.log 2>&1 || {
+              cat monaco-deadlock.log
+              exit 1
+            }
+          cat monaco-deadlock.log
+          grep -Fq APEX_MONACO_DEADLOCK_099_PASS monaco-deadlock.log
+          if grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|_FAIL)' monaco-deadlock.log; then
+            exit 1
+          fi
 
       - name: Executar cenarios reais e comparar duas repeticoes
         shell: bash
@@ -160,12 +175,13 @@ jobs:
 
       - name: Arquivar logs reais, plano, hashes e relatorios
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apex-scenario-matrix-${{ matrix.shard }}
           path: |
             ci_artifacts/scenario_matrix/shard-${{ matrix.shard }}/
             matrix-import.log
             matrix-import-*.log
+            monaco-deadlock.log
           retention-days: 14
           if-no-files-found: warn

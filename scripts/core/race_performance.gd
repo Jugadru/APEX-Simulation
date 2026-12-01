@@ -5,8 +5,12 @@ const WetPhysics = preload("res://scripts/core/race_wet_physics.gd")
 const TyreThermal = preload("res://scripts/core/race_tyre_thermal.gd")
 const WeatherSetup15 = preload("res://scripts/core/race_weather_setup_15.gd")
 const RaceLaunch14 = preload("res://scripts/core/race_launch_14.gd")
+const RaceStart066911 = preload("res://scripts/core/race_start_intelligence_066911.gd")
+const RaceStart066917 = preload("res://scripts/core/race_start_spatial_066917.gd")
 
-static func evaluate(car: Dictionary, context: Dictionary) -> Dictionary:
+# Optional same-car/same-tick setup result; direct callers retain old behaviour.
+# The supplied dictionary is read-only and never retained.
+static func evaluate(car: Dictionary, context: Dictionary, shared_setup: Dictionary = {}) -> Dictionary:
 	var gap: float = float(context.get("gap", 999.0))
 	var current_lap: int = int(context.get("lap", 0))
 	var race_laps: int = maxi(1, int(context.get("race_laps", 44)))
@@ -54,6 +58,8 @@ static func evaluate(car: Dictionary, context: Dictionary) -> Dictionary:
 	var mode_efficiency: float = 0.64 if mode_name == "Economizar" else (0.90 if mode_name == "Equilibrado" else 1.12)
 	var kers_bonus: float = -6.55 * (power_kw / 60.0) * mode_efficiency
 	var fuel: float = -1.25 * clampf(float(car["laps_done"]) / maxf(float(race_laps), 1.0), 0.0, 1.0)
+	# 043 substitutes physical mass for the synthetic lap-index bonus.
+	if bool(context.get("physical_fuel_0701",false)): fuel=0.0
 	var tyre_heat: float = float(car.get("tyre_heat", 0.0))
 	var wear_factor: float = float(tyre["wear"]) * float(pace["wear"]) * (1.0 - chassis * 0.045)
 	var trapped_air: float = clampf((1.8 - gap) / 1.8, 0.0, 1.0)
@@ -83,7 +89,7 @@ static func evaluate(car: Dictionary, context: Dictionary) -> Dictionary:
 	wear_factor *= float(crossover.get("wear_scale", 1.0))
 	var rain_penalty: float = WetPhysics.weather_time_penalty(rain_wetness, float(weather.get("rain_intensity", 0.0)))
 	# Pre-race setup responds to the authoritative track state without RNG.
-	var setup_effect: Dictionary = WeatherSetup15.evaluate(car.get("race_setup_15", {}), weather)
+	var setup_effect: Dictionary = WeatherSetup15.evaluate(car.get("race_setup_15", {}), weather) if shared_setup.is_empty() else shared_setup
 	wear_factor *= float(setup_effect["wear_scale"])
 	var track_grip: float = float(weather.get("grip_factor", 1.0))
 	var grip_cost: float = clampf((1.0 - track_grip) * 2.0, -0.35, 0.75)
@@ -91,7 +97,16 @@ static func evaluate(car: Dictionary, context: Dictionary) -> Dictionary:
 	# Improvement 14: launch is a transient traction/reaction cost on actual pace.
 	# No RNG, grid-place bonus, or permanent effects on the lap time model.
 	if bool(context.get("launch_enabled", true)):
-		target += RaceLaunch14.pace_cost(car, float(context.get("clock", RaceLaunch14.PHASE_SECONDS)), rain_wetness)
+		if bool(context.get("race_start20_enabled", false)):
+			target += RaceStart066917.pace_cost(car, float(context.get("clock", RaceStart066917.CORNER_PHASE_SECONDS)), weather,
+				float(context.get("launch_space_clearance", 1.0)),
+				context.get("launch_grid", []), float(context.get("launch_circuit_length", 1000.0)))
+		elif bool(context.get("race_start_intelligence_enabled", false)):
+			target += RaceStart066911.pace_cost(car, float(context.get("clock", RaceStart066911.PHASE_SECONDS)), weather,
+				float(context.get("launch_space_clearance", 1.0)))
+		else:
+			# Replay 021 and older must retain Improvement 14 byte-for-byte.
+			target += RaceLaunch14.pace_cost(car, float(context.get("clock", RaceLaunch14.PHASE_SECONDS)), rain_wetness)
 	target += float(setup_effect["pace_delta_s"])
 	target = clampf(target, maxf(58.0, base_lap * 0.80), maxf(205.0, base_lap * 2.20))
 	return {"target": target, "wear_factor": wear_factor, "heat": tyre_heat,

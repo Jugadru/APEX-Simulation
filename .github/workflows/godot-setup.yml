@@ -5,10 +5,20 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
+    inputs:
+      tier:
+        description: 'fast (padrao) ou full local (opcional, sem matriz)'
+        required: true
+        type: choice
+        options: [fast, full]
+        default: fast
 
 permissions:
   contents: read
+  actions: read
+  pull-requests: read
 
 concurrency:
   group: apex-core2-${{ github.workflow }}-${{ github.ref }}
@@ -18,15 +28,57 @@ jobs:
   core2-smoke:
     name: Import and Core 2 regression tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Preserve all selected FAST checks; sequential tests can exceed 20 min.
+    # Per-script isolation retains its existing 240-second failure limit.
+    timeout-minutes: 35
+    env:
+      APEX_CI_TIER: ${{ github.event_name == 'workflow_dispatch' && inputs.tier == 'full' && 'full' || 'fast' }}
+      APEX_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+      APEX_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      APEX_FAST_LAB: ${{ github.event_name == 'workflow_dispatch' && inputs.tier == 'full' && '0' || '1' }}
     steps:
       - name: Checkout Godot project
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify exact PR merge candidate
+        if: github.event_name == 'pull_request'
+        run: python3 tools/apex_ci_merge_guard.py preflight
+
+      - name: Verify pre-merge guard contracts
+        run: python3 -m unittest discover -s tools/tests -p 'test_apex_ci_merge_guard.py' -v
+
+      - name: Audit runtime resource inventory
+        run: python3 tools/apex_source_inventory.py --check --output ci-results/source-inventory.json
+
+      - name: Verify fast-tier routing and preflight tool contracts
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tools/tests -p 'test_apex_ci_tiers.py' -v
+          python3 -m unittest discover -s tools/tests -p 'test_apex_preflight.py' -v
+
+      - name: Validate LAB performance report contracts
+        run: python3 -m unittest discover -s tools/tests -p 'test_apex_lab_perf_report.py' -v
+
+      - name: Validate optional performance history contracts
+        run: python3 -m unittest discover -s tools/tests -p 'test_apex_lab_perf_history.py' -v
+
+      - name: Validate and export Foundation metadata (read only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci-results
+          python3 -m unittest discover -s tools/tests -p 'test_apex_foundation_metadata.py' -v
+          python3 tools/apex_foundation_metadata.py > ci-results/foundation-core2-metadata.json
 
       - name: Install Godot 4.7.2
-        uses: lihop/godot-setup@v3.0.1
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2.4.3
         with:
-          version: 4.7.2-stable
+          version: '4.7.2'
+          use-dotnet: false
 
       - name: Verify Godot executable and project
         shell: bash
@@ -40,11 +92,35 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          timeout 240s godot --headless --single-threaded-scene --path . --import 2>&1 | tee godot-import.log
-          if grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' godot-import.log; then
-            echo 'Godot reported import/parse errors'
-            exit 1
-          fi
+          # Retry only native Godot crashes; syntax errors fail immediately.
+          for attempt in 1 2; do
+            rm -rf .godot
+            set +e
+            timeout 240s godot --headless --single-threaded-scene --path . --import \
+              > "godot-import-${attempt}.log" 2>&1
+            status=$?
+            set -e
+            cp "godot-import-${attempt}.log" godot-import.log
+            # A native crash may also print Godot ERROR: thread warnings.
+            # Retry exit 134/139 once, but NEVER retry GDScript parse errors.
+            if grep -Eiq '(SCRIPT ERROR:|Parse Error:)' godot-import.log; then
+              cat godot-import.log
+              exit 1
+            fi
+            if [ "$status" -eq 0 ]; then
+              if grep -Eiq '^ERROR:' godot-import.log; then
+                cat godot-import.log
+                exit 1
+              fi
+              echo "APEX_CI_IMPORT_PASS attempt=$attempt"
+              break
+            fi
+            if [ "$attempt" -eq 2 ] || { [ "$status" -ne 134 ] && [ "$status" -ne 139 ]; }; then
+              cat godot-import.log
+              exit "$status"
+            fi
+            echo "Godot native import crash (${status}); retrying once"
+          done
 
       - name: Run deterministic Core 2 smoke tests
         shell: bash
@@ -52,6 +128,8 @@ jobs:
           set -euo pipefail
           mkdir -p ci-results
           tests=(
+            'apex_lab_track_smoke.gd|APEX_LAB_TRACK_PASS'
+            'apex_lab_performance_probe.gd|APEX_LAB_PERF_PASS'
             'team_orders_066810_test.gd|TEAM_ORDERS_066810_PASS'
             'team_orders_066810_ui_test.gd|TEAM_ORDERS_066810_UI_PASS'
             'team_radio_06689_advice_test.gd|TEAM_RADIO_06689_PASS'
@@ -65,6 +143,12 @@ jobs:
             'core2_06686_sort_contract.gd|CORE2_06686_SORT_CONTRACT_PASS'
             'driver_dynamics_0661_test.gd|DRIVER_DYNAMICS_0661_PASS'
             'race_launch_14_test.gd|RACE_LAUNCH_14_PASS'
+            'race_start_066911_test.gd|RACE_START_066911_PASS'
+            'overtaking_066912_test.gd|OVERTAKING_066912_PASS'
+            'race_gaps_066916_test.gd|RACE_GAPS_066916_PASS'
+            'engineer_intelligence_066913_test.gd|ENGINEER_066913_PASS'
+            'setup_track_066914_test.gd|SETUP_TRACK_066914_PASS'
+            'performance_polish_066915_test.gd|PERFORMANCE_POLISH_066915_PASS'
             'weather_setup_15_test.gd|WEATHER_SETUP_15_PASS'
             'standings_refactor_test.gd|STANDINGS_REFACTOR_PASS'
             'hud_metric_refactor_test.gd|HUD_METRIC_REFACTOR_PASS'
@@ -78,12 +162,42 @@ jobs:
             'hash_cache_06692_test.gd|APEX_HASH_CACHE_06692_PASS'
             'car_model_smoke_test.gd|APEX CAR MODEL TEST OK'
           )
+          # FAST is the only automatic tier, including pushes to main.
+          # Manual workflow_dispatch(tier=full) runs the legacy Core 2 suite.
+          if [[ "$APEX_CI_TIER" == "fast" ]]; then
+            if [[ ! "$APEX_BASE_SHA" =~ ^[0-9a-fA-F]{40}$ || "$APEX_BASE_SHA" =~ ^0{40}$ ]]; then
+              APEX_BASE_SHA="$(git rev-parse "$APEX_HEAD_SHA^")"
+            fi
+            python3 tools/apex_ci_tiers.py \
+              --base-sha "$APEX_BASE_SHA" --head-sha "$(git rev-parse HEAD)" \
+              --project . > ci-results/fast-plan.tsv
+            mapfile -t tests < ci-results/fast-plan.tsv
+          fi
+          # Fail fast on the selected real-rendering fixture; do not delete
+          # it or any other test from the plan. Only install graphics support
+          # for a plan that actually contains the screenshot regression.
+          graphical=()
+          remaining=()
+          for entry in "${tests[@]}"; do
+            if [[ "${entry%%|*}" == "pitwall_0649_ui_test.gd" || "${entry%%|*}" == "race_engineer_0922_ui_test.gd" || "${entry%%|*}" == "race_quality_center_0923_ui_test.gd" || "${entry%%|*}" == "smart_graphics_0923_ui_test.gd" ]]; then
+              graphical+=("$entry")
+            else
+              remaining+=("$entry")
+            fi
+          done
+          if (( ${#graphical[@]} > 0 )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends xvfb xauth libgl1 libgl1-mesa-dri
+            tests=("${graphical[@]}" "${remaining[@]}")
+          fi
+          echo "APEX_CI_TIER=$APEX_CI_TIER tests=${#tests[@]}"
+          printf '%s\n' "${tests[@]}" > ci-results/test-plan.txt
           for entry in "${tests[@]}"; do
             script="${entry%%|*}"
             marker="${entry#*|}"
             log="ci-results/${script%.gd}.log"
             echo "::group::${script}"
-            timeout 240s godot --headless --single-threaded-scene --path . --script "res://tests/${script}" 2>&1 | tee "${log}"
+            bash tools/apex_ci_isolated_test.sh "${script}" 2>&1 | tee "${log}"
             if ! grep -Fq "${marker}" "${log}"; then
               echo "::error::Missing success marker ${marker} from ${script}"
               exit 1
@@ -94,14 +208,70 @@ jobs:
             fi
             echo "::endgroup::"
           done
+          # Explicitly retain the formerly accidental upgraded-team stress case.
+          if grep -Fq "visual_stutter_06672_benchmark.gd|" ci-results/test-plan.txt; then
+            APEX_MOTION_PROFILE=developed APEX_MOTION_SEED=42 bash tools/apex_ci_isolated_test.sh visual_stutter_06672_benchmark.gd 2>&1 | tee ci-results/motion-developed.log
+            grep -Fq "VISUAL_STUTTER_06672_BENCHMARK" ci-results/motion-developed.log
+            ! grep -Eiq "(^ERROR:|SCRIPT ERROR:|Parse Error:)" ci-results/motion-developed.log
+          fi
+
+      - name: Publish Test Lab CPU and memory profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/apex_lab_perf_report.py \
+            --log ci-results/apex_lab_performance_probe.log \
+            --output ci-results/lab-perf
+          cat ci-results/lab-perf/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record existing performance observation and recent history
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.token || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" ]]; then
+            args+=(--history)
+          fi
+          python3 tools/apex_lab_perf_history.py --log ci-results/apex_lab_performance_probe.log \
+            --out ci-results/lab-perf "${args[@]}"
+
+      - name: Retain compact performance observation
+        if: always() && hashFiles('ci-results/lab-perf/observation.json') != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: apex-lab-observation-${{ github.run_attempt }}
+          path: ci-results/lab-perf/observation.json
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Verify complete FAST evidence and live PR identity
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/apex_ci_merge_guard.py finish
 
       - name: Publish logs for diagnosis
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apex-core2-ci-logs
           path: |
             godot-import.log
             ci-results/*.log
+            ci-results/fast-plan.tsv
+            ci-results/source-inventory.json
+            ci-results/foundation-core2-metadata.json
+            ci-results/test-plan.txt
+            ci-results/premerge-*.json
+            ci-results/lab-perf/
+            qa/stabilization_0667/pitwall_1600.png
+            qa/stabilization_0667/pitwall_1920.png
+            qa/quality_0923/center_*.png
+            qa/smart_graphics_0923/*.png
           if-no-files-found: warn
           retention-days: 7

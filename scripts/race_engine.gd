@@ -5,7 +5,62 @@ const TelemetryScript = preload("res://scripts/apex_telemetry.gd")
 const RaceStandingsText = preload("res://scripts/presentation/race_standings_text.gd")
 const Rules = preload("res://scripts/core/race_rules.gd")
 const RacePerformance = preload("res://scripts/core/race_performance.gd")
+const RaceStart066911 = preload("res://scripts/core/race_start_intelligence_066911.gd")
+const RaceStart066917 = preload("res://scripts/core/race_start_spatial_066917.gd")
+const CompetitiveStart = preload("res://scripts/core/race_start_competitive_0669172.gd")
+const RacingLine = preload("res://scripts/core/race_racing_line_091710.gd")
 const RaceSpace = preload("res://scripts/core/race_space_0655.gd")
+const RevisionPolicy = preload("res://scripts/core/race_revision_policy_0923.gd")
+const OVERTAKING_SIM_REVISION := RevisionPolicy.OVERTAKING_SIM_REVISION
+const START20_SIM_REVISION := RevisionPolicy.START20_SIM_REVISION
+const COMPETITIVE_SIM_REVISION := RevisionPolicy.COMPETITIVE_SIM_REVISION
+const MERGE_TRAFFIC_SIM_REVISION := RevisionPolicy.MERGE_TRAFFIC_SIM_REVISION
+const TRAFFIC_HOTFIX_SIM_REVISION := RevisionPolicy.TRAFFIC_HOTFIX_SIM_REVISION
+const RACING_LINE_SIM_REVISION := RevisionPolicy.RACING_LINE_SIM_REVISION
+const FOLLOWING_SIM_REVISION := RevisionPolicy.FOLLOWING_SIM_REVISION
+const PASS_COMPLETION_SIM_REVISION := RevisionPolicy.PASS_COMPLETION_SIM_REVISION
+const INDEPENDENT_SIM_REVISION := RevisionPolicy.INDEPENDENT_SIM_REVISION
+const AERO_WAKE_SIM_REVISION := RevisionPolicy.AERO_WAKE_SIM_REVISION
+const AERO_WAKE_CORRECTED_SIM_REVISION := RevisionPolicy.AERO_WAKE_CORRECTED_SIM_REVISION
+const AERO_WAKE_STABILITY_SIM_REVISION := RevisionPolicy.AERO_WAKE_STABILITY_SIM_REVISION
+const AERO_WET_LINE_SIM_REVISION := RevisionPolicy.AERO_WET_LINE_SIM_REVISION
+const TACTICAL_COORDINATION_SIM_REVISION := RevisionPolicy.TACTICAL_COORDINATION_SIM_REVISION
+const CORNER_BATTLE_SIM_REVISION := RevisionPolicy.CORNER_BATTLE_SIM_REVISION
+const DRIVER_TRAFFIC_SIM_REVISION := RevisionPolicy.DRIVER_TRAFFIC_SIM_REVISION
+const TRAFFIC_PACK_SIM_REVISION := RevisionPolicy.TRAFFIC_PACK_SIM_REVISION
+const DRIVER_ERROR_SIM_REVISION := RevisionPolicy.DRIVER_ERROR_SIM_REVISION
+const LONGITUDINAL_SIM_REVISION := RevisionPolicy.LONGITUDINAL_SIM_REVISION
+const Longitudinal069 = preload("res://scripts/core/race_longitudinal_069.gd")
+const Braking0731 = preload("res://scripts/core/race_braking_intelligence_0731.gd")
+const Side074 = preload("res://scripts/core/race_side_by_side_074.gd")
+const Powertrain070 = preload("res://scripts/core/race_powertrain_070.gd")
+const GEARBOX_SIM_REVISION := RevisionPolicy.GEARBOX_SIM_REVISION
+const Fuel0701 = preload("res://scripts/core/race_fuel_mass_0701.gd")
+const FUEL_SIM_REVISION := RevisionPolicy.FUEL_SIM_REVISION
+const Tyre071 = preload("res://scripts/core/race_tyre_grip_071.gd")
+const TYRE_GRIP_SIM_REVISION := RevisionPolicy.TYRE_GRIP_SIM_REVISION
+const Vehicle072 = preload("res://scripts/core/race_vehicle_dynamics_072.gd")
+const VEHICLE_DYNAMICS_SIM_REVISION := RevisionPolicy.VEHICLE_DYNAMICS_SIM_REVISION
+const DriverError0921=preload("res://scripts/core/race_driver_error_0921.gd")
+var driver_error_enabled:bool=true
+const TrafficPack09201=preload("res://scripts/core/race_traffic_pack_09201.gd")
+const TrafficStrategy09201=preload("res://scripts/core/race_traffic_strategy_09201.gd")
+var traffic_pack_enabled: bool = true
+var traffic_intelligence_enabled: bool = true
+var corner_battle_enabled: bool = true
+var tactical_coordination_enabled: bool = true
+var aero_wet_line_stability: bool = true
+var aero_wake_stability: bool = true
+var aero_wake_enabled: bool = true
+var aero_wake_corrected: bool = true
+var independent_racecraft_enabled: bool = true
+const PassCompletion = preload("res://scripts/core/race_pass_completion_091710.gd")
+var pass_completion_enabled: bool = true
+var following_enabled: bool = true
+var racing_line_enabled: bool = true
+var racing_line_profile: Dictionary = {}
+var traffic_hotfix_enabled: bool = true
+var merge_traffic_enabled: bool = true
 var command_session: WeakRef
 var space_profile: Dictionary = {}
 # Session-only replay compatibility: older sporting traces use pre-9.3 traffic logic.
@@ -19,6 +74,16 @@ var pit_coordination2_enabled: bool = true
 var pit_queue_prevention_enabled: bool = true
 # Session-only sporting revision gate: archived 019 replays keep the previous forecast.
 var wet_strategy_intelligence_enabled: bool = true
+# Session-only revision 021 switch. Archived races keep the old sporting decisions.
+var strategy_staff_intelligence_enabled: bool = true
+# Session-only replay gate: 021 and earlier keep Improvement 14 launch physics.
+var race_start_intelligence_enabled: bool = true
+# Session-only replay gate: 023 and earlier retain their original first-turn pace.
+var race_start20_enabled: bool = true
+# Session-only sporting switch; excluded from saves but replay revision-gated.
+var competitive_start_enabled: bool = true
+# v9.12 is session-only; old replay revisions retain original tactical calls.
+var overtaking_intelligence_enabled: bool = true
 const Combat = preload("res://scripts/core/race_combat.gd")
 const Strategy = preload("res://scripts/core/race_strategy.gd")
 const RaceIntelligence = preload("res://scripts/core/race_intelligence_0645.gd")
@@ -40,6 +105,7 @@ const Tyres2012 = preload("res://scripts/core/race_tyres_2012.gd")
 const TyreRules2012 = preload("res://scripts/core/race_tyre_regulations_2012.gd")
 const WeatherCore = preload("res://scripts/core/race_weather.gd")
 const WetStrategy06698 = preload("res://scripts/core/race_wet_strategy_intelligence_06698.gd")
+const StrategyStaff066910 = preload("res://scripts/core/race_strategy_staff_intelligence_066910.gd")
 const WetPhysics = preload("res://scripts/core/race_wet_physics.gd")
 const RaceKers2012 = preload("res://scripts/core/race_kers_2012.gd")
 const RaceDrs2012 = preload("res://scripts/core/race_drs_2012.gd")
@@ -134,10 +200,13 @@ var _engineer_advice_cache: Dictionary = {}
 # Session-only observer. Excluded from sporting checkpoints and hashes.
 var prediction_ledger = PredictionLedger06696.new()
 var prediction_staff: Dictionary = {}
+# Captured from the team before the GP and carried in replay policy (no live Garage dependency).
+var strategy_staff_profile: Dictionary = {}
 
-func _init(teams_data: Array, player_team: String, seed_value: int, levels: Dictionary, track_payload: Dictionary = {}, trained_crew: Dictionary = {}) -> void:
+func _init(teams_data: Array, player_team: String, seed_value: int, levels: Dictionary, track_payload: Dictionary = {}, trained_crew: Dictionary = {}, competitive_grid: bool = true) -> void:
 	teams = teams_data
 	team_name = player_team
+	competitive_start_enabled = competitive_grid
 	team_upgrades = levels.duplicate(true)
 	for part in crew_levels.keys():
 		crew_levels[part] = clampi(int(trained_crew.get(part, 0)), 0, 3)
@@ -152,6 +221,7 @@ func _init(teams_data: Array, player_team: String, seed_value: int, levels: Dict
 	track_dynamics.setup(track, weather.snapshot())
 	weather.state.merge(track_dynamics.snapshot(weather.snapshot()), true)
 	space_profile = RaceSpace.profile(track)
+	racing_line_profile = RacingLine.build(track)
 	_start_grid()
 	# After the grid exists, initialize the observer without touching RNG or car physics.
 	telemetry = TelemetryScript.new()
@@ -187,8 +257,21 @@ func _start_grid() -> void:
 			})
 			idx += 1
 	entries.sort_custom(func(a, b): return float(a["qualifying"]) < float(b["qualifying"]))
+	# Grid columns require a full-width opening AND enough safe space at
+	# the first pinch. Monaco closes almost to a single lane; Spa pinches
+	# immediately. Monza retains sufficient separate corridors before the
+	# chicane, which the authoritative solver then narrows safely in motion.
+	var first_sector_min_lane: float = RaceSpace.MAX_LANE
+	var opening_min_lane: float = RaceSpace.MAX_LANE
+	for segment in range(17):
+		var clear_lane: float = RaceSpace.lane_limit(track, float(segment) * 0.01, space_profile)
+		first_sector_min_lane = minf(first_sector_min_lane, clear_lane)
+		if segment <= 4:
+			opening_min_lane = minf(opening_min_lane, clear_lane)
+	var grid_lane_limit: float = opening_min_lane if first_sector_min_lane >= 2.05 else 0.0
 	for i in range(entries.size()):
 		var driver: Dictionary = entries[i]
+		var grid_pose: Dictionary = CompetitiveStart.slot(i, float(space_profile.length), grid_lane_limit) if competitive_start_enabled else {"progress": -maxf(0.0018, 6.6 / float(space_profile.length)) * float(i), "lane": 0.0}
 		var compound := "Médio" if rng.randf() < 0.78 else ("Macio" if rng.randf() < 0.52 else "Duro")
 		# Preserve the existing RNG stream while picking legal Core 2 tyres.
 		var nominated: Array = available_pit_compounds()
@@ -196,7 +279,7 @@ func _start_grid() -> void:
 		cars.append({
 			"id": driver["id"], "name": driver["name"], "team": driver["team"],
 			"color": driver["color"], "skill": driver["skill"], "car_rating": driver["car_rating"],
-			"grid": i + 1, "race_lane":0.0, "progress": -maxf(0.0018,6.6/float(space_profile.length)) * i, "laps_done": 0,
+			"grid": i + 1, "race_lane":float(grid_pose.lane), "progress": float(grid_pose.progress), "laps_done": 0,
 			"pace": "Normal", "tire": compound, "wear": 0.0, "stint_laps": 0,
 			"race_setup_15": WeatherSetup15.neutral(),
 			"tyre_heat": 0.0, "attack_charge": 0.0, "track_wear_factor": tyre_severity() * (1.0 + float((int(driver["id"]) % 7) - 3) * 0.022),
@@ -290,6 +373,22 @@ func _team_pit_busy(car: Dictionary) -> bool:
 			return true
 	return false
 
+func _traffic_pack_active()->bool:
+	# The strategy/radio/telemetry paths must follow the same dependency
+	# chain as the sporting step, including flag-only historical probes.
+	if not (traffic_pack_enabled and traffic_intelligence_enabled and corner_battle_enabled and tactical_coordination_enabled and aero_wet_line_stability and aero_wake_stability and aero_wake_enabled and independent_racecraft_enabled and pass_completion_enabled and following_enabled and racing_line_enabled and driver_traffic_enabled):return false
+	if command_session!=null:
+		var attached:Object=command_session.get_ref()
+		if attached!=null:return (RevisionPolicy.capability_mask(str(attached.get("recorded_simulation_revision"))) & RevisionPolicy.TRAFFIC_PACK) != 0
+	return true
+
+func _driver_error_active()->bool:
+	if not driver_error_enabled or not _traffic_pack_active():return false
+	if command_session!=null:
+		var attached:Object=command_session.get_ref()
+		if attached!=null:return (RevisionPolicy.capability_mask(str(attached.get("recorded_simulation_revision"))) & RevisionPolicy.DRIVER_ERROR) != 0
+	return true
+
 func _build_strategy_plan(car: Dictionary, teammate_busy: bool = false) -> Dictionary:
 	var perf_started := Perf.begin() if Perf.enabled else 0
 	# Planning happens at lap boundaries or on-demand for the engineer.
@@ -306,8 +405,23 @@ func _build_strategy_plan(car: Dictionary, teammate_busy: bool = false) -> Dicti
 	var perf_result_6: Dictionary = RaceIntelligence.refine(car, cars, base, observed, pit_loss, base_lap, lap_count)
 	if wet_strategy_intelligence_enabled:
 		perf_result_6 = WetStrategy06698.review_plan(car, perf_result_6, observed, forecast_3, forecast_6)
+	if _traffic_pack_active():
+		perf_result_6["traffic_window_09201"]=TrafficStrategy09201.report(car,cars,base_lap,pit_loss,_next_pit_entry_lap(car),lap_count)
 	if Perf.enabled: Perf.end(&"strategy.plan",perf_started)
 	return perf_result_6
+
+func _strategy_staff_report(car: Dictionary, proposal: Dictionary) -> Dictionary:
+	if not strategy_staff_intelligence_enabled or str(car.get("team", "")) != team_name:
+		return {}
+	var teammate: Dictionary = {}
+	for other in cars:
+		if int(other.get("id", -1)) != int(car.get("id", -1)) \
+				and str(other.get("team", "")) == str(car.get("team", "")):
+			teammate = other
+			break
+	return StrategyStaff066910.assess(car, teammate, cars, proposal, weather_snapshot(),
+		strategy_staff_profile, available_pit_compounds(), pit_loss, base_lap,
+		lap_count, _next_pit_entry_lap(car))
 
 func get_engineer_advice(car_id: int) -> Dictionary:
 	for car in cars:
@@ -326,6 +440,10 @@ func get_engineer_advice(car_id: int) -> Dictionary:
 			var previous_plan: Dictionary = cached.get("plan", {})
 			return previous_plan.duplicate(true)
 		var result: Dictionary = _build_strategy_plan(car, _team_pit_busy(car))
+		var staff_report: Dictionary = _strategy_staff_report(car, result)
+		if not staff_report.is_empty():
+			result["staff_strategy_066910"] = staff_report
+		if _traffic_pack_active():result["traffic_window_09201"]=TrafficStrategy09201.report(car,cars,base_lap,pit_loss,_next_pit_entry_lap(car),lap_count,strategy_staff_profile)
 		# Snapshot calculado exclusivamente na passagem pela linha: a consulta
 		# da HUD não recalcula nem cria ordens.
 		var review: Dictionary = car.get("lap_strategy_06496", {})
@@ -641,11 +759,80 @@ func _advance(dt: float) -> void:
 	# Replays recorded before Improvement 14 must retain their original physics.
 	# Session metadata lives outside sporting state/checkpoints and has no RNG effect.
 	var launch_legacy: bool = false
+	var overtaking_rules: bool = overtaking_intelligence_enabled
+	var start20_rules: bool = race_start20_enabled
+	var competitive_rules: bool = competitive_start_enabled
+	var merge_rules: bool = merge_traffic_enabled and competitive_rules
+	var traffic_hotfix_rules: bool = traffic_hotfix_enabled
+	var racing_line_rules: bool = racing_line_enabled
+	var following_rules: bool = following_enabled and racing_line_enabled
+	var completion_rules: bool = pass_completion_enabled and following_rules
+	var independent_rules: bool = independent_racecraft_enabled and completion_rules
+	var aero_wake_rules: bool = aero_wake_enabled and independent_rules
+	var corrected_wake_rules: bool = aero_wake_corrected
+	var stability_rules: bool = aero_wake_stability and aero_wake_rules
+	var wet_line_rules: bool = aero_wet_line_stability and stability_rules
+	var coordination_rules: bool = tactical_coordination_enabled and wet_line_rules
+	var corner_battle_rules: bool = corner_battle_enabled and coordination_rules
+	var traffic_intelligence_rules: bool = traffic_intelligence_enabled and corner_battle_rules and driver_traffic_enabled
+	var traffic_pack_rules:bool=_traffic_pack_active() and traffic_intelligence_rules
+	var error_rules:bool=_driver_error_active() and traffic_pack_rules
+	# Raw engine callers remain on their legacy contract; live and replay
+	# sessions explicitly select the new sporting revision.
+	var longitudinal_rules: bool = false
+	var longitudinal_revision: bool = false
+	var gearbox_rules: bool = false
+	var fuel_rules: bool = false
+	var tyre_grip_rules: bool = false
+	var vehicle_dynamics_rules: bool = false
+	var preparation_rules: bool = false
+	var braking_rules: bool = false
+	var side_rules: bool = false
 	if command_session != null:
 		var attached_session: Object = command_session.get_ref()
 		if attached_session != null:
 			launch_legacy = bool(attached_session.get("legacy_launch_physics"))
+			var revision_mask: int = RevisionPolicy.capability_mask(str(attached_session.get("recorded_simulation_revision")))
+			overtaking_rules = overtaking_rules and (revision_mask & RevisionPolicy.OVERTAKING) != 0
+			start20_rules = start20_rules and (revision_mask & RevisionPolicy.START20) != 0
+			competitive_rules = competitive_rules and (revision_mask & RevisionPolicy.COMPETITIVE) != 0
+			merge_rules = merge_rules and (revision_mask & RevisionPolicy.MERGE_TRAFFIC) != 0
+			traffic_hotfix_rules = traffic_hotfix_rules and (revision_mask & RevisionPolicy.TRAFFIC_HOTFIX) != 0
+			racing_line_rules = racing_line_rules and (revision_mask & RevisionPolicy.RACING_LINE) != 0
+			following_rules = following_rules and (revision_mask & RevisionPolicy.FOLLOWING) != 0
+			completion_rules = completion_rules and (revision_mask & RevisionPolicy.PASS_COMPLETION) != 0
+			independent_rules = independent_rules and (revision_mask & RevisionPolicy.INDEPENDENT) != 0
+			aero_wake_rules = aero_wake_rules and (revision_mask & RevisionPolicy.AERO_WAKE) != 0
+			corrected_wake_rules = corrected_wake_rules and (revision_mask & RevisionPolicy.AERO_WAKE_CORRECTED) != 0
+			stability_rules = stability_rules and (revision_mask & RevisionPolicy.AERO_WAKE_STABILITY) != 0
+			wet_line_rules = wet_line_rules and (revision_mask & RevisionPolicy.AERO_WET_LINE) != 0
+			coordination_rules = coordination_rules and (revision_mask & RevisionPolicy.TACTICAL_COORDINATION) != 0
+			corner_battle_rules = corner_battle_rules and (revision_mask & RevisionPolicy.CORNER_BATTLE) != 0
+			traffic_intelligence_rules = traffic_intelligence_rules and (revision_mask & RevisionPolicy.DRIVER_TRAFFIC) != 0
+			traffic_pack_rules = traffic_pack_rules and (revision_mask & RevisionPolicy.TRAFFIC_PACK) != 0
+			error_rules = error_rules and (revision_mask & RevisionPolicy.DRIVER_ERROR) != 0
+			longitudinal_revision = following_rules and (revision_mask & RevisionPolicy.LONGITUDINAL) != 0
+			longitudinal_rules = longitudinal_revision and clock >= RacingLine.START_SECONDS
+			gearbox_rules = longitudinal_rules and (revision_mask & RevisionPolicy.GEARBOX) != 0
+			fuel_rules = (revision_mask & RevisionPolicy.FUEL) != 0
+			tyre_grip_rules = gearbox_rules and fuel_rules and (revision_mask & RevisionPolicy.TYRE_GRIP) != 0
+			vehicle_dynamics_rules = tyre_grip_rules and (revision_mask & RevisionPolicy.VEHICLE_DYNAMICS) != 0
+			preparation_rules = independent_rules and (revision_mask & RevisionPolicy.OVERTAKING_PREPARATION) != 0
+			braking_rules = preparation_rules and longitudinal_rules and (revision_mask & RevisionPolicy.BRAKING_INTELLIGENCE) != 0
+			side_rules = braking_rules and (revision_mask & RevisionPolicy.SIDE_BY_SIDE) != 0
+	# Seed from the last actual legacy displacement, not a new target speed.
+	# The seed is stored in the sporting car state for deterministic seek.
+	var longitudinal_handover: bool = longitudinal_revision and not longitudinal_rules and clock + dt + 0.0000001 >= RacingLine.START_SECONDS
+	var launch_clearance: float = 1.0
+	var launch_limit: float = RaceStart066917.CORNER_PHASE_SECONDS if start20_rules else RaceStart066911.PHASE_SECONDS
+	if race_start_intelligence_enabled and clock < launch_limit:
+		launch_clearance = RaceStart066911.first_sector_clearance(track, space_profile)
 	var context: Dictionary = {"gap": 999.0, "lap": lap, "clock": clock, "launch_enabled": not launch_legacy,
+		"race_start_intelligence_enabled": race_start_intelligence_enabled,
+		"race_start20_enabled": start20_rules,
+		"launch_space_clearance": launch_clearance,
+		"launch_grid": old_order if start20_rules and clock < RaceStart066917.CORNER_PHASE_SECONDS else [],
+		"launch_circuit_length": float(space_profile.get("length", 1000.0)),
 		"race_laps": lap_count, "base_lap": base_lap,
 		"upgrades": team_upgrades, "player_car": false, "track": track,
 		"tyre_specs": tyre_specs, "tyre_track_severity": tyre_severity(),
@@ -663,26 +850,104 @@ func _advance(dt: float) -> void:
 		context["player_car"] = str(old_car["team"]) == team_name
 		var live_car: Dictionary = live_by_id[int(old_car["id"])]
 		var thermal_now: Dictionary = TyreThermal.advance(live_car, current_weather,
-			track_dynamics.characteristics, dt, base_lap)
+			track_dynamics.characteristics, dt, base_lap, float(old_car.get(TrafficPack09201.KEY,{}).get("lift",0.0)) if traffic_pack_rules else 0.0)
 		old_car.merge(thermal_now, true)
 		var old_progress: float = float(old_car["progress"])
 		var projected_progress: float = old_progress + dt / maxf(1.0, base_lap)
-		context["kers_active"] = RaceKers2012.apply(live_car, old_progress, float(context["gap"]), dt, track)
+		var kers_skipped:bool=traffic_pack_rules and TrafficPack09201.conserve_kers(old_car,bool(context.player_car)) and RaceKers2012.should_deploy(live_car,old_progress,float(context["gap"]),track)
+		if kers_skipped:
+			live_car["kers_active"]=false;live_car["kers_power_kw"]=0.0
+			context["kers_active"]=false
+		else:
+			context["kers_active"] = RaceKers2012.apply(live_car, old_progress, float(context["gap"]), dt, track)
 		context["kers_power_kw"] = float(live_car.get("kers_power_kw", 0.0))
 		context["kers_mode"] = str(live_car.get("kers_mode", "Equilibrado"))
 		context["drs_active"] = RaceDrs2012.update(live_car, old_progress, projected_progress,
 			float(context["gap"]), track, current_weather)
-		pace_metrics[int(old_car["id"])] = RacePerformance.evaluate(old_car, context)
+		# Both consumers read the same frozen setup and weather in this tick.
+		# Do not carry the result across cars, ticks, weather or replay seeks.
+		if fuel_rules:
+			if not live_car.has(Fuel0701.KEY): live_car[Fuel0701.KEY]=Fuel0701.initial_state(lap_count,base_lap)
+			old_car[Fuel0701.KEY]=live_car[Fuel0701.KEY]
+			context["physical_fuel_0701"]=true
+		var setup_effect: Dictionary = WeatherSetup15.evaluate(old_car.get("race_setup_15", {}), current_weather)
+		var metrics: Dictionary = RacePerformance.evaluate(old_car, context, setup_effect)
+		if traffic_pack_rules:metrics["traffic_kers_skipped"]=kers_skipped
+		if racing_line_rules and clock >= RacingLine.START_SECONDS and old_progress >= 0.0 and not racing_line_profile.is_empty():
+			var line: Dictionary = RacingLine.sample(racing_line_profile, old_progress, float(current_weather.get("wetness_factor",0.0)), float(old_car.get("skill",80.0)))
+			if following_rules:
+				metrics["decision_pace"] = float(metrics.target)
+				metrics["line_load"] = float(line.load)
+				if completion_rules:
+					# Tactical judgement separates sustained race pace from short energy bursts.
+					metrics["decision_pace"] = float(metrics.target)-0.80*(float(metrics.drs)+float(metrics.kers))-float(metrics.traffic)
+					# Retain braking/recovery, but temper schematic curvature gradients.
+					line.pace_factor = lerpf(1.0,float(line.pace_factor),0.55)
+			metrics.target = float(metrics.target)*float(line.pace_factor)
+			if longitudinal_rules:
+				var preview: Dictionary = RacingLine.sample(racing_line_profile,old_progress+Longitudinal069.PREVIEW_M/maxf(1.0,lap_km*1000.0),float(current_weather.get("wetness_factor",0.0)),float(old_car.get("skill",80.0)))
+				metrics[Longitudinal069.KEY] = {"legacy_factor":float(line.pace_factor),"load":float(line.load),"mean":float(racing_line_profile.mean),"ahead_load":float(preview.load),"progress":old_progress,"corners":racing_line_profile.get("corners",[])}
+				if braking_rules: metrics[Longitudinal069.KEY][Braking0731.KEY]=true
+				if gearbox_rules:
+					metrics[Longitudinal069.KEY][Powertrain070.KEY]=true
+					# Read current authorization from live KERS/DRS, not last tick's snapshot.
+					metrics[Longitudinal069.KEY]["power_delivery_070"]={"kers_power_kw":float(context.kers_power_kw),"drs_active":bool(context.drs_active)}
+					if fuel_rules: metrics[Longitudinal069.KEY][Fuel0701.KEY]=Fuel0701.mass_kg(live_car[Fuel0701.KEY])
+					if tyre_grip_rules:
+						metrics[Longitudinal069.KEY][Tyre071.KEY]=true
+						metrics[Longitudinal069.KEY]["ahead_progress"]=old_progress+Longitudinal069.PREVIEW_M/maxf(1.0,lap_km*1000.0)
+						if vehicle_dynamics_rules: metrics[Longitudinal069.KEY][Vehicle072.KEY]=true
+			# A pit-bound car retains existing pit approach behavior.
+			var fraction: float = fposmod(old_progress,1.0)
+			if fraction>0.04 and fraction<0.93:
+				metrics["line_ratio"] = float(line.lane_ratio)
+				if independent_rules:
+					var ahead_line: Dictionary = RacingLine.sample(racing_line_profile,old_progress+12.8/float(space_profile.length),float(current_weather.get("wetness_factor",0.0)),float(old_car.get("skill",80.0)))
+					metrics["ahead_load"] = float(ahead_line.load)
+					metrics["line_ratio"] = lerpf(float(line.lane_ratio),float(ahead_line.lane_ratio),0.25)
+		if error_rules and clock>=24.0:
+			var error_state:Dictionary=DriverError0921.advance(old_car,metrics,current_weather,dt,int(rng.seed),tick_counter,clock,setup_effect)
+			if Perf.enabled and str(error_state.phase) != "STRAIGHT":
+				Perf.count(&"race.setup_evaluation_reused")
+			var fraction:float=float(error_state.speed_fraction)
+			metrics["driver_error_state"]=error_state
+			metrics["driver_error_suppress"]=bool(error_state.suppress_attack)
+			metrics.target=float(metrics.target)/fraction
+			if metrics.has("decision_pace"):metrics.decision_pace=float(metrics.decision_pace)/fraction
+		pace_metrics[int(old_car["id"])] = metrics
 	if Perf.enabled: Perf.end(&"race.pace_thermal_drs_kers",perf_pace)
 	var perf_space := Perf.begin() if Perf.enabled else 0
-	var space_plan := RaceSpace.plan(old_order,pace_metrics,dt,track,space_profile,current_weather,driver_traffic_enabled,driver_soul3_enabled)
+	var space_plan := RaceSpace.plan(old_order,pace_metrics,dt,track,space_profile,current_weather,driver_traffic_enabled,driver_soul3_enabled,overtaking_rules,competitive_rules,clock,merge_rules,traffic_hotfix_rules,following_rules,completion_rules,independent_rules,aero_wake_rules,corrected_wake_rules,stability_rules,wet_line_rules,coordination_rules,corner_battle_rules,traffic_intelligence_rules,traffic_pack_rules,preparation_rules,braking_rules,side_rules)
 	if Perf.enabled: Perf.end(&"race.overtaking",perf_space)
 	var defenders: Dictionary = {}
+	var released_pit_positions: Array = []
 	for car in cars:
 		if bool(car["finished"]):
 			continue
 		if float(car["pit_left"]) > 0.0:
-			_advance_pit(car, dt)
+			if longitudinal_rules: car.erase(Longitudinal069.KEY)
+			if gearbox_rules: car.erase(Powertrain070.KEY)
+			if tyre_grip_rules: car.erase(Tyre071.KEY)
+			if vehicle_dynamics_rules: car.erase(Vehicle072.KEY)
+			if aero_wake_rules: car.erase("aero_wake_032")
+			if preparation_rules: car.erase("overtaking_preparation_073")
+			if braking_rules: car.erase(Braking0731.KEY)
+			if side_rules: car.erase(Side074.KEY)
+			if traffic_pack_rules and car.has(TrafficPack09201.KEY):car[TrafficPack09201.KEY]=TrafficPack09201.pit_reset(car)
+			if error_rules and car.has(DriverError0921.KEY):car[DriverError0921.KEY]=DriverError0921.pit_reset(car)
+			var exit_clear: bool = true
+			if stability_rules:
+				exit_clear=RaceSpace.pit_exit_clear(float(car["pit_to"]),old_order,space_plan,released_pit_positions,float(space_profile.length))
+			if fuel_rules:
+				if not car.has(Fuel0701.KEY): car[Fuel0701.KEY]=Fuel0701.initial_state(lap_count,base_lap)
+				car[Fuel0701.KEY]=Fuel0701.advance(car[Fuel0701.KEY],str(car.pace),dt,0.0,0.0)
+			_advance_pit(car, dt, exit_clear)
+			# Keep FIFO/garage ownership intact; retire at safe release, not mid-service.
+			if fuel_rules and float(car.pit_left)<=0.0 and bool(car[Fuel0701.KEY].exhausted) and not bool(car.finished): _retire_fuel_0701(car)
+			if longitudinal_rules and float(car["pit_left"]) <= 0.0 and not bool(car["finished"]):
+				car[Longitudinal069.KEY] = Longitudinal069.PIT_EXIT_MPS
+			if stability_rules and float(car["pit_left"])<=0.0:
+				released_pit_positions.append(float(car["progress"]))
 			continue
 		var metrics: Dictionary = pace_metrics.get(int(car["id"]), {})
 		if metrics.is_empty():
@@ -697,6 +962,19 @@ func _advance(dt: float) -> void:
 		var contest: Dictionary = space_plan.get(int(car.id),{})
 		if contest.is_empty(): continue
 		car.merge(contest.states,true)
+		if error_rules and metrics.has("driver_error_state"):
+			var error_state:Dictionary=metrics.driver_error_state
+			car[DriverError0921.KEY]=error_state
+			DriverError0921.apply_soul(car,error_state)
+			if bool(error_state.started):
+				_event("incident",int(car.id),"ERRO | %s: %s; perda nominal %.2fs." % [str(car.name),DriverError0921.label(str(error_state.kind)),float(error_state.planned_loss)],115)
+				if str(car.team)==team_name and clock-float(error_state.get("last_radio_at",-100.0))>=12.0:
+					error_state["radio_announced"]=true
+					error_state["last_radio_at"]=clock
+					_event("driver_radio",int(car.id),"RADIO FICTICIO | %s: %s" % [str(car.name),DriverError0921.radio(error_state)],72)
+					_event("engineer_reply",int(car.id),"ENGENHEIRO | %s: estabilize o carro. Nenhuma ordem de box foi alterada." % str(car.name),73)
+			if bool(error_state.completed) and str(car.team)==team_name and bool(error_state.get("radio_announced",false)):
+				_event("driver_radio",int(car.id),"RADIO FICTICIO | %s: recuperei o ritmo." % str(car.name),72)
 		var next: float = float(contest.progress)
 		var ahead: Variant = null
 		for old in old_order:
@@ -762,13 +1040,35 @@ func _advance(dt: float) -> void:
 				if scheduled_lap == exact_lap:
 					_event("strategy", int(car["id"]), "BOX AGENDADO V%d | %s: executando na entrada correta, sem antecipação." % [exact_lap, str(car["name"])], 76)
 				car["progress"] = entry_progress
+				if fuel_rules:
+					_burn_fuel_0701(car,prev,dt)
+					if bool(car[Fuel0701.KEY].exhausted):
+						_record_lap_cross(car,prev)
+						_retire_fuel_0701(car)
+						continue
+				if longitudinal_rules: car.erase(Longitudinal069.KEY)
+				if gearbox_rules: car.erase(Powertrain070.KEY)
+				if tyre_grip_rules: car.erase(Tyre071.KEY)
+				if vehicle_dynamics_rules: car.erase(Vehicle072.KEY)
 				_begin_pit(car, entry_progress)
 				continue
 		car["progress"] = maxf(prev, next)
-		car["wear"] = RacePerformance.wear_after(wear, float(metrics["wear_factor"]), dt, target)
+		if longitudinal_handover and lap_km > 0.3:
+			car[Longitudinal069.KEY] = Longitudinal069.handover_speed((float(car["progress"])-prev)*lap_km*1000.0,dt)
+		var wear_scale:float=1.0
+		if traffic_pack_rules:wear_scale-=minf(.04,float(car.get(TrafficPack09201.KEY,{}).get("lift",0.0))*1.5)
+		if tyre_grip_rules and car.has(Tyre071.KEY): wear_scale*=Tyre071.wear_scale(car[Tyre071.KEY])
+		car["wear"] = RacePerformance.wear_after(wear, float(metrics["wear_factor"])*wear_scale, dt, target)
 		# The thermal module writes tyre_heat on the live car. The old Core2
 		# heuristic is still returned for backwards compatibility only.
+		if fuel_rules: _burn_fuel_0701(car,prev,dt)
 		_record_lap_cross(car, prev)
+		# Crossing the finish line has priority over exhaustion at the end of the tick.
+		if fuel_rules and bool(car[Fuel0701.KEY].exhausted):
+			if int(car.laps_done)>maxi(0,int(floor(prev))) and (int(car.laps_done)>=lap_count or first_finish_at>=0.0):
+				_mark_finish(car)
+			else: _retire_fuel_0701(car)
+			continue
 		# Safety net: an AI car must not circulate for laps at 100% tyre wear.
 		# Normal decisions still happen at the lap line; this extra check is
 		# deliberately rare and uses no RNG or changes to pit-lane timing.
@@ -788,6 +1088,7 @@ func _advance(dt: float) -> void:
 			if str(car.get("combat_state", Combat.CLEAR)) in [Combat.CLEAR, Combat.CLOSING, Combat.RECOVERING]:
 				car["combat_state"] = Combat.DEFENDING
 	var ordered := get_sorted()
+	var completed_passes: Dictionary = PassCompletion.observe(old_order,ordered,float(space_profile.length),dt) if completion_rules else {}
 	var leader: Dictionary = ordered[0]
 	var lead_prog := float(leader["progress"])
 	lap = mini(lap_count, maxi(0, int(floor(lead_prog)) + 1))
@@ -797,7 +1098,24 @@ func _advance(dt: float) -> void:
 		car["gap"] = maxf(0.0, (lead_prog - float(car["progress"])) * base_lap)
 		car["interval"] = 0.0 if i == 0 else maxf(0.0, (float(ordered[i - 1]["progress"]) - float(car["progress"])) * base_lap)
 		var previous := int(_last_ranks.get(car["id"], i + 1))
-		if i + 1 < previous and clock > 5.0:
+		if completion_rules:
+			car["combat_pass_pending"] = false
+			var confirmed: int = int(completed_passes.get(car.id,0))
+			if confirmed>0:
+				if independent_rules and car.has("racecraft_memory"):
+					var memory: Dictionary = car.racecraft_memory.duplicate()
+					memory.mode="COMPLETE"
+					memory.timer=1.2
+					car["racecraft_memory"]=memory
+				car["combat_passes"] = int(car.get("combat_passes",0))+confirmed
+				if traffic_pack_rules and car.has(TrafficPack09201.KEY) and maxi(int(car[TrafficPack09201.KEY].get("group_size",1)),int(car[TrafficPack09201.KEY].get("prior_group_size",1)))>=3:
+					car[TrafficPack09201.KEY]["confirmed_passes"]=int(car[TrafficPack09201.KEY].get("confirmed_passes",0))+confirmed
+				_event("pass", int(car.id), "ULTRAPASSAGEM CONFIRMADA | %s consolidou P%d." % [str(car.name),i+1],85)
+				car["last_pass_event_at"] = clock
+			elif i+1<previous and clock>5.0 and clock-float(car.get("last_pass_event_at",-100.0))>=6.0:
+				_event("position_gain",int(car.id),"GANHO DE POSICAO | %s avancou para P%d." % [str(car.name),i+1],57)
+				car["last_pass_event_at"] = clock
+		elif i + 1 < previous and clock > 5.0:
 			# Rank movement (pit/traffic) is not proof of a wheel-to-wheel pass.
 			var on_track_pass: bool = bool(car.get("combat_pass_pending", false))
 			if on_track_pass:
@@ -816,7 +1134,7 @@ func _advance(dt: float) -> void:
 	if telemetry != null:
 		telemetry.observe(cars, clock, dt)
 		telemetry.record_weather(clock, current_weather)
-	if first_finish_at >= 0.0 and (_all_finished() or clock - first_finish_at >= maxf(130.0, base_lap * 1.8)):
+	if (fuel_rules and _all_finished()) or (first_finish_at >= 0.0 and (_all_finished() or clock - first_finish_at >= maxf(130.0, base_lap * 1.8))):
 		# Timeout does not invent a finish-line crossing for cars still circulating.
 		for car in cars:
 			if not bool(car["finished"]):
@@ -854,6 +1172,7 @@ func _begin_pit(car: Dictionary, entry_progress: float) -> void:
 	car["drs_active"] = false
 	car["pit_request"] = false
 	car["pit_scheduled_lap"] = 0
+	car.erase("pit_merge_hold_s")
 	car["pit_entered_at"] = clock
 	car["pit_entry_position"] = int(car.get("position", 0))
 	car["pit_from"] = entry_progress
@@ -983,12 +1302,12 @@ func _finish_service(car: Dictionary) -> void:
 	else:
 		_continue_pit_exit(car)
 
-func _advance_pit(car: Dictionary, dt: float) -> void:
+func _advance_pit(car: Dictionary, dt: float, exit_clear: bool = true) -> void:
 	var perf_started := Perf.begin() if Perf.enabled else 0
 	# Call the standalone state machine; engine still owns garages, incidents,
 	# timestamps, radio events and completed pit-history records.
 	var previous: float = float(car["progress"])
-	PitLane.advance(self, car, dt, PIT_QUEUE_PHASE, PIT_SERVICE_BEGIN, PIT_SERVICE_END)
+	PitLane.advance(self, car, dt, PIT_QUEUE_PHASE, PIT_SERVICE_BEGIN, PIT_SERVICE_END, exit_clear)
 	if not bool(car["finished"]) and first_finish_at >= 0.0 and float(car["pit_left"]) <= 0.0 and int(car["laps_done"]) > int(floor(previous)):
 		_mark_finish(car)
 	if Perf.enabled: Perf.end(&"pit.advance",perf_started)
@@ -1024,6 +1343,8 @@ func _record_pit_history(car: Dictionary) -> void:
 		"crew_agility": int(crew_levels.get("Agilidade", 0)) if car["team"] == team_name else 0,
 		"crew_coordination": int(crew_levels.get("Coordenação", 0)) if car["team"] == team_name else 0
 	})
+	if car.has("pit_merge_hold_s"):
+		pit_history[-1]["merge_hold"] = float(car["pit_merge_hold_s"])
 	prediction_ledger.observe_exit(pit_history[-1], base_lap, PIT_TRACK_FRACTION, cars)
 	if telemetry != null:
 		telemetry.record_pit(pit_history[-1])
@@ -1162,6 +1483,47 @@ func _record_lap_cross(car: Dictionary, previous: float, choose_ai_strategy: boo
 	if choose_ai_strategy:
 		_on_lap_cross(car)
 
+## 043 only. Work from the actual authorized movement, not the free-air offer.
+func _burn_fuel_0701(car: Dictionary, previous_progress: float, dt: float) -> void:
+	var state: Dictionary = car.get(Fuel0701.KEY,Fuel0701.initial_state(lap_count,base_lap))
+	var distance_m: float = maxf(0.0,float(car.progress)-previous_progress)*float(track.get("lap_km",0.0))*1000.0
+	var mean_speed: float = distance_m/maxf(0.000001,dt)
+	var end_speed: float = float(car.get(Longitudinal069.KEY,mean_speed))
+	var drive: Dictionary = car.get(Powertrain070.KEY,{})
+	var road_load: float = Powertrain070.ROLLING_FORCE_N+Powertrain070.aerodynamic_drag_n(mean_speed,drive)
+	# Use the chosen 042 aero load when available, no second wake search.
+	road_load=float(drive.get("road_load_n",road_load))
+	var work_kj: float = Fuel0701.shaft_work_kj(Fuel0701.mass_kg(state),float(state.last_speed_mps),end_speed,distance_m,road_load,Powertrain070.EFFICIENCY,float(drive.get("kers_energy_offer_kj",0.0)))
+	if car.has(Vehicle072.KEY):
+		var accepted: Dictionary = Vehicle072.account(car[Vehicle072.KEY],distance_m,end_speed,dt)
+		work_kj=float(accepted.accepted_v8_kj)
+		car[Fuel0701.KEY]=Fuel0701.advance(state,str(car.pace),dt,work_kj,end_speed)
+		accepted["fuel_burn_kg"]=float(car[Fuel0701.KEY].last_burn_kg)
+		accepted["mass_after_kg"]=float(car[Fuel0701.KEY].mass_kg)
+		car[Vehicle072.KEY]=accepted
+	else:
+		car[Fuel0701.KEY]=Fuel0701.advance(state,str(car.pace),dt,work_kj,end_speed)
+
+func _retire_fuel_0701(car: Dictionary) -> void:
+	if bool(car.finished): return
+	car["finished"]=true
+	car["finish_laps"]=maxi(0,int(car.laps_done))
+	car["classified_no_finish"]=true
+	car["fuel_dnf_0701"]=true
+	car["finish_time"]=-1.0
+	car["gap_label"]="DNF"
+	car["interval_label"]="DNF"
+	car["kers_active"]=false
+	car["kers_power_kw"]=0.0
+	car["drs_active"]=false
+	car["pit_request"]=false
+	car["pit_scheduled_lap"]=0
+	car.erase(Longitudinal069.KEY)
+	car.erase(Powertrain070.KEY)
+	if car.has(Tyre071.KEY): car.erase(Tyre071.KEY)
+	if car.has(Vehicle072.KEY): car.erase(Vehicle072.KEY)
+	_event("incident",int(car.id),"ABANDONO | %s: combustível esgotado." % str(car.name),118)
+
 func _mark_finish(car: Dictionary) -> void:
 	if bool(car.get("finished", false)):
 		return
@@ -1213,6 +1575,9 @@ func _finalize_classification() -> void:
 				car["interval_label"] = "+%.2fs" % float(car["interval"])
 			else:
 				car["interval_label"] = "SC"
+		if bool(car.get("fuel_dnf_0701",false)):
+			car["gap_label"]="DNF"
+			car["interval_label"]="DNF"
 		_last_ranks[int(car["id"])] = i + 1
 	finish_results_validated = true
 
@@ -1311,6 +1676,36 @@ func _request_ai_pit(car: Dictionary, urgent: bool = false) -> void:
 			car["pitwall49_held"] = true
 			recommendation = staggered
 			_event("strategy", int(car.get("id", -1)), "PIT WALL 3.0 | %s: aguardar uma volta por garagem ocupada; pneus/clima seguros." % str(car.get("name", "Piloto")), 60)
+	# v9.10: strategy staff can defer ONE noncritical automatic stop by ONE
+	# lap only when the existing Pit Wall predicts traffic now and clear air
+	# one lap later. Manual orders, urgent calls and older replays are untouched.
+	if not urgent and bool(recommendation.get("pit_now", false)):
+		var staff_decision: Dictionary = _strategy_staff_report(car, recommendation)
+		if not staff_decision.is_empty() and bool(strategy_staff_profile.get("active", false)):
+			var applied: bool = bool(staff_decision.get("proposed_hold_one_lap", false)) \
+				and str(car.get("pit_control_mode", "Manual")) == "IA"
+			if applied:
+				car["staff_strategy_hold_stint_066910"] = int(car.get("stops", 0))
+				recommendation["pit_now"] = false
+				recommendation["deferred"] = true
+				recommendation["tactic"] = "ESTRATEGISTA: ADIAR +1V (v9.10)"
+				recommendation["reason"] = str(staff_decision.get("reason", "retorno em ar livre"))
+				_event("strategy_staff", int(car.get("id", -1)),
+					"ESTRATEGISTA | %s: %s" % [str(car.get("name", "Piloto")),
+						str(staff_decision.get("reason", ""))], 64)
+			car["staff_strategy_last_066910"] = {
+				"lap":int(car.get("laps_done", 0)),
+				"stint":int(car.get("stops", 0)),
+				"recommendation":str(staff_decision.get("recommendation", "")),
+				"confidence":str(staff_decision.get("confidence", "")),
+				"executed":applied}
+	# 039: one extra dry lap only via the same protected automatic path.
+	if _traffic_pack_active() and not urgent and TrafficStrategy09201.can_hold(car,recommendation,recommendation.get("traffic_window_09201",{}),weather_snapshot(),_team_pit_busy(car),_next_pit_entry_lap(car),lap_count):
+		car["pitwall49_held"]=true
+		recommendation["pit_now"]=false;recommendation["deferred"]=true
+		recommendation["tactic"]="TRAFEGO: ADIAR +1V"
+		recommendation["reason"]="Janela imediata congestionada; projeção de ar livre na próxima volta."
+		_event("strategy",int(car.id),"PIT WALL | %s: adiar uma volta por tráfego projetado." % str(car.name),64)
 	car["ai_plan"] = recommendation.duplicate(true)
 	if not bool(recommendation.get("pit_now", false)) and not urgent:
 		if Perf.enabled: Perf.end(&"ai.pit_decision",perf_started)
@@ -1367,6 +1762,15 @@ func _on_lap_cross(car: Dictionary) -> void:
 				get_engineer_advice(int(car["id"])), available_pit_compounds())
 			if reply != "":
 				_event("engineer_reply", int(car["id"]), reply, 73)
+	if _traffic_pack_active() and not pilot_spoke and str(car.get("team",""))==team_name:
+		# Radio uses fresh pure observations, never a HUD-populated cache.
+		var radio_forecast:Dictionary=TrafficStrategy09201.report(car,cars,base_lap,pit_loss,_next_pit_entry_lap(car),lap_count)
+		var traffic_radio:Dictionary=TrafficStrategy09201.radio(car,radio_forecast)
+		if not traffic_radio.is_empty():
+			pilot_spoke=true
+			car["driver_radio_last_lap"]=int(traffic_radio.lap);car["driver_radio_last_kind"]=str(traffic_radio.kind)
+			_event("driver_radio",int(car.id),str(traffic_radio.message),72)
+			_event("engineer_reply",int(car.id),str(traffic_radio.reply),73)
 	if car["team"] != team_name or str(car.get("pit_control_mode", "Manual")) == "IA":
 		_request_ai_pit(car)
 	else:
@@ -1382,12 +1786,14 @@ func _on_lap_cross(car: Dictionary) -> void:
 					str(car["name"]), str(advice.get("compound", "Médio")), str(advice.get("reason", "desgaste"))], 75)
 	var error_risk: float = 0.001 if car["pace"] == "Conservar" else (0.007 if car["pace"] == "Atacar" else 0.002)
 	error_risk += WetPhysics.weather_incident_risk(str(car["tire"]), float(weather_snapshot().get("wetness_factor", 0.0)))
+	# Keep legacy RNG draw cadence, but 040 uses its own counter-based
+	# error samples. Historical revisions retain the exact old behavior.
 	if rng.randf() < error_risk:
 		var extra := rng.randf_range(1.5, 3.5)
-		# Delaying forward motion (rather than rewinding across the finish line)
-		# avoids a second 2-4-second pseudo-lap from the same crossing.
-		car["combat_hesitation_s"] = float(car.get("combat_hesitation_s", 0.0)) + extra
-		_event("incident", int(car["id"]), "ERRO: %s perdeu %.1fs em %s (tempo de recuperacao)." % [car["name"], extra, track_name], 115)
+		if not _driver_error_active():
+			# Historical lap-boundary error only.
+			car["combat_hesitation_s"] = float(car.get("combat_hesitation_s", 0.0)) + extra
+			_event("incident", int(car["id"]), "ERRO: %s perdeu %.1fs em %s (tempo de recuperacao)." % [car["name"], extra, track_name], 115)
 	if str(car["team"]) == team_name and str(car.get("pit_control_mode", "Manual")) == "Manual":
 		var wear_now: float = float(car["wear"])
 		var warning_stage: int = 3 if wear_now >= 98.0 else (2 if wear_now >= 90.0 else (1 if wear_now >= 75.0 else 0))

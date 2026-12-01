@@ -2,22 +2,6 @@ name: APEX - Race Intelligence Tester
 
 on:
   workflow_dispatch:
-  pull_request:
-    # Include project configuration changes that may affect test behavior.
-    paths:
-      - 'tests/performance_baseline_06690.gd'
-      - 'project.godot'
-      - 'scripts/**'
-      - 'data/**'
-      - 'tests/ci/apex_race_intelligence_probe.gd'
-      - 'tests/core_0552_tyre_ai_smoke_test.gd'
-      - 'tests/core_0570_ai_director_smoke_test.gd'
-      - 'tests/lap_strategy_06496_auto_gate_test.gd'
-      - 'tests/pitwall_0667_same_tick_regression.gd'
-      - 'tools/apex_race_intelligence_ci.py'
-      - 'tools/tests/test_apex_race_intelligence_ci.py'
-      - '.github/workflows/apex-race-intelligence-ci.yml'
-
 permissions:
   contents: read
 
@@ -27,17 +11,19 @@ concurrency:
 
 jobs:
   race-intelligence:
+    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     name: Pit Wall, chuva, manual e IA / 2012
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - name: Baixar o APEX
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Instalar Godot 4.7.2
-        uses: lihop/godot-setup@9828c040f75b0f51509f2fd9f5e0524989d1a97c # v3.0.1
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2.4.3
         with:
-          version: 4.7.2-stable
+          version: '4.7.2'
+          use-dotnet: false
 
       - name: Validar contrato do comparador Python
         run: |
@@ -91,7 +77,7 @@ jobs:
 
       - name: Guardar todas as evidencias e logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apex-race-intelligence-relatorios
           path: ci_artifacts/race_intelligence/

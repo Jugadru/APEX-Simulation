@@ -11,23 +11,6 @@ on:
           - '6000'
           - '10000'
         default: '6000'
-  pull_request:
-    # Include project configuration changes that may affect test behavior.
-    paths:
-      - 'tests/performance_baseline_06690.gd'
-      - 'project.godot'
-      - 'scripts/**'
-      - 'data/**'
-      - 'tests/high_speed_growth_066723_benchmark.gd'
-      - 'tests/ci/apex_full_gp_endurance.gd'
-      - 'tests/career_0667_20_season_data_stress.gd'
-      - 'tools/apex_endurance_ci.py'
-      - 'tools/tests/test_apex_endurance_ci.py'
-      - '.github/workflows/apex-endurance-ci.yml'
-  schedule:
-    # Domingo 12h UTC / 9h no Tocantins, ao integrar na branch padrao.
-    - cron: '0 12 * * 0'
-
 permissions:
   contents: read
 
@@ -37,17 +20,19 @@ concurrency:
 
 jobs:
   endurance:
+    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     name: Determinismo, GPs, memoria e 20 temporadas de dados
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - name: Baixar APEX
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Instalar Godot 4.7.2
-        uses: lihop/godot-setup@9828c040f75b0f51509f2fd9f5e0524989d1a97c # v3.0.1
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2.4.3
         with:
-          version: 4.7.2-stable
+          version: '4.7.2'
+          use-dotnet: false
 
       - name: Verificar contratos de teste Python
         run: |
@@ -161,7 +146,7 @@ jobs:
 
       - name: Guardar logs, hashes, snapshots e relatorios
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apex-endurance-relatorio
           path: ci_artifacts/endurance/

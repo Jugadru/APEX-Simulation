@@ -19,10 +19,6 @@ func check(ok: bool, description: String) -> void:
 		printerr("WET_STRATEGY_06698_FAIL " + description)
 
 func _run() -> void:
-	check(str(ProjectSettings.get_setting("application/config/name", "")).contains("v0.6.6.9.8"),
-		"exported game must display the correct v0.6.6.9.8 identity")
-	check(str(ProjectSettings.get_setting("application/config/description", "")).contains("v0.6.6.9.8"),
-		"project description matches the release version")
 	var sample: Dictionary = {
 		"water_mm":1.12, "off_line_water_mm":1.40,
 		"surface_moisture":0.43, "rain_intensity":0.21,
@@ -125,7 +121,9 @@ func _run() -> void:
 	recorded.attach(old_race)
 	recorded.recorded_simulation_revision = Replay.PRE_WET_SIMULATION_REVISION
 	recorded.legacy_wet_strategy = true
+	recorded.legacy_start_intelligence = true
 	recorded.race.wet_strategy_intelligence_enabled = false
+	recorded.race.race_start_intelligence_enabled = false
 	for tick in range(30):
 		check(recorded.step_tick(), "019 archive tick")
 	var old_archive: Dictionary = recorded.export_data()

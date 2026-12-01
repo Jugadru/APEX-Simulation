@@ -1,310 +1,121 @@
-# APEX Motorsport Manager — Core 2 (v0.6.6.9.8)
+# APEX Motorsport Manager — Core 2 v0.7.3.1
 
-Simulador de gestão de automobilismo com equipes, estratégias, desenvolvimento de carros e corridas em 3D. O **Core 2** é o motor esportivo oficial deste repositório.
+Simulador de gerenciamento de equipes automobilísticas em **Godot 4.7.2**. O jogador administra pilotos, funcionários, estratégia, engenharia e operações; as corridas de 24 carros são simuladas pelo Core 2, com apresentação 2D/3D. Temporada histórica inicial: Fórmula 1 de 2012. O APEX 2 Next Engine continua experimental e separado.
 
-## 📥 Baixar o jogo — v0.6.6.9.8 (versão oficial)
+**[⬇ DOWNLOAD — APEX v0.7.3.1 (ZIP do projeto)](https://github.com/Jugadru/APEX-Simulation/archive/e15efce341fb417a499a97a4d7eba77891f6f152.zip)** · [Releases PC](https://github.com/Jugadru/APEX-Simulation/releases)
 
-### [⬇ Baixar APEX v0.6.6.9.8 — Windows e Linux](https://github.com/Jugadru/APEX-Simulation/actions/runs/44984972921/artifacts/14738384976)
+## Estado atual
 
-Pacote x86_64 exportado em **Godot 4.7.2**; os dois arquivos `.pck` foram verificados com a identificação correta `v0.6.6.9.8`. A inicialização headless no Linux passou. Extraia o ZIP do GitHub Actions e, depois, o ZIP do seu sistema, mantendo executável e `.pck` juntos. No Linux pode ser necessário `chmod +x APEX_Motorsport_Manager.x86_64`.
-
-**Artefato temporário até 06/12/2026**, possivelmente exige login no GitHub. Não é uma GitHub Release permanente nem comprova FPS 3D nativo no PC do jogador.
-
-### [⬇ Baixar o código-fonte oficial v0.6.6.9.8 — Godot 4.7.2](https://github.com/Jugadru/APEX-Simulation/archive/c62dc42d0745d6796db1403622f046e515fec7b8.zip)
-
-A candidata `40fa39ab75ebd2c25258f72638d92cbdda387071` foi integrada à `main` pela [PR #86](https://github.com/Jugadru/APEX-Simulation/pull/86), merge `c62dc42d0745d6796db1403622f046e515fec7b8`. As árvores Git são idênticas. O código-fonte não é um executável.
-
-### 🌧️ Novidade — Wet Strategy Intelligence
-
-- **Previsão imperfeita observacional:** a IA analisa água na linha e fora dela, umidade, chuva observada e drenagem sem consultar tempestades futuras ocultas no motor.
-- **Estratégia com incerteza:** recomendações conservadoras em transições molhado/seco; o modelo não inventa probabilidade estatística calibrada.
-- **Proteção esportiva:** paradas críticas não são bloqueadas, comandos manuais e V21 continuam protegidos, fila FIFO e mecânica de 2012 preservadas.
-- **Replay compatível:** novas corridas usam revisão `020_wet_strategy_intelligence_v1`, com manutenção das regras meteorológicas antigas para arquivos `019` e anteriores; schema de save inalterado.
-- **Build identificada corretamente:** versão 9.8 validada dentro dos PCKs Linux/Windows; sem alterar a pasta de usuário/saves.
-
-**Homologação:** [21/21 workflows PASS](https://github.com/Jugadru/APEX-Simulation/commit/40fa39ab75ebd2c25258f72638d92cbdda387071/checks), [Quality Gate READY 10/10](https://github.com/Jugadru/APEX-Simulation/actions/runs/44984972797), teste Wet Strategy **83 verificações**, [20 circuitos 4/4](https://github.com/Jugadru/APEX-Simulation/actions/runs/44984972857), [Monza 53 voltas com 24.229 ticks e replay integral verificado](https://github.com/Jugadru/APEX-Simulation/actions/runs/44984972885), SaveGuard e exportações PASS. A primeira auditoria do gate registrou BLOCKED enquanto faltavam verificações; a nova auditoria pós-CI confirmou READY.
-
-**Caso em acompanhamento:** Pit Wall Analyzer aprovou 8 execuções, mas manteve uma observação `REVIEW/PIT_QUEUE` de 5,8772 s em Monza. Não equivale a teste falhado; a v9.8 não promete eliminar todas as filas. Benchmarks headless não substituem testes reais de GPU/FPS.
-
-**Documentação técnica:** [Relatório Wet Strategy 9.8](docs/APEX_RELEASE_v0.6.6.9.8_WET_STRATEGY.md).
-
-## 📦 Versão anterior — v0.6.6.9.7
-
-### 📥 Baixar o jogo — v0.6.6.9.7
-
-### [⬇ Baixar APEX v0.6.6.9.7 — Windows e Linux](https://github.com/Jugadru/APEX-Simulation/actions/runs/44973100017/artifacts/14734451599)
-
-Pacote exportado no **Godot 4.7.2**, com ZIPs para Windows x86_64 e Linux x86_64. Extraia o ZIP externo do GitHub Actions e depois o ZIP do seu sistema, mantendo o executável junto do arquivo `.pck`. No Linux, pode ser necessário `chmod +x APEX_Motorsport_Manager.x86_64`.
-
-**Artefato temporário até 06/12/2026**, sujeito a login/retention do GitHub Actions; não é uma GitHub Release permanente. O smoke de inicialização Linux passou; ainda não equivale a teste gráfico nativo na máquina do jogador.
-
-### [⬇ Baixar o código-fonte v0.6.6.9.7 — Godot 4.7.2](https://github.com/Jugadru/APEX-Simulation/archive/6c6560bd36f2eecda82cf7959b884464054bc03c.zip)
-
-A candidata aprovada no commit `689aaf7522002a3d8c385dd70a1ac5eb8b07f851` foi integrada à `main` via [PR #81](https://github.com/Jugadru/APEX-Simulation/pull/81), merge `6c6560bd36f2eecda82cf7959b884464054bc03c`. O ZIP do código-fonte é para desenvolvimento, não contém o executável.
-
-### 🛠️ Novidade — Pit Coordination 2.0
-
-- **FIFO física real:** quando dois pilotos disputam a mesma garagem, o acesso é decidido pelo instante calculado de chegada à equipe de mecânicos e, no empate, pelo ID estável do piloto — nunca pela ordem de processamento do array.
-- **Double stack verificável:** o segundo carro aguarda sua vez e acumula tempo real de fila. Serviço, reparo e retenção de segurança continuam exclusivos da única equipe de mecânicos por garagem.
-- **Pit Wall integrado:** mostra proprietário atual, etapa de atendimento, retenção factual, posição na fila, espera acumulada e estimativa de liberação. Não inventa tráfego nem acidentes.
-- **Autoridade preservada:** nenhuma antecipação indevida de ordem Manual V21, nem alteração da estratégia preventiva/IA, física de pneus ou probabilidade de incidentes.
-- **Compatibilidade de replay:** nova revisão esportiva `018_pit_coordination_v1`, com modo legado para reproduzir a regra antiga nos arquivos `017_driver_soul_v1`. Saves usam o mesmo schema.
-
-**Validação:** [20/20 workflows GitHub Actions PASS](https://github.com/Jugadru/APEX-Simulation/commit/689aaf7522002a3d8c385dd70a1ac5eb8b07f851/checks) e [Quality Gate READY 10/10](https://github.com/Jugadru/APEX-Simulation/actions/runs/44973100063) no commit aprovado. O módulo v9.7 passou **41 verificações**, SaveGuard **53**, além dos **20 circuitos**, testes visuais, versões legadas, Linux/Windows e [Monza 53 voltas, 24.229 ticks, replay integral com hash confirmado](https://github.com/Jugadru/APEX-Simulation/actions/runs/44973100029). Os benchmarks headless não substituem FPS 3D real do PC do usuário.
-
-**Limitação conhecida:** o [Pit Wall Intelligence Analyzer](https://github.com/Jugadru/APEX-Simulation/actions/runs/44973100061) encerrou com PASS, mas sinalizou **7 esperas de fila para revisão**, registradas na [issue #82](https://github.com/Jugadru/APEX-Simulation/issues/82). FIFO justo não significa que a IA eliminou todo double stack; eventuais refinamentos preventivos ficam para uma correção pequena e validada separadamente.
-
-**Documentação técnica:** [Pit Coordination 2.0](docs/APEX_RELEASE_v0.6.6.9.7_PIT_COORDINATION_2.md) · [PR #81](https://github.com/Jugadru/APEX-Simulation/pull/81).
-
-## 📦 Versão anterior — v0.6.6.9.6
-
-### 📥 Baixar o jogo — v0.6.6.9.6 (versão anterior)
-
-### [⬇ Baixar APEX v0.6.6.9.6 — Windows e Linux](https://github.com/Jugadru/APEX-Simulation/actions/runs/44970898039/artifacts/14733518226)
-
-Pacote para **Windows x86_64** e **Linux x86_64**, exportado no **Godot 4.7.2**. Extraia primeiro o arquivo externo do GitHub Actions, depois o ZIP do sistema operacional escolhido. Mantenha o executável e o arquivo `.pck` juntos. No Linux, pode ser necessário `chmod +x APEX_Motorsport_Manager.x86_64`.
-
-**Download temporário até 06/12/2026**, sujeito à disponibilidade do GitHub e possivelmente a login. O artefato não é uma GitHub Release pública permanente. A exportação e o smoke test Linux foram validados; não foi realizado teste gráfico nativo em um PC Windows do jogador.
-
-### [⬇ Baixar o código-fonte oficial v0.6.6.9.6 — Godot 4.7.2](https://github.com/Jugadru/APEX-Simulation/archive/3c0d99a6dca921ee0abea86f7d9d1f522f9e052a.zip)
-
-A candidata aprovada `72d2bcedcafe9c993330738658fce856bc65f861` foi integrada à branch `main` na [PR #80](https://github.com/Jugadru/APEX-Simulation/pull/80), commit `3c0d99a6dca921ee0abea86f7d9d1f522f9e052a`. O arquivo de código-fonte serve para editar o jogo, **não** é um executável.
-
-### 🧠 Novidade — Pit Wall Prediction Ledger 1.0
-
-- **Previsões auditáveis:** registra recomendações emitidas, ordens manuais, decisões da IA e cancelamentos. Uma recomendação não executada nunca vira acerto fictício.
-- **Resultado real:** relaciona cada previsão de entrada com o histórico confirmado de pit, posição de retorno e perda líquida de tempo, mostrando erros e motivos comprováveis (fila, incidente, treinamento).
-- **Pneus, chuva e cinco voltas:** compara desgaste, ritmo e água observados com as projeções. Quando possível, mede ganho/perda relativa de cinco voltas contra um mesmo rival sem nova parada; não inventa um cenário alternativo não observado.
-- **Aprendizado e STAFF:** calibração limitada após pelo menos três paradas verificadas da mesma equipe e nível de estrategista; relatórios de erro absoluto médio por categoria. Não presume precisão perfeita nem identidades individuais indisponíveis.
-- **Segurança esportiva:** nenhum comando implícito de pit, nenhuma alteração em RNG, física, ritmo ou replay. Uma parada manual agendada V21 continua protegida; arquivos antigos de saves são preservados.
-
-**Validação:** **[18/18 workflows PASS](https://github.com/Jugadru/APEX-Simulation/commit/72d2bcedcafe9c993330738658fce856bc65f861/checks)** e [Quality Gate READY 10/10](https://github.com/Jugadru/APEX-Simulation/actions/runs/44970898010) no mesmo commit. O teste específico passou **28 verificações**; Race Radio 3.0, 69; SaveGuard, Core 2, benchmarks, replay integral Monza 53 voltas, matriz de 20 circuitos, regressões visuais e exportação para PC também foram aprovados. Os benchmarks headless não demonstram FPS 3D real na máquina do jogador.
-
-**Limite da v1:** histórico e calibração da sessão de corrida não são persistidos automaticamente na carreira. Resultados de decisões emitidas muito antes da parada não são tratados como previsões meteorológicas verificáveis para a data futura.
-
-**Documentação técnica:** [Prediction Ledger 1.0](docs/APEX_RELEASE_v0.6.6.9.6_PITWALL_PREDICTION_LEDGER.md) · [PR #80](https://github.com/Jugadru/APEX-Simulation/pull/80).
-
-## 📦 Versão anterior — v0.6.6.9.5
-
-### 📥 Baixar o jogo — v0.6.6.9.5 (versão anterior)
-
-### [⬇ Baixar APEX v0.6.6.9.5 — Windows e Linux](https://github.com/Jugadru/APEX-Simulation/actions/runs/44966435731/artifacts/14731945591)
-
-Pacote de desktop exportado no **Godot 4.7.2**, com ZIPs para **Windows x86_64** e **Linux x86_64**. Extraia o arquivo externo do GitHub Actions e depois o ZIP do seu sistema; **mantenha o executável e o arquivo `.pck` juntos**. No Linux, pode ser necessário executar `chmod +x APEX_Motorsport_Manager.x86_64`.
-
-**Download temporário até 06/12/2026**, sujeito à disponibilidade do GitHub Actions e possivelmente a login no GitHub. O pacote não é uma GitHub Release pública permanente. As exportações Linux/Windows e o smoke test Linux passaram na CI; isso não equivale a teste gráfico nativo no Windows nem a medição de FPS na máquina do jogador.
-
-### [⬇ Baixar o código-fonte v0.6.6.9.5 — Godot 4.7.2](https://github.com/Jugadru/APEX-Simulation/archive/7ffa370708c2b4e096f58ec52531f217ff1664a1.zip)
-
-Código **integrado à `main` na [PR #79](https://github.com/Jugadru/APEX-Simulation/pull/79)**. O merge commit `7ffa370708c2b4e096f58ec52531f217ff1664a1` tem a **mesma árvore Git** da candidata aprovada `edcb579365ef1c68b7c75267eb48d5daf2aba8dc`; nenhum conteúdo foi modificado durante o merge. O ZIP de código-fonte é para editar o projeto, **não** é um executável.
-
-### 📻 Novidade — Race Radio 3.0 (texto primeiro)
-
-- **Cinco perfis de linguagem por piloto:** comunicação concisa, com diferenças consistentes entre estilos direto, explosivo, técnico, cauteloso e competitivo.
-- **Driver Soul 3.0 integrado:** a pressão emocional pode influenciar a maneira de falar, sem conceder velocidade ou aderência artificial.
-- **Mensagens ancoradas em acontecimentos reais da simulação:** desgaste, temperatura, tráfego, chuva, pedidos de estratégia e dúvidas sobre parada agendada. Mensagens legadas desconhecidas permanecem sem transformação.
-- **Diálogo contextual:** respostas escritas do engenheiro, memória de até oito entradas por piloto e supressão de reclamações triviais repetidas.
-- **Sem comandos ocultos:** comunicação e previsões textuais não alteram BOX agendado, ordens manuais, pneus, ritmo, física, RNG, saves ou regras de replay.
-- **Preparado para vozes futuras:** pacotes de mensagem incluem `text_key`, `locale`, `voice_profile_id`, `simulation_tick` e `conversation_id`. **A versão 9.5 ainda não possui vozes nem síntese de áudio.** As novas falas do cockpit estão inicialmente em inglês.
-
-**Testes:** [17/17 workflows GitHub Actions PASS na candidata](https://github.com/Jugadru/APEX-Simulation/commit/edcb579365ef1c68b7c75267eb48d5daf2aba8dc/checks). O teste dedicado Race Radio 3.0 aprovou **69 verificações**, incluindo imutabilidade esportiva, cinco perfis, continuidade e proteção do BOX V21. Passaram também Soul 2.0/3.0, SaveGuard, Pit Wall, Core 2, GdUnit4, exportações Windows/Linux, regressão visual, comparação A/B e matriz dos **20 circuitos**. O endurance confirmou **Monza 53 voltas, 24.229 ticks e replay integral determinístico**, com hash esportivo igual; os benchmarks headless **não demonstram FPS 3D real nem 32× sustentado**.
-
-**Documentação técnica:** [Race Radio 3.0 — v9.5](docs/APEX_RELEASE_v0.6.6.9.5_RACE_RADIO.md) · [PR #79 e relatório final](https://github.com/Jugadru/APEX-Simulation/pull/79).
-
-## 🗺️ Próximas versões planejadas (ainda não implementadas)
-
-| Versão | Foco | Objetivo |
-| --- | --- | --- |
-| v0.6.6.9.8 | Wet Strategy Intelligence | Refinar recomendações em chuva, transição entre compostos e pista secando. |
-| v0.6.6.9.9 | Race Quality Release | Regressões, estabilidade e refinamento da experiência de corrida. |
-
-Cada atualização deve ter **uma funcionalidade principal**, testes direcionados e regressões antes do merge. Questões ainda abertas: [desempenho 32× sustentado — #74](https://github.com/Jugadru/APEX-Simulation/issues/74) e [ressincronização visual em Mônaco/Spa — #77](https://github.com/Jugadru/APEX-Simulation/issues/77).
-
----
-
-## 📦 Versão anterior — v0.6.6.9.4
-
-### Baixar o jogo — v0.6.6.9.4
-
-#### [⬇ Baixar APEX v0.6.6.9.4 — Windows e Linux](https://github.com/Jugadru/APEX-Simulation/actions/runs/44950950040/artifacts/14725252948)
-
-**Pacote para PC**, compilado no **Godot 4.7.2** a partir do commit candidato testado `63d7953cc21184d6902ebc8cc34b7e696ec927ba` e integrado à `main` na [PR #76](https://github.com/Jugadru/APEX-Simulation/pull/76). O artefato contém ZIPs separados para **Windows x86_64** e **Linux x86_64**. Extraia o pacote externo do GitHub Actions e o ZIP do seu sistema; mantenha o executável e o arquivo `.pck` na mesma pasta.
-
-**Download temporário até 05/12/2026**, possivelmente exigindo login no GitHub. A exportação verificou a identificação `APEX Motorsport Manager v0.6.6.9.4` nos dois pacotes. Houve teste básico de inicialização no Linux. Não foi feito teste gráfico nativo no Windows do usuário; **nenhuma Release pública permanente v9.4 foi publicada**.
-
-#### [⬇ Baixar código-fonte oficial da v0.6.6.9.4 — Godot 4.7.2](https://github.com/Jugadru/APEX-Simulation/archive/17ad31b1402d67b239d148e7fb2f5e9c5013b8d0.zip)
-
-O código integrado no commit `17ad31b1402d67b239d148e7fb2f5e9c5013b8d0` tem a **mesma árvore de arquivos** do commit testado e exportado `63d7953cc21184d6902ebc8cc34b7e696ec927ba`. O ZIP do código-fonte serve para edição no Godot, não contém executáveis prontos.
-
-**Novidade Driver Soul 3.0:** pilotos têm intenção por volta, refletindo confiança, foco, pressão, iniciativa e desgaste percebido. Esses valores influenciam **o limiar para assumir uma ultrapassagem**, não a velocidade ou aderência do carro. O rádio transmite pedidos fictícios baseados nos fatos da corrida e preserva controles IA/manual e agendamentos de box. Replays da v9.3 usam as próprias regras históricas para evitar divergências silenciosas.
-
-**Validação:** **17/17 workflows PASS** e [Quality Gate READY 10/10](https://github.com/Jugadru/APEX-Simulation/actions/runs/44950949960) no commit candidato. [Monza 53 voltas PASS](https://github.com/Jugadru/APEX-Simulation/actions/runs/44950950061) com 24 carros classificados, 24.229 ticks e replay integral com hash igual. SaveGuard e 20 circuitos PASS. O comparador visual A/B verificou zero colisões, nenhuma piora em ressincronização/lag e repetibilidade dentro de cada revisão. O agregado headless mediano foi ~0,30% menor que na v9.3, mas **não prova ganho de FPS**. Problema de 32× sustentados segue na [issue #74](https://github.com/Jugadru/APEX-Simulation/issues/74), e ressincronizações visuais antigas em Mônaco/Spa na [issue #77](https://github.com/Jugadru/APEX-Simulation/issues/77).
-
-## 📦 Versão anterior — v0.6.6.9.3
-
-### [⬇ Baixar APEX v0.6.6.9.3 — Windows e Linux](https://github.com/Jugadru/APEX-Simulation/actions/runs/44944744266/artifacts/14722189740)
-
-Pacote de rollback para a última revisão antes do Soul 3.0. [Código-fonte v9.3](https://github.com/Jugadru/APEX-Simulation/archive/53c0adf0da87a93e4b79c8a2c240c063b7c201f2.zip). Também é um download temporário do GitHub Actions.
-
-## 📦 Versão anterior — v0.6.6.9.2
-
-### [⬇ Baixar APEX v0.6.6.9.2 — Windows e Linux](https://github.com/Jugadru/APEX-Simulation/actions/runs/44938862417/artifacts/14720252805)
-
-Pacote de rollback e comparação, também para Godot 4.7.2. [Código-fonte da v9.2](https://github.com/Jugadru/APEX-Simulation/archive/8e0490be3d4d20459354971c766c1179acd2d7bc.zip). A v9.2 introduziu otimização de cache no hash esportivo e preservou o determinismo; veja a [PR #70](https://github.com/Jugadru/APEX-Simulation/pull/70). O download binário é temporário e requer conferência de disponibilidade no GitHub.
-
-## 📦 Versão anterior — v0.6.6.9.1
-
-### [⬇ Baixar ZIPs CORRIGIDOS para Windows e Linux — v0.6.6.9.1](https://github.com/Jugadru/APEX-Simulation/actions/runs/44934421047/artifacts/14718572939)
-
-Esse link abre o **artefato de build corrigido da versão v0.6.6.9.1**: dentro dele estão os ZIPs de **Windows x86_64** e **Linux x86_64**, ambos com o executável e o arquivo `.pck`, gerados no Godot 4.7.2. **Verificação realizada nos dois `.pck`: ambos contêm a identificação v0.6.6.9.1 e não contêm mais a identificação v0.6.6.8.10.** Extraia o arquivo externo do GitHub Actions e, em seguida, o ZIP do seu sistema operacional. Pode ser necessário entrar na sua conta GitHub para baixar o artefato.
-
-**Atenção: download temporário.** O GitHub Actions mantém esse artefato até **05/12/2026**. O ZIP corrigido foi gerado a partir do commit `61101ee3f53494340111715a6a782e297934fd53` ([PR #67](https://github.com/Jugadru/APEX-Simulation/pull/67)), com exportação Linux/Windows e checagem da identificação interna aprovadas. A otimização v0.6.6.9.1 anterior passou 16/16 workflows no [PR #65](https://github.com/Jugadru/APEX-Simulation/pull/65). A correção da identificação foi **integrada à `main` na [PR #67](https://github.com/Jugadru/APEX-Simulation/pull/67)**, após **15/15 workflows aprovados e Quality Gate READY 10/10**. O pacote corrigido **ainda não é uma Release pública permanente**.
-
-### [⬇ Baixar ZIP do código-fonte corrigido v0.6.6.9.1 — Godot 4.7.2](https://github.com/Jugadru/APEX-Simulation/archive/def8fdfcd638dc0f5b539ef816a014e9673bc1ff.zip)
-
-Esse segundo link aponta para o **commit definitivo da `main` que integrou a correção da versão**, preservando o mesmo código executável do pacote validado; o artefato binário foi construído no commit candidato descrito acima. Use-o para **editar o jogo no Godot**; não substitui os executáveis de Windows/Linux.
-
-### [⬇ Última Release pública permanente — v0.6.6.8.10](https://github.com/Jugadru/APEX-Simulation/releases/tag/v0.6.6.8.10-core2-current)
-
-A Release pública acima é da **v0.6.6.8.10**, **não** contém a otimização 3D da v0.6.6.9.1. Serve como alternativa estável de download quando o artefato temporário expirar, até que a versão 9.1 seja publicada oficialmente.
-
-**Para jogar:** descompacte o ZIP específico de Windows ou Linux e execute o programa; no Linux, talvez seja preciso `chmod +x APEX_Motorsport_Manager.x86_64`. Os pacotes de desktop são exportações para PC, sem teste nativo de execução no Windows ou medição de FPS na GPU do usuário.
-
-**Versão histórica preservada:** [v0.6.6.8.6 — ZIP completo do projeto](https://github.com/Jugadru/APEX-Simulation/releases/download/Versions/APEX_MOTORSPORT_MANAGER_v0.6.6.8.6_CORE2_RACE_STABILITY_COMPLETO.zip). Esse pacote não contém as atualizações recentes da `main`.
-
-[Como abrir no Godot](#abrir-o-jogo) · [Histórico de Releases](https://github.com/Jugadru/APEX-Simulation/releases) · [Guia das pastas](#guia-das-pastas)
-
-## Guia das pastas
-
-| Onde encontrar | Conteúdo |
+| Item | Versão / situação |
 | --- | --- |
-| [`project.godot`](project.godot) | Arquivo para abrir o projeto no Godot |
-| [`scripts/`](scripts/) | Código do jogo |
-| [`scenes/`](scenes/) | Cenas e interfaces |
-| [`assets/`](assets/) e [`data/`](data/) | Recursos visuais e dados |
-| [`docs/`](docs/) | Guias e documentação |
-| [`docs/arquivo/`](docs/arquivo/README.md) | Relatórios e histórico de versões |
-| [`tests/`](tests/) e [`tools/`](tools/) | Testes e ferramentas de desenvolvimento |
+| Versão jogável oficial do código-fonte | **v0.7.3.1 — Braking Intelligence** |
+| Motor esportivo padrão / novos replays | `047_braking_intelligence_v1` |
+| Promoção oficial | [PR #206](https://github.com/Jugadru/APEX-Simulation/pull/206) · `9c7df064788960b56684433f74624feaebb618d2` |
+| FAST pós-promoção | [PASS 46202405024](https://github.com/Jugadru/APEX-Simulation/actions/runs/46202405024) |
+| Preparação de ultrapassagens | v0.7.3 / 046, incorporada ao padrão 047 |
+| Side-by-Side Dynamics v0.7.4 | 048 experimental integrada ([PR #207](https://github.com/Jugadru/APEX-Simulation/pull/207)); não é o padrão |
+| Switchback v0.7.4 | 049 em [PR #208](https://github.com/Jugadru/APEX-Simulation/pull/208); não faz parte da main enquanto a PR estiver aberta |
+| Native Core / 042–045 | Experimentos isolados; não ativados por padrão |
+| Base esportiva integrada verificada | [`9869ca5`](https://github.com/Jugadru/APEX-Simulation/commit/9869ca56399803bf062a5b19940d9968091e7535) · [FAST pós-merge 46273343071 PASS](https://github.com/Jugadru/APEX-Simulation/actions/runs/46273343071) |
 
-Para começar, use o download acima e a seção **Abrir o jogo**. As seções seguintes detalham as mudanças de cada versão.
+A identificação de versão acompanha a última revisão **oficial**, não a numeração mais alta dos experimentos. Código-fonte integrado não equivale a uma release binária. Confira [GitHub Releases](https://github.com/Jugadru/APEX-Simulation/releases) para executáveis publicados; as releases históricas não contêm automaticamente a física atual.
 
----
+## Evolução esportiva recente
 
-**Cópia experimental HUD Manager — 21/11/2026.** Interface de corrida baseada na composição do F1 Manager 2024, com dados e comandos do APEX. Abra este `project.godot` para experimentar. [Comparação das referências](docs/HUD_COMPARATIVO_20261121.md) · [Imagens e validação](docs/HUD_MANAGER_20261121_VALIDACAO.md) · [Changelog](docs/arquivo/changelogs/HUD_MANAGER_20261121_CHANGELOG.md). Os downloads históricos abaixo não incluem esta alteração local.
+- **v0.6.9 / 041:** [física longitudinal](docs/APEX_069_LONGITUDINAL_PHYSICS.md) com aceleração e frenagem finitas; incorporada à 047.
+- **v0.7.0–0.7.2 / 042–045:** [câmbio](docs/APEX_070_POWERTRAIN.md), [massa/combustível](docs/APEX_0701_FUEL_MASS.md), [aderência](docs/APEX_071_TYRE_GRIP.md) e [dinâmica veicular](docs/APEX_072_VEHICLE_DYNAMICS.md) experimentais; não confundir com funcionalidades ativas.
+- **v0.7.2.1–0.7.2.4:** [pesquisa](docs/APEX_0721_NATIVE_CORE_RESEARCH.md), [GDExtension](docs/APEX_0722_GDEXTENSION_EXPERIMENTAL.md), [benchmark](docs/APEX_0723_NATIVE_CORE_BENCHMARK.md) e [batch nativo](docs/APEX_0724_NATIVE_BATCH_EXPERIMENTAL.md); GDScript permanece oficial.
+- **v0.7.3 / 046:** [Overtaking Preparation](docs/APEX_073_OVERTAKING_PREPARATION.md), observação de ritmo e oportunidade antes de comprometer ataque.
+- **v0.7.3.1 / 047:** [Braking Intelligence](docs/APEX_0731_BRAKING_INTELLIGENCE.md), planejamento individual de frenagem com limites físicos preservados; aprovado e padrão.
+- **v0.7.4 / 048:** [Side-by-Side](docs/APEX_074_SIDE_BY_SIDE.md) integrado experimentalmente; 049 permanece em homologação na PR #208. A v0.7.4 ainda não é uma versão oficial.
 
-Simulador de gestão de automobilismo com equipes, estratégias, desenvolvimento de carros e corridas em 3D. O **Core 2** é o motor esportivo oficial deste repositório.
+## Funcionalidades preservadas — v0.6.8
 
-## 📥 Baixar o jogo
+- Seeds automáticas na preparação e regeneração manual; preservação das seeds de temporada, cenários e replays.
+- Contratos determinísticos centralizados de clima e erro, sequência legada preservada, API independente de eventos futuros (não ativa em novos incidentes).
+- [Contrato técnico e homologação](docs/APEX_068_RANDOMNESS_INTEGRITY.md).
 
-### [⬇ Baixar APEX Core 2 v0.6.6.8.6 — ZIP completo (121 MB)](https://github.com/Quereni/APEX-Simulation/releases/download/Versions/APEX_MOTORSPORT_MANAGER_v0.6.6.8.6_CORE2_RACE_STABILITY_COMPLETO.zip)
+## Funcionalidades preservadas — v0.6.7
 
-[Ver a página do download](https://github.com/Quereni/APEX-Simulation/releases/tag/Versions) · [Como abrir](#abrir-o-jogo) · [Guia das pastas](#guia-das-pastas)
+- Reserva exclusiva de destino de substituição, proteção de instalação manual, persistência e recuperação de ordens antigas com destino divergente. Sem novo schema ou mudança esportiva.
+- Nova numeração curta: v0.6.7, v0.6.8, v0.6.9, v0.7.0 e seguintes. [Roadmap Unificado 3.0](docs/APEX_ROADMAP_UNIFICADO_3_0.md) conserva todas as funcionalidades e sua ordem; números de versões históricas permanecem imutáveis. A sequência histórica e o planejamento atualizado estão no roadmap.
 
-**Versão do download:** v0.6.6.8.6. O código da branch `main` contém alterações posteriores; este ZIP não inclui automaticamente essas mudanças. Para abrir o projeto, extraia o pacote e importe o `project.godot` no **Godot 4.7.2**, seguindo as instruções abaixo. O download é um pacote do projeto, não um instalador Windows/Linux.
+## Funcionalidades preservadas — 9.23
 
-O repositório é privado: é necessário estar conectado ao GitHub com uma conta que tenha acesso para baixar o arquivo.
+- Onze incrementos integrados: scheduler, diagnóstico de qualidade, F8, HUD, rádio, perfis gráficos, observação esportiva, reaproveitamento de setup, geometria espacial, política de revisões e Endurance Laboratory.
+- Revisão esportiva 040 e diretório estável de usuário preservados. O teste sintético observou 37,83x de throughput por tick; não comprova 32x sustentados no hardware real.
+- [Plano e evidências dos 11 incrementos](docs/APEX_0923_ENGINEERING_PLAN.md). Homologação ampliada autorizada, pendente de execução manual e evidências.
 
-## Guia das pastas
+## Funcionalidades preservadas — Race Engineer 4.0
 
-| Onde encontrar | Conteúdo |
+- Diagnóstico contextual de erros do piloto, pneus, temperatura, clima, ar sujo e trânsito, com confiança qualitativa e acompanhamento.
+- Engenheiros fictícios com estilos distintos, memória limitada, identidade/competência do STAFF e familiaridade persistente por dupla piloto/engenheiro no campeonato.
+- Rádio contextual com fila compartilhada, prioridade, expiração e consultas pelo HUD; 179 traduções das frases originais Radio 3.0, legendas em português.
+- Voz local opcional via TTS do sistema operacional, volume independente e fallback textual. Voz disponível depende do sistema; não há vozes gravadas/clonadas nem garantia de sotaque.
+- Comunicação observacional: sem novas ordens esportivas, alteração de ritmo, RNG, KERS ou BOX V21. Revisão esportiva 040 preservada.
+
+[Notas técnicas, evidências e limitações da 9.22](docs/APEX_RELEASE_v0.6.6.9.22_RACE_ENGINEER.md). FULL/endurance, GPU física, qualidade de áudio real e exportação da 9.22 não foram comprovados por estes testes.
+
+## Baixar e jogar — v0.7.3.1 oficial
+
+**[⬇ Baixar APEX v0.7.3.1 — ZIP completo para Godot 4.7.2](https://github.com/Jugadru/APEX-Simulation/archive/e15efce341fb417a499a97a4d7eba77891f6f152.zip)**
+
+Snapshot imutável `e15efce341fb417a499a97a4d7eba77891f6f152`, com identificação interna v0.7.3.1 e revisão esportiva oficial 047. Não é um executável; extraia o ZIP completo e siga os passos abaixo.
+
+**[Releases e pacotes PC (Linux/Windows)](https://github.com/Jugadru/APEX-Simulation/releases)** — confira a release v0.7.3.1 e seus anexos quando a exportação e publicação forem aprovadas. Não baixe releases 0.6.x esperando a física atual.
+
+[ZIP da main para desenvolvimento](https://github.com/Jugadru/APEX-Simulation/archive/refs/heads/main.zip). A revisão 048 está integrada mas experimental; 049 e Real Track Geometry não fazem parte desta build oficial.
+
+1. Extraia **todo** o ZIP em uma pasta nova; não copie somente `project.godot` nem misture arquivos de versões antigas.
+2. Instale/abra Godot **4.7.2**, importe `project.godot` da pasta extraída, aguarde a importação e pressione **F5**.
+3. No Linux Mint, também é possível executar `sh linux/run_apex.sh` ou `GODOT_BIN=/caminho/para/godot sh linux/run_apex.sh`. Para GPU sem Vulkan, utilize `sh linux/run_apex_compatibility.sh`.
+4. Faça backup dos saves e replays antes da troca. O diretório de usuário continua `APEX_0650_SOUL_STAFF` (Linux: normalmente `~/.local/share/APEX_0650_SOUL_STAFF`; Windows: normalmente `%APPDATA%\\APEX_0650_SOUL_STAFF`, sujeito às variáveis de ambiente). Não apague os dados antigos.
+
+Para atualização de um clone Git limpo, execute `git switch main` e `git pull --ff-only`, depois importe/execute no Godot. Não descarte alterações locais.
+
+**Executáveis:** confira a [página de releases](https://github.com/Jugadru/APEX-Simulation/releases) e a versão indicada em cada pacote. A exportação da v0.7.3.1 está vinculada ao snapshot fixo acima; as releases antigas continuam históricas. Para outras builds, siga [exportação Linux e Windows via CI](docs/EXPORTACAO_PC_CI.md). Mantenha executável e `.pck` juntos após extrair. Uma exportação bem-sucedida não prova FPS, GPU ou funcionamento em todo hardware.
+
+## Evolução recente
+
+| Versão | Funcionalidade |
 | --- | --- |
-| [`project.godot`](project.godot) | Arquivo para abrir o projeto no Godot |
-| [`scripts/`](scripts/) | Código do jogo |
-| [`scenes/`](scenes/) | Cenas e interfaces |
-| [`assets/`](assets/) e [`data/`](data/) | Recursos visuais e dados |
-| [`docs/`](docs/) | Guias e documentação |
-| [`docs/arquivo/`](docs/arquivo/README.md) | Relatórios e histórico de versões |
-| [`tests/`](tests/) e [`tools/`](tools/) | Testes e ferramentas de desenvolvimento |
+| 9.17–9.17.4 | [Largada 2.0](docs/APEX_RELEASE_v0.6.6.9.17_LARGADA_2.md), [interpolação](docs/APEX_RELEASE_v0.6.6.9.17.3_RACE_MOTION_REFINEMENT.md) e [trânsito competitivo](docs/APEX_RELEASE_v0.6.6.9.17.4_COMPETITIVE_TRAFFIC.md) |
+| 9.17.5–9.17.9 | [HUD dos pilotos](docs/APEX_RELEASE_v0.6.6.9.17.5_DRIVER_HUD.md), [navegação](docs/APEX_RELEASE_v0.6.6.9.17.6_NAVIGATION.md), [trânsito](docs/APEX_RELEASE_v0.6.6.9.17.7_RACE_TRAFFIC.md), [menu](docs/APEX_RELEASE_v0.6.6.9.17.8_MAIN_MENU.md) e [temporada](docs/APEX_RELEASE_v0.6.6.9.17.9_SEASON_PREPARATION.md) |
+| 9.17.10–9.17.12 | [Racing line](docs/APEX_RELEASE_v0.6.6.9.17.10_RACING_LINE.md), [vácuo e ar sujo](docs/APEX_RELEASE_v0.6.6.9.17.11_AERO_WAKE.md), [coordenação](docs/APEX_RELEASE_v0.6.6.9.17.12_COORDINATION.md) |
+| 9.18 | [Wet Setups](docs/APEX_RELEASE_v0.6.6.9.18_WET_SETUPS.md) |
+| 9.19 | [Corner Battle](docs/APEX_RELEASE_v0.6.6.9.19_CORNER_BATTLE.md) |
+| 9.20 / 9.20.1 | [Driver Traffic](docs/APEX_RELEASE_v0.6.6.9.20_DRIVER_TRAFFIC.md) / [Traffic Mega](docs/APEX_RELEASE_v0.6.6.9.20.1_TRAFFIC_MEGA.md) |
+| 9.21 | [Driver Error & Recovery](docs/APEX_RELEASE_v0.6.6.9.21_DRIVER_ERROR.md) |
+| 9.22 | [Race Engineer 4.0](docs/APEX_RELEASE_v0.6.6.9.22_RACE_ENGINEER.md) |
+| 9.23 | [Integrated Engineering Update](docs/APEX_0923_ENGINEERING_PLAN.md) |
+| **0.6.7** | **[Living Factory — Integridade operacional](docs/APEX_0924_FACTORY_AUDIT.md)** |
 
-Para começar, use o download acima e a seção **Abrir o jogo**. As seções seguintes detalham as mudanças de cada versão.
+As notas históricas preservam o estado e os testes de cada versão. Consulte [CHANGELOG.md](CHANGELOG.md), [arquivo documental](docs/arquivo/README.md) e [README histórico anterior à sincronização](https://github.com/Jugadru/APEX-Simulation/blob/b295e467fc73fdb54d724dc1ee042a771a267f7a/README.md) para resultados, links antigos e instruções de rollback.
 
----
+## Política permanente: FAST + APEX Test Lab
 
-## Ordens de Equipe 1.0 — autorização real (v0.6.6.8.10)
+Decisão de 23/11/2026: uma funcionalidade principal por versão. O workflow automático [APEX Core 2 — Godot 4.7.2 CI](.github/workflows/godot-setup.yml) importa o projeto, executa Test Lab (24 carros, seco/chuva, hashes determinísticos, CPU/memória), replay/double stack e regressões selecionadas pelo diff. Exigir PASS no SHA exato do PR antes de merge; skipped, NOT_RUN, BLOCKED ou INCONCLUSIVE não equivalem a aprovação.
 
-Na janela **RÁDIO**, primeiro escolha o piloto que está atrás e use **COMPARAR COMPANHEIRO**. Quando há duas voltas de vantagem sustentada, menos de 1,5 segundo de distância, posições adjacentes, pneus adequados e segurança, o botão **AUTORIZAR NÃO DEFENDER** envia uma ordem explícita ao companheiro da frente. O pedido é aplicado **no tick seguinte** pelo replay e permite que o líder evite uma defesa antecipada agressiva por até **15 segundos de tempo de simulação**, sem garantir passagem nem dar velocidade artificial. A pista continua respeitando ocupação lateral, segurança e espaço físico no Core 2. O jogador pode usar **CANCELAR AUTORIZAÇÃO**.
-
-Não há ultrapassagem automática, cancelamento de BOX V21, alteração de pneus, ritmo ou prioridade de pit. Quando a manobra não é segura, o sistema recusa a ordem. Como comandos e estado esportivo foram atualizados, replays gravados nas regras anteriores **não carregam na 8.10**; mantenha a 8.9 para reproduzi-los. O formato dos saves de carreira não foi migrado.
-
-[Relatório 8.10](docs/arquivo/relatorios/APEX_066810_RELATORIO_TECNICO.md) · [Matriz de testes 8.10](docs/arquivo/qualidade/APEX_066810_MATRIZ_TESTES.json) · [Changelog 8.10](docs/arquivo/changelogs/APEX_066810_CHANGELOG.md)
-
----
-
-## Cooperação de Equipe 2.0 — rádio consultivo (v0.6.6.8.9)
-
-O sistema Soul 2.0 já permite ao piloto pedir uma revisão da ordem de equipe quando seu ritmo é consistentemente superior ao do companheiro. Agora, em **RÁDIO > COMPARAR COMPANHEIRO**, o engenheiro confronta o pedido com dados atuais: tempo da última volta de cada carro, diferença de ritmo, distância entre companheiros adjacentes, duas voltas consecutivas de vantagem, chuva, desgaste e operações de box. Se as informações não forem suficientes, informa a incerteza em vez de inventar uma conclusão.
-
-**A ação é somente consultiva:** não ordena ultrapassagem, não altera velocidade, pneus, Pit Wall, regras esportivas, RNG, saves ou replay. Um BOX V21 previamente marcado continua agendado. Replays da 8.8 permanecem sob o mesmo motor esportivo.
-
-[Relatório v8.9](docs/arquivo/relatorios/APEX_06689_RELATORIO_TECNICO.md) · [Matriz de testes v8.9](docs/arquivo/qualidade/APEX_06689_MATRIZ_TESTES.json) · [Changelog v8.9](docs/arquivo/changelogs/APEX_06689_CHANGELOG.md)
-
----
-
-## Racecraft 2.0 — defesa consciente da aderência
-
-A novidade é uma decisão de **defesa antecipada** mais prudente quando a pista está molhada e o defensor tem pneus gastos e percepção espacial limitada. Pilotos com melhor consciência espacial e pneus em bom estado ainda podem defender. O piloto **não recebe velocidade artificial**; depois de iniciar a disputa, a linha defensiva permanece travada (sem segunda mudança de direção). **O comportamento na pista seca permanece igual ao da v0.6.6.8.7.**
-
-**Replay:** como uma decisão real da simulação mudou na chuva, novos registros usam `simulation_revision = 06688_grip_aware_defense`. Replays sob regras anteriores são **recusados explicitamente**, não reproduzidos com hashes incompatíveis. Faça backup de saves e replays antes de trocar de versão. O Core 2 continua único motor esportivo oficial; Next Engine suspensa.
-
-[Relatório v8.8](docs/arquivo/relatorios/APEX_06688_RELATORIO_TECNICO.md) · [Matriz de testes](docs/arquivo/qualidade/APEX_06688_MATRIZ_TESTES.json) · [Changelog](docs/arquivo/changelogs/APEX_06688_CHANGELOG.md)
-
----
-
-
-Simulador de gestão de automobilismo criado em **Godot 4.7.2**. A branch `main` usa o **Core 2** como motor esportivo oficial. A **APEX 2 Next Engine** é uma experiência separada e **não está ativada**.
-
-## Novidade Driver Dynamics 2.0
-
-Em **RÁDIO > DISCUTIR STINT**, o piloto compara a última volta com a melhor volta e avalia desgaste, temperatura e tolerância fictícia ao risco. Pode pedir revisão da janela por perda de ritmo ou sugerir ficar mais uma volta quando o rendimento está estável. O engenheiro pondera a telemetria e preserva o BOX manual V21. **Este diálogo não altera ordens, física ou replay.** Relatório: [v0.6.6.8.7](docs/arquivo/relatorios/APEX_06687_RELATORIO_TECNICO.md).
-
-## Abrir o jogo
-
-1. Instale o Godot **4.7.2**.
-2. Abra `project.godot` no editor Godot e aguarde a importação dos recursos.
-3. Execute a cena principal (F5). No Linux, `linux/run_apex.sh` aceita a variável `GODOT_BIN`.
-4. Faça backup dos saves antes de mudar de versão. O diretório estável de usuário continua em `APEX_0650_SOUL_STAFF`.
-
-O projeto inclui corrida com 24 carros, 3D, HUD ReBroadcast, Pit Wall, replay determinístico e gerenciamento de equipe. As verificações esportivas possuem limitações descritas nos relatórios, e desempenho de FPS deve ser testado no hardware do jogador.
-
-## Versão completa e histórico
-
-- [Release-base Core 2 v0.6.6.8.6 (ZIP original)](https://github.com/Jugadru/APEX-Simulation/releases/tag/Versions)
-- [Relatório técnico v0.6.6.8.7](docs/arquivo/relatorios/APEX_06687_RELATORIO_TECNICO.md)
-- [Matriz histórica de testes](docs/arquivo/qualidade/APEX_06687_MATRIZ_TESTES.json)
-- [Changelog da versão](docs/arquivo/changelogs/APEX_06687_CHANGELOG.md)
-- [Referência histórica: replay v0.6.6.0](docs/REPLAY_0660_USO.md)
-
-As capturas, replays e outros arquivos grandes estão no pacote completo da Release; a árvore Git contém o código-fonte e testes leves.
-
-## Validação automatizada (GitHub Actions)
-
-O workflow [APEX Core 2 - Godot 4.7.2 CI](.github/workflows/godot-setup.yml) roda em push para `main` e em Pull Requests para `main`. Ele:
-
-1. Instala o Godot 4.7.2 e **importa realmente o projeto**, em modo headless;
-2. Executa seis testes de regressão reais em `tests/` (ordenação Core 2, Driver Dynamics, Racecraft, double stack, replay e modelo 3D);
-3. Verifica o código de saída, o marcador de sucesso e erros reportados; publica logs de diagnóstico.
-
-Para executar localmente no Linux, substitua `godot` pelo caminho do seu executável caso necessário:
+FULL, matriz 20/180, endurance, comparador visual, benchmarks, exportação e Quality Gate histórico são manuais/opcionais, mediante solicitação. Mudanças de física, replay, save, clima ou circuito exigem regressões direcionadas proporcionais ao risco. CPU headless não comprova FPS/GPU real. Preserve BOX manual V21 e regras históricas de 2012.
 
 ```bash
 godot --headless --single-threaded-scene --path . --import
-godot --headless --single-threaded-scene --path . --script res://tests/core2_06686_sort_contract.gd
-godot --headless --single-threaded-scene --path . --script res://tests/driver_dynamics_0661_test.gd
-godot --headless --single-threaded-scene --path . --script res://tests/racecraft_0662_test.gd
-godot --headless --single-threaded-scene --path . --script res://tests/pit_incidents_double_stack_test.gd
-godot --headless --single-threaded-scene --path . --script res://tests/replay_0660_test.gd
-godot --headless --single-threaded-scene --path . --script res://tests/car_model_smoke_test.gd
+godot --headless --single-threaded-scene --path . --script res://tests/apex_lab_track_smoke.gd
+godot --headless --single-threaded-scene --path . --script res://tests/apex_lab_performance_probe.gd
 ```
 
-**Limite:** a bateria automática é um smoke test de engenharia, não substitui corridas completas de quatro pistas, testes de FPS 3D real ou saves de múltiplas temporadas. Mais testes direcionados devem ser adicionados gradualmente.
+[AGENTS.md](AGENTS.md) · [Guia FAST permanente](docs/APEX_CI_INTELIGENTE_TRES_NIVEIS.md). Pendências de desempenho/visual: [#74](https://github.com/Jugadru/APEX-Simulation/issues/74), [#77](https://github.com/Jugadru/APEX-Simulation/issues/77).
 
-## Documentação histórica
+## Estrutura do projeto
 
-Os relatórios e planos das versões anteriores continuam disponíveis na pasta `docs/`. O APEX 2 experimental não deve substituir o Core 2 sem aprovação e regressões específicas.
+| Pasta / arquivo | Finalidade |
+| --- | --- |
+| [project.godot](project.godot) | Configuração e identificação oficial da build |
+| [scripts/](scripts/) e [scenes/](scenes/) | Código, simulação e apresentação |
+| [assets/](assets/) e [data/](data/) | Recursos e dados |
+| [tests/](tests/) e [tools/](tools/) | Testes e ferramentas |
+| [docs/](docs/) | Documentação técnica |
+| [docs/arquivo/](docs/arquivo/README.md) | Histórico preservado |
+| [export_presets.cfg](export_presets.cfg) | Presets PC, Linux e Windows |
 
-
-## Documentação histórica organizada
-
-Os **325 documentos e manifestos históricos** que estavam na raiz foram agrupados em [`docs/arquivo/`](docs/arquivo/README.md), com inventário dos caminhos originais e hashes preservados.
-
-O código, `project.godot`, saves e arquivos de importação permanecem nos caminhos necessários ao jogo. Use o histórico apenas como referência de versões anteriores; a documentação de cada versão pode descrever caminhos antigos.
+O motor esportivo é a fonte dos resultados; apresentação não altera resultados. Preserve saves, replays, determinismo e arquitetura modular.

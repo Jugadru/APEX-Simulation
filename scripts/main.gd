@@ -166,9 +166,12 @@ var top_panel: PanelContainer
 var camera_mode := "Diretor TV"
 var replay_session
 var replay_ui
+# Temporary suspension: explicit opt-in only for replay QA/development.
+var replay_recording_enabled := false
 var sim_speed := 1.0 # 066721: start in real-time; 5x is an explicit choice
 # Diagnostic only: rolling actual simulated seconds / wall-clock seconds.
 var effective_speed_x: float = 0.0
+var effective_speed_sample_valid: bool = false
 var effective_speed_elapsed: float = 0.0
 var effective_speed_ticks: int = 0
 var manual_driver := -1
@@ -224,6 +227,9 @@ var map_overlay_enabled: bool = false
 var context_enabled: bool = false
 var weather_briefing_label: Label
 var weather_mode_picker: OptionButton
+var wet_setup_pickers: Array[OptionButton] = []
+var wet_setup_labels: Array[Label] = []
+var wet_setup_team: String = ""
 var weather_label: Label
 var weather_header: Label
 var portrait_manager
@@ -262,7 +268,7 @@ func _ready() -> void:
 		preview.hide()
 	# Use the packaged project identity as the only source for the version label.
 	# Presentation metadata only; never changes sporting state or replay.
-	get_window().title = "%s / Core 2 • Replay F9" % str(ProjectSettings.get_setting("application/config/name", "APEX Motorsport Manager"))
+	get_window().title = str(ProjectSettings.get_setting("application/config/name", "APEX Motorsport Manager"))
 	_load_season_data()
 	_load_hud_prefs()
 	garage = GarageScript.new()
@@ -422,6 +428,7 @@ func _on_team_selected(index: int) -> void:
 		return
 	if index >= 0 and index < teams.size():
 		selected_team = str(teams[index]["name"])
+		MenuScreen.refresh_preparation(self)
 
 func _on_track_selected(index: int) -> void:
 	if championship_mode:
@@ -429,6 +436,7 @@ func _on_track_selected(index: int) -> void:
 	selected_track_index = clampi(index, 0, maxi(0, season_tracks.size() - 1))
 	_update_tyre_briefing()
 	_update_weather_briefing()
+	MenuScreen.refresh_preparation(self)
 
 func _update_tyre_briefing() -> void:
 	if tyre_briefing_label == null or season_tracks.is_empty():
@@ -447,24 +455,19 @@ func _update_weather_briefing() -> void:
 func _build_garage() -> void:
 	GarageScreen._build_garage(self)
 
+var navigation = preload("res://scripts/presentation/apex_navigation_09176.gd").new()
+
 func _open_garage() -> void:
-	if replay_ui != null and replay_session != null and replay_session.playback: replay_ui.leave()
-	garage.inventory_observe(race, true)
-	menu_root.hide()
-	garage_root.show()
-	staff_root.hide()
-	game_root.hide()
-	_update_garage()
+	navigation.open(self, "garage")
 
 func _open_staff() -> void:
-	if replay_ui != null and replay_session != null and replay_session.playback: replay_ui.leave()
-	menu_root.hide()
-	garage_root.hide()
-	game_root.hide()
-	staff_root.show()
-	staff_notice.text = "Selecione um profissional ou uma ação de equipe."
-	_refresh_staff()
-	_layout_ui()
+	navigation.open(self, "staff")
+
+func _navigate_back() -> void:
+	navigation.back(self)
+
+func _resume_live_race() -> void:
+	navigation.resume_race(self)
 
 func _refresh_staff() -> void:
 	StaffScreen._refresh_staff(self)
@@ -564,6 +567,8 @@ func _quick_tv() -> void:
 		director.override_focus(manual_driver, race.clock)
 
 func _show_menu() -> void:
+	navigation.remember_race_context(self)
+	navigation.clear_history()
 	if replay_ui != null and replay_session != null and replay_session.playback:
 		replay_ui.leave()
 	garage.inventory_observe(race, true)
@@ -596,6 +601,7 @@ func _single_race_mode() -> void:
 
 func _update_championship_menu() -> void:
 	ChampionshipFlow._update_championship_menu(self)
+	MenuScreen.refresh_preparation(self)
 
 func _show_championship_table() -> void:
 	ChampionshipFlow._show_championship_table(self)
@@ -608,6 +614,7 @@ func _commit_championship_result() -> void:
 
 func _select_pre_race_team_mode(index: int) -> void:
 	RaceCommands._select_pre_race_team_mode(self, index)
+	MenuScreen.refresh_preparation(self)
 
 func _select_live_team_mode(index: int) -> void:
 	RaceCommands._select_live_team_mode(self, index)
@@ -629,8 +636,17 @@ func _set_engineer_driver_mode(car_id: int, mode: String) -> void:
 func _open_pre_race_strategy() -> void:
 	PreRaceStrategy06495.show(self)
 
+func _request_start_race() -> void:
+	# Only the visible preparation screen may emit a new-session request.
+	if start_button.is_visible_in_tree() and not game_root.visible:
+		_start_race()
+
 func _start_race() -> void:
+	var previous = race
 	RaceSessionController._start_race(self)
+	if race != previous and game_root.visible:
+		navigation.clear_history()
+		navigation.forget_race_context()
 
 func _rebuild_player_cards() -> void:
 	RaceUiLegacyCards._rebuild_player_cards(self)
@@ -694,6 +710,7 @@ func _toggle_race() -> void:
 
 func _change_speed(index: int) -> void:
 	RaceViewController._change_speed(self, index)
+	effective_speed_sample_valid = false
 
 func _change_visual_setting(index: int) -> void:
 	RaceViewController._change_visual_setting(self, index)
@@ -745,9 +762,24 @@ func _car_by_id(car_id: int) -> Dictionary:
 func _end_to_menu() -> void:
 	RaceSessionController._end_to_menu(self)
 
+# Capture the last two completed sporting ticks, not just the last render.
+# The inventory observer keeps its original order and execution frequency.
+func _observe_live_tick(engine) -> void:
+	garage.inventory_observe(engine)
+	presentation.capture_completed_tick(engine.cars)
+
 func _process(delta: float) -> void:
 	if race == null or not game_root.visible:
 		return
+	if presentation_race != race:
+		effective_speed_sample_valid = false
+		effective_speed_x = 0.0
+		effective_speed_elapsed = 0.0
+		effective_speed_ticks = 0
+		presentation_race = race
+		presentation.reset()
+		presented_3d_revision = -1
+		presentation.capture_completed_tick(race.cars)
 	var perf_frame := Perf.begin() if Perf.enabled else 0
 	if Perf.enabled:
 		Perf.add_sample(&"frame.input_delta",int(delta*1000000))
@@ -756,20 +788,24 @@ func _process(delta: float) -> void:
 		var tick_before: int = replay_session.tick if replay_session != null and replay_session.race == race else 0
 		if replay_session == null or replay_session.race != race:
 			replay_session = preload("res://scripts/core/race_replay_0660.gd").new()
-			replay_session.attach(race, engineer_driver_modes, garage.effective_staff_levels(selected_team))
+			replay_session.attach(race, engineer_driver_modes, garage.effective_staff_levels(selected_team), replay_recording_enabled)
 		# In 10x+ Auto 2D, cap work on the UI thread to avoid the positive
 		# feedback loop: slow frame -> more owed ticks -> even slower frame.
 		# Every executed tick is still simulated and recorded in exact order.
 		if sim_speed >= 10.0:
-			replay_session.advance(delta, sim_speed, garage.inventory_observe, 12000, 6)
+			# Retain more owed work at higher requested speeds, within the same
+			# 12 ms frame budget and 16-tick hard cap. No sporting tick is skipped.
+			var backlog_steps: int = preload("res://scripts/core/race_replay_0660.gd").interactive_backlog_steps(sim_speed)
+			replay_session.advance(delta, sim_speed, _observe_live_tick, 12000, backlog_steps)
 		else:
-			replay_session.advance(delta, sim_speed, garage.inventory_observe)
+			replay_session.advance(delta, sim_speed, _observe_live_tick)
 		# 066724: inform the player about the *measured* acceleration,
 		# not the speed multiplier selected in the menu.
 		effective_speed_elapsed += maxf(0.0, delta)
 		effective_speed_ticks += maxi(0, replay_session.tick - tick_before)
 		if effective_speed_elapsed >= 0.75:
 			effective_speed_x = float(effective_speed_ticks) * replay_session.STEP / effective_speed_elapsed
+			effective_speed_sample_valid = true
 			effective_speed_ticks = 0
 			effective_speed_elapsed = 0.0
 		if race.finished:
@@ -783,10 +819,6 @@ func _process(delta: float) -> void:
 	RaceViewController.update_tracking(self, delta)
 	RaceViewController.update_free_navigation(self, delta)
 	var perf_visual := Perf.begin() if Perf.enabled else 0
-	if presentation_race != race:
-		presentation_race = race
-		presentation.reset()
-		presented_3d_revision = -1
 	# Render between two *real* simulation ticks. The sporting engine still uses
 	# 0.20s fixed steps; a stable fractional tick keeps cars moving at 1x and 5x.
 	# This is presentation-only and never feeds positions into RaceEngine/replay.
@@ -903,6 +935,8 @@ func _export_pit_csv() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
+		if not replay_recording_enabled:
+			return
 		if replay_ui == null:
 			replay_ui = preload("res://scripts/race_replay_panel_0660.gd").new()
 			add_child(replay_ui)

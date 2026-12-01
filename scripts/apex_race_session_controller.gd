@@ -4,6 +4,8 @@ extends RefCounted
 
 const DirectorScript = preload("res://scripts/tv_director.gd")
 const RaceScript = preload("res://scripts/race_engine.gd")
+const WetSetup0918 = preload("res://scripts/core/race_wet_setup_0918.gd")
+const StrategyStaff066910 = preload("res://scripts/core/race_strategy_staff_intelligence_066910.gd")
 static func _start_race(host) -> void:
 	if host.replay_ui != null: host.replay_ui.leave()
 	host.replay_session = null
@@ -37,14 +39,22 @@ static func _start_race(host) -> void:
 	host.championship_race_active = host.championship_mode
 	host.championship_result_saved = false
 	host.race = RaceScript.new(host.teams, host.selected_team, host.championship.round_seed() if host.championship_race_active else int(host.seed_picker.value), host.garage.get_team(host.selected_team)["levels"], track, host.garage.effective_crew_levels(host.selected_team))
-	# Personnel levels only inform the observer; never influence sporting physics.
+	# Prediction Ledger keeps its historic observer-only staff levels.
 	host.race.prediction_staff = host.garage.effective_staff_levels(host.selected_team).duplicate(true)
+	# Independent, immutable race-session snapshot for staff decisions and replays.
+	host.race.strategy_staff_profile = StrategyStaff066910.profile(team_state)
 	host.garage.inventory_begin(host.selected_team, {"season": int(host.championship.state.get("serial", 0)), "round": int(host.championship.state.get("round_index", 0)) + 1, "mode": "championship" if host.championship_mode else "single"})
 	if host.championship_race_active:
 		host.race.set_championship_round(int(host.championship.state.get("round_index", 0)))
 		host.race.set_rival_development(host.championship.get_rival_levels())
 	if host.weather_mode_picker != null:
 		host.race.configure_weather(host.weather_mode_picker.get_item_text(host.weather_mode_picker.selected))
+	# Explicit per-driver presets are applied BEFORE replay.attach captures tick 0.
+	# No automatic forecast-based choice or change to tyre/pit strategy.
+	if host.wet_setup_pickers.size()==2:
+		var choices: Array=[host.wet_setup_pickers[0].selected,host.wet_setup_pickers[1].selected]
+		if not WetSetup0918.apply(host.race,choices):
+			push_error("APEX: acerto climático pré-corrida inválido; mantido acerto neutro.")
 	# Only the explicit demo option forces failures. Ordinary races use low,
 	# seeded incident probabilities defined in race_engine.gd.
 	if host.pit_test_picker != null and host.pit_test_picker.selected > 0:
@@ -90,7 +100,8 @@ static func _start_race(host) -> void:
 	host.garage_root.hide()
 	host.staff_root.hide()
 	host.game_root.show()
-	host.commentary.reset(int(host.seed_picker.value))
+	host.commentary.reset(int(host.race.rng.seed))
+	host.commentary.configure_engineer(team_state, host.garage.effective_staff_levels(host.selected_team))
 	host.commentary.ingest(host.race, host.selected_team)
 	host._render_commentary()
 	host._rebuild_player_cards()
@@ -107,6 +118,7 @@ static func _start_race(host) -> void:
 		host.map_view.direction_on_track(RaceScript.PIT_ENTRY_FRACTION),
 		host.map_view.point_on_track(RaceScript.PIT_EXIT_FRACTION),
 		host.map_view.direction_on_track(RaceScript.PIT_EXIT_FRACTION))
+	host.world_view.build_start_grid(host.race.cars,host.map_view)
 	# Auto starts in 3D at 1x and switches to cached 2D at 10x+.
 	# Changing view manually afterwards has priority over automatic changes.
 	host.visual_setting = 0
@@ -126,12 +138,14 @@ static func _start_race(host) -> void:
 	host.pit_wall_header.text = "PIT WALL / ESTRATÉGIA  /  %s" % host.selected_team.to_upper()
 	host.race_progress.max_value = float(host.race.lap_count)
 	host.replay_session = preload("res://scripts/core/race_replay_0660.gd").new()
-	host.replay_session.attach(host.race, host.engineer_driver_modes, host.garage.effective_staff_levels(host.selected_team))
+	host.replay_session.attach(host.race, host.engineer_driver_modes, host.garage.effective_staff_levels(host.selected_team), host.replay_recording_enabled)
 	host._update_game_ui()
 	host._layout_ui()
 
 
 static func _end_to_menu(host) -> void:
+	if host.commentary != null:
+		host.commentary.radio_audio.stop()
 	if host.race != null:
 		host.race.running = false
 	host._show_menu()

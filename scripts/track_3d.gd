@@ -6,6 +6,8 @@ const Perf = preload("res://scripts/debug/apex_perf_trace_0657.gd")
 
 const BattleMotion = preload("res://scripts/apex_racecraft_0654.gd")
 var occupation: Dictionary = {}
+var previous_nominal: Dictionary = {}
+var grid_slots: Dictionary = {}
 var pose_anchors: Dictionary = {}
 var visual_lanes: Dictionary = {}
 
@@ -34,6 +36,12 @@ const CircuitDetailScript = preload("res://scripts/apex_circuit_detail_0629.gd")
 # v0.5.1.27 drew very broad quads using a *different* tangent for every
 # little segment: the corners tore open into long, thin triangles.
 const WORLD_SCALE: float = 0.60
+# Monaco's compressed visual centerline produces hairpins narrower than
+# the actual car footprint. Only the 3D display scale changes; the 2D map,
+# sporting arc, circuit length, classification and model dimensions stay.
+const MONACO_VISUAL_WORLD_SCALE: float = 0.90
+const MONACO_MIN_ASPHALT_HALF_WIDTH: float = CarModelScript.OCCUPATION_HALF_WIDTH + 0.20
+var visual_world_scale: float = WORLD_SCALE
 const ROAD_HALF: float = 4.40
 const SHOULDER_MULTIPLIER: float = 1.18
 const RUNOFF_MULTIPLIER: float = 1.38
@@ -43,8 +51,14 @@ const CURB_BLOCK_METERS: float = 1.3
 var road_centers: Array[Vector3] = []
 var road_normals: Array[Vector3] = []
 var road_widths: Array[float] = []
+var road_outer_widths: Array[float] = []
 var road_distances: Array[float] = []
 
+# Render-only profiles. Index 0/1 reproduce the previous default/GTX launch
+# settings exactly; index 2 is an explicit economy option, not an auto downgrade.
+const GRAPHICS_PROFILES := ["Padrão", "GTX 1650", "Econômico"]
+var graphics_profile_index: int = 0
+var sun_light: DirectionalLight3D
 var world_environment_3d: WorldEnvironment
 var camera_3d: Camera3D
 var course_root: Node3D
@@ -104,8 +118,6 @@ func _ready() -> void:
 		preview_scenes = GTPreview.load_staged_scenes(directory, stem)
 		if not preview_scenes.is_empty():
 			preview_ember = load(directory + "livery-ember.png") as Texture2D
-	if RenderingServer.get_current_rendering_method() == "forward_plus":
-		get_viewport().use_taa = true
 	# Separate sub-viewport world with its own ambient and directional light.
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
@@ -144,6 +156,8 @@ func _ready() -> void:
 	light.light_angular_distance = 0.5
 	light.rotation_degrees = Vector3(-57, -30, 0)
 	add_child(light)
+	sun_light = light
+	apply_graphics_profile(1 if OS.get_environment("APEX_GRAPHICS_PROFILE") == "gtx1650" else 0)
 	course_root = Node3D.new()
 	course_root.name = "Circuit3D"
 	add_child(course_root)
@@ -158,6 +172,26 @@ func _ready() -> void:
 	add_child(camera_3d)
 	_apply_camera()
 
+## Apply only renderer properties. No scene rebuilding, camera/route changes,
+## racing state, auto switching or persistent settings. The environment
+## variable remains a launch override for the historical benchmark contract.
+func apply_graphics_profile(index: int) -> void:
+	if sun_light == null or world_environment_3d == null:
+		return
+	graphics_profile_index = clampi(index, 0, GRAPHICS_PROFILES.size()-1)
+	var standard: bool = graphics_profile_index == 0
+	var economy: bool = graphics_profile_index == 2
+	var viewport: Viewport = get_viewport()
+	if viewport is SubViewport:
+		viewport.msaa_3d = Viewport.MSAA_4X if standard else (Viewport.MSAA_DISABLED if economy else Viewport.MSAA_2X)
+	# TAA is supported by Forward+ only. Keep the historical GTX preset
+	# unchanged; the economy option explicitly disables it.
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		viewport.use_taa = not economy
+	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if standard else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun_light.directional_shadow_max_distance = 240.0 if standard else (100.0 if economy else 160.0)
+	world_environment_3d.environment.ssao_enabled = standard
+
 func set_track_data(track: PackedVector2Array, title: String, teams: Array = [],
 		entry_ref: Vector2 = Vector2.ZERO, entry_dir: Vector2 = Vector2.ZERO,
 		exit_ref: Vector2 = Vector2.ZERO, exit_dir: Vector2 = Vector2.ZERO) -> void:
@@ -168,6 +202,8 @@ func set_track_data(track: PackedVector2Array, title: String, teams: Array = [],
 	projection_hints.clear()
 	visual_lanes.clear()
 	occupation.clear()
+	previous_nominal.clear()
+	grid_slots.clear()
 	live_cars.clear()
 	marker_cache.clear()
 	pit_visual_phase.clear()
@@ -177,6 +213,7 @@ func set_track_data(track: PackedVector2Array, title: String, teams: Array = [],
 			old_car.queue_free()
 	route = track.duplicate()
 	course_name = title
+	visual_world_scale = MONACO_VISUAL_WORLD_SCALE if title == "Circuit de Monaco" else WORLD_SCALE
 	var palette: Dictionary = CircuitSceneryScript.palette_for(title)
 	if world_environment_3d != null and world_environment_3d.environment != null:
 		world_environment_3d.environment.background_color = Color(str(palette["sky"]))
@@ -219,10 +256,23 @@ func set_race_cars(cars: Array, selected_id: int, motion_delta: float = -1.0) ->
 	var delta: float = maxf(0.0, get_process_delta_time() if motion_delta < 0.0 else motion_delta)
 	pose_anchors.clear()
 	var perf_occupation := Perf.begin() if Perf.enabled else 0
-	occupation = BattleMotion.solve(cars,occupation,delta,_sample_occupied_pose)
+	var prior_occupation: Dictionary = occupation if Perf.enabled else {}
+	var prior_nominal: Dictionary = previous_nominal if Perf.enabled else {}
+	occupation = BattleMotion.solve_interval(cars,occupation,delta,_sample_occupied_pose,previous_nominal)
+	previous_nominal = BattleMotion.nominal_history(cars)
 	if Perf.enabled:
 		Perf.end(&"visual.occupancy",perf_occupation)
-		for pose in occupation.values():
+		for id in occupation:
+			var pose: Dictionary = occupation[id]
+			if delta>0.0 and prior_occupation.has(id) and prior_nominal.has(id) and previous_nominal.has(id):
+				var before: Dictionary = prior_nominal[id]
+				var after: Dictionary = previous_nominal[id]
+				if before.stage==after.stage:
+					var arc_step: float = (float(after.progress)-float(before.progress))*float(pose.get("route_length",0.0))
+					if arc_step>=0.015 and Vector2(pose.position).distance_squared_to(Vector2(prior_occupation[id].position))<0.015*0.015:
+						Perf.count(&"visual.traffic_nominal_advancing_stalled")
+					elif arc_step>=0.0 and arc_step<0.015:
+						Perf.count(&"visual.traffic_nominal_low_advance")
 			if int(pose.get("hold_frames",0)) > 0:
 				Perf.count(&"visual.occupancy_stalled_car_frames")
 			if bool(pose.get("resynced",false)):
@@ -339,6 +389,66 @@ func set_race_cars(cars: Array, selected_id: int, motion_delta: float = -1.0) ->
 			pit_visual_phase.erase(existing)
 			projection_hints.erase(existing)
 
+# Mark the actual sporting grid, not a second independently spaced grid.
+# Position and heading use precisely the same sampler as live occupation.
+func build_start_grid(cars: Array, map: Object) -> void:
+	grid_slots.clear()
+	pose_anchors.clear()
+	var prior := course_root.get_node_or_null("StartingGrid")
+	if prior != null:
+		course_root.remove_child(prior)
+		prior.queue_free()
+	var marks := Node3D.new()
+	marks.name = "StartingGrid"
+	course_root.add_child(marks)
+	var paint := _material("#f2f0e8")
+	for source in cars:
+		var car: Dictionary = source.duplicate()
+		car.route_point = map.point_on_track(float(car.progress))
+		car.route_direction = map.direction_on_track(float(car.progress))
+		var pose := _sample_occupied_pose(car,float(car.get("race_lane",0.0)),0.0)
+		var slot := int(car.grid)
+		grid_slots[slot] = pose.duplicate()
+		if slot == 1:
+			# The sporting timing origin remains progress=0 (car centre).
+			# Paint the visible start stripe just beyond the pole stop box;
+			# it is a presentation marker, not an engine timing trigger.
+			var stripe := course_root.get_node_or_null("StartFinishLine") as MeshInstance3D
+			if stripe != null:
+				var start_pose := _sample_occupied_pose(car,0.0,-3.5)
+				stripe.position = Vector3(start_pose.position.x,0.103,start_pose.position.y)
+				stripe.rotation.y = atan2(-float(start_pose.direction.x),-float(start_pose.direction.y))
+				var stripe_mesh := stripe.mesh as BoxMesh
+				stripe_mesh.size.x = float(start_pose.road_half_width)*1.8
+		var mark := Node3D.new()
+		mark.name = "P%02d" % slot
+		marks.add_child(mark)
+		mark.position = Vector3(pose.position.x,0.112,pose.position.y)
+		mark.rotation.y = atan2(-float(pose.direction.x),-float(pose.direction.y))
+		var half_width := CarModelScript.OCCUPATION_HALF_WIDTH+0.08
+		var half_length := CarModelScript.OCCUPATION_HALF_LENGTH+0.08
+		# U-shaped starting box, with a transverse front stop line.
+		_box(mark,Vector3(half_width*2,0.012,0.10),Vector3(0,0,-half_length),paint)
+		for side in [-1.0,1.0]:
+			_box(mark,Vector3(0.10,0.012,half_length*2),Vector3(side*half_width,0,0),paint)
+		var number := Label3D.new()
+		number.text = "P%d" % slot
+		number.font_size = 32
+		number.pixel_size = 0.018
+		number.outline_size = 4
+		number.rotation.x = -PI/2.0
+		number.position = Vector3(0,0.015,half_length+0.35)
+		mark.add_child(number)
+	pose_anchors.clear()
+
+func _sample_occupied_pose_legacy(car: Dictionary, requested_lane: float, retreat: float) -> Dictionary:
+	var pose := _sample_occupied_pose(car,requested_lane,retreat)
+	pose.erase("half_length")
+	pose.erase("half_width")
+	pose.erase("route_length")
+	pose.erase("road_half_width")
+	return pose
+
 func _sample_occupied_pose(car: Dictionary, requested_lane: float, retreat: float) -> Dictionary:
 	var perf_started := Perf.begin() if Perf.enabled else 0
 	var id := int(car.id)
@@ -364,6 +474,13 @@ func _sample_occupied_pose(car: Dictionary, requested_lane: float, retreat: floa
 	var lane := clampf(requested_lane,-maxf(0,width-1.45),maxf(0,width-1.45))
 	var position := center+side*lane
 	var perf_result_32 = {"position":Vector2(position.x,position.z),"direction":Vector2(direction.x,direction.z),"lane":lane,"progress":float(car.progress)-retreat/maxf(total,1)}
+	perf_result_32["road_half_width"] = width
+	perf_result_32["route_length"] = total
+	perf_result_32["arc_distance"] = distance
+	if not road_outer_widths.is_empty():
+		perf_result_32["arc_sweep_max_steps"] = 64
+	perf_result_32["half_length"] = CarModelScript.OCCUPATION_HALF_LENGTH
+	perf_result_32["half_width"] = CarModelScript.OCCUPATION_HALF_WIDTH
 	if Perf.enabled: Perf.end(&"route.3d_occupied_pose",perf_started)
 	return perf_result_32
 
@@ -511,7 +628,7 @@ func _apply_camera() -> void:
 	camera_3d.look_at(camera_look_target, Vector3.UP)
 
 func _to_world(p: Vector2) -> Vector3:
-	return Vector3((p.x - 550.0) * WORLD_SCALE, 0.0, (p.y - 450.0) * WORLD_SCALE)
+	return Vector3((p.x - 550.0) * visual_world_scale, 0.0, (p.y - 450.0) * visual_world_scale)
 
 func _point_on_route(progress: float) -> Vector2:
 	var perf_started := Perf.begin() if Perf.enabled else 0
@@ -722,6 +839,7 @@ func _build_road() -> void:
 	var start: Vector3 = road_centers[0]
 	var forward: Vector3 = (road_centers[1] - road_centers[0]).normalized()
 	var finish_line := MeshInstance3D.new()
+	finish_line.name = "StartFinishLine"
 	var finish_mesh := BoxMesh.new()
 	finish_mesh.size = Vector3(ROAD_HALF * 1.9, 0.018, 0.46)
 	finish_line.mesh = finish_mesh
@@ -735,6 +853,7 @@ func _build_road_sections() -> void:
 	road_centers.clear()
 	road_normals.clear()
 	road_widths.clear()
+	road_outer_widths.clear()
 	road_distances.clear()
 	# route ends with a duplicate of the first point: ignore the extra one
 	# here and connect the last useful section to section zero.
@@ -799,8 +918,23 @@ func _build_road_sections() -> void:
 			road_widths[i] *= 0.83
 			road_widths[(i + 1) % count] *= 0.83
 
+	# Keep the lane sampler and asphalt on the same minimum width. At a
+	# compressed hairpin the outside layers need not grow by the same ratio.
+	# Use the pre-floor widths for runoff, and blend a small edge margin.
+	if course_name == "Circuit de Monaco" and is_equal_approx(visual_world_scale, MONACO_VISUAL_WORLD_SCALE):
+		road_outer_widths.assign(road_widths)
+		for i in range(count):
+			road_widths[i] = maxf(road_widths[i], MONACO_MIN_ASPHALT_HALF_WIDTH)
+
 func _edge_at(i: int, factor: float, addition: float, height: float) -> Vector3:
-	return road_centers[i] + road_normals[i] * (road_widths[i] * factor + addition) + Vector3.UP * height
+	var offset: float = road_widths[i] * factor
+	if not road_outer_widths.is_empty() and absf(factor) > 1.0:
+		# Barriers follow the safe runoff edge in Monaco instead of
+		# extending into a folded inner corner at the 1.50 rail factor.
+		var outer_factor: float = minf(absf(factor), RUNOFF_MULTIPLIER)
+		var magnitude: float = maxf(road_widths[i] + (outer_factor-1.0)*0.20, road_outer_widths[i]*outer_factor)
+		offset = signf(factor)*magnitude
+	return road_centers[i] + road_normals[i] * (offset + addition) + Vector3.UP * height
 
 func _add_band(left_factor: float, left_extension: float,
 		right_factor: float, right_extension: float, height: float,
@@ -866,7 +1000,7 @@ func _create_car(color_hex: String, team: String, number: int) -> Node3D:
 		model = C02Preview.new(color_hex, team, number, preview_scenes, preview_ember)
 	else:
 		model = GTPreview.new(color_hex, team, number, preview_scenes, preview_ember)
-	model.scale = Vector3.ONE * 0.78
+	model.scale = Vector3.ONE * CarModelScript.PRESENTATION_SCALE
 	car_root.add_child(model)
 	models_created += 1
 	return model

@@ -26,7 +26,7 @@ static func _build_game_ui(host) -> void:
 	host.world_viewport = SubViewport.new()
 	host.world_viewport.size = Vector2i(1920, 1080)
 	host.world_viewport.own_world_3d = true
-	host.world_viewport.msaa_3d = Viewport.MSAA_4X
+	# Track3D owns the render profile, including the original launch override.
 	host.world_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	host.world_container.add_child(host.world_viewport)
 	host.world_view = Track3DScript.new()

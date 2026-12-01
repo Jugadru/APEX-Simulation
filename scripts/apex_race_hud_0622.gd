@@ -8,16 +8,19 @@ extends Control
 
 const MiniMap = preload("res://scripts/apex_mini_map.gd")
 const HudSkin = preload("res://scripts/apex_race_hud_skin_ui01.gd")
+const DriverIdentity = preload("res://scripts/presentation/apex_hud_driver_identity_09175.gd")
 const ReBroadcast = preload("res://scripts/apex_hud_rebroadcast_0668.gd")
 const HudStandingMetric = preload("res://scripts/presentation/apex_hud_standings_metric.gd")
 const HudRankingPanel = preload("res://scripts/presentation/apex_hud_ranking_panel.gd")
 const HudPitWallQuickPanel = preload("res://scripts/presentation/apex_hud_pitwall_quick_panel.gd")
 const HudRaceContext = preload("res://scripts/presentation/apex_hud_race_context.gd")
+const HudRaceGaps066916 = preload("res://scripts/presentation/apex_hud_race_gaps_066916.gd")
 const WetForecast = preload("res://scripts/core/race_wet_strategy_intelligence_06698.gd")
 const HudWeatherPanel = preload("res://scripts/presentation/apex_hud_weather_panel.gd")
 const HudMiniMapPanel = preload("res://scripts/presentation/apex_hud_minimap_panel.gd")
 const Stints = preload("res://scripts/apex_strategy_planner_0620.gd")
 const EngineerInteractive = preload("res://scripts/core/race_engineer_interactive.gd")
+const Communication0922 = preload("res://scripts/presentation/race_communication_0922.gd")
 const DriverPerception = preload("res://scripts/core/race_driver_perception_0633.gd")
 const DriverMemory = preload("res://scripts/core/race_driver_memory_0634.gd")
 const StintDialogue = preload("res://scripts/core/race_stint_dialogue_0635.gd")
@@ -25,6 +28,7 @@ const SoulDriver = preload("res://scripts/core/race_soul_driver_0636.gd")
 const SoulReactive = preload("res://scripts/core/race_soul_reactive_0637.gd")
 const Engineer2 = preload("res://scripts/core/race_engineer_0645.gd")
 const Engineer3 = preload("res://scripts/core/race_engineer_0646.gd")
+const TrackKnowledge066914 = preload("res://scripts/core/race_setup_track_knowledge_066914.gd")
 const DriverSoul2 = preload("res://scripts/core/race_driver_soul_0647.gd")
 const Radio3 = preload("res://scripts/presentation/race_radio_06695.gd")
 const TeamRadioAdvice = preload("res://scripts/core/race_team_radio_advice_06689.gd")
@@ -44,12 +48,15 @@ const WHITE := HudSkin.WHITE
 const MUTED := HudSkin.MUTED
 const YELLOW := HudSkin.WARNING
 const BORDER := HudSkin.BORDER
-const METRICS := ["INTERVALO", "LÍDER", "PITS", "MELHOR VOLTA", "PNEUS", "ATRÁS", "ÚLTIMA VOLTA"]
+const METRICS := ["INTERVALO", "LÍDER", "PITS", "MELHOR VOLTA", "PNEUS", "ATRÁS", "ÚLTIMA VOLTA", "DIST. PISTA"]
 const CONTEXTS := ["Telemetria", "Desempenho", "Estratégia", "Carro"]
 const SPEEDS := [1.0, 2.0, 5.0, 10.0, 16.0, 32.0]
 
 var host
 var metric_index: int = 0
+# HUD-only proximity; computed only when its ranking metric is requested.
+var race_gap_radar_066916: Dictionary = {}
+var proximity_refreshes_0923: int = 0
 var active_window: String = ""
 var race_card_panels: Array = []
 var standing_rows: Array = []
@@ -75,6 +82,9 @@ var modal_driver_rows: Array = []
 var radio_driver_ids: Array[int] = []
 var radio_driver_picker: OptionButton
 var radio_response_label: Label
+var radio_identity_badge: Control
+var driver_profile_panel_2012: PanelContainer
+var driver_profile_photo_2012: TextureRect
 var radio_history: RichTextLabel
 var radio_category: int = 0
 var radio_category_buttons: Array[Button] = []
@@ -309,6 +319,7 @@ func _create_ui() -> void:
 	large_area.hide()
 
 func begin_race() -> void:
+	_close_profile_2012()
 	# No subjective radio memory survives into the next Grand Prix.
 	radio_driver_memory.clear()
 	engineer_reports.clear()
@@ -348,6 +359,8 @@ func begin_race() -> void:
 	if host.map_view != null:
 		minimap.set_track(host.map_view.route)
 	metric_index = 0
+	race_gap_radar_066916.clear()
+	proximity_refreshes_0923 = 0
 	ranking_field_writes = 0
 	ranking_refreshes = 0
 	team_mode_picker.select(1 if host.team_control_mode == "Automático" else 0)
@@ -360,7 +373,7 @@ func begin_race() -> void:
 
 func _create_driver_card(car: Dictionary, slot: int) -> void:
 	# Three live information columns, with the existing command handlers intact.
-	# No proprietary art, invented fuel quantity or modern ERS is introduced.
+	# Optional user-installed photos only; original sporting controls remain.
 	var base := _panel(player_strip)
 	base.add_theme_stylebox_override("panel", HudSkin.panel(SURFACE, 3, BORDER, 0))
 	var shell := _column(base, 0)
@@ -368,14 +381,17 @@ func _create_driver_card(car: Dictionary, slot: int) -> void:
 	header.add_theme_stylebox_override("panel", HudSkin.panel(HudSkin.HEADER, 0, HudSkin.HEADER, 6))
 	var title_line := _line(header, 9)
 	var pos := _text(title_line, "P%d" % int(car.get("position", 0)), 18, HudSkin.HEADER_INK)
-	var team_stripe := ColorRect.new()
-	team_stripe.custom_minimum_size = Vector2(4, 23)
-	team_stripe.color = Color.from_string(str(car.get("color", "#FF8A21")), ACCENT)
-	title_line.add_child(team_stripe)
+	# In-place identity graphic: replace only the four-pixel colour rail.
+	# The original header, name, controls and three metric columns remain.
+	var driver_identity := DriverIdentity.new()
+	driver_identity.name = "DriverIdentity"
+	driver_identity.configure(car, slot)
+	title_line.add_child(driver_identity)
 	var identity := _text(title_line, "P%d" % (slot + 1), 13, HudSkin.HEADER_INK)
 	identity.tooltip_text = "Piloto %d da equipe" % (slot + 1)
 	var name := _text(title_line, str(car.get("name", "Piloto")), 17, HudSkin.HEADER_INK)
 	name.clip_text = true
+	name.tooltip_text = str(car.get("name", "Piloto"))
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var drs := _text(title_line, "DRS —", 12, HudSkin.HEADER_INK)
 	var follow := _btn(title_line, "CÂMERA", _follow.bind(int(car["id"])), 74)
@@ -454,7 +470,7 @@ func _create_driver_card(car: Dictionary, slot: int) -> void:
 	var detail_body := _column(content, 6)
 	expanded.hide()
 	race_card_panels.append({"base":base, "expanded":expanded, "content":detail_body, "heading":heading_label,
-		"compound_badge":compound_badge, "neighbours":neighbours, "identity":identity, "id":int(car["id"]), "slot":slot, "pos":pos, "name":name, "status":status, "secondary":second_line,
+		"compound_badge":compound_badge, "neighbours":neighbours, "identity":identity, "driver_identity":driver_identity, "id":int(car["id"]), "slot":slot, "pos":pos, "name":name, "status":status, "secondary":second_line,
 		"wear_bar":tyre_bar, "tabs":tab_buttons, "quick":quick, "context":-1,
 		"tyre_temp":tyre_temp, "pace_value":pace_value, "lap_value":lap_value, "pace_hint":pace_hint,
 		"energy_value":energy_value, "energy_mode":energy_mode, "energy_bar":energy_bar, "drs":drs,
@@ -506,6 +522,7 @@ func _expand_driver(slot: int, context: int) -> void:
 	card["buttons"] = []
 	card.erase("pace_picker")
 	card.erase("advice_label")
+	card.erase("staff_advice_label")
 	card.erase("pit_mode_picker")
 	card["tire_picker"] = null
 	card["lap_picker"] = null
@@ -531,6 +548,10 @@ func _expand_driver(slot: int, context: int) -> void:
 		advice_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		advice_text.custom_minimum_size.y = 42
 		card["advice_label"] = advice_text
+		var staff_text := _text(body, "ESTRATEGISTA | Aguardando observações", 11, SOUL_ACCENT)
+		staff_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		staff_text.custom_minimum_size.y = 46
+		card["staff_advice_label"] = staff_text
 		var tyre_row := _line(body, 5)
 		_text(body, "ATUAL: %s · %d voltas neste jogo" % [str(car.get("tire", "—")), int(car.get("stint_laps", 0))], 11, YELLOW)
 		_text(tyre_row, "PRÓXIMO PNEU", 10, MUTED)
@@ -682,7 +703,9 @@ func update_map(cars: Array, focused: int) -> void:
 	if visible:
 		minimap.set_cars(cars, focused)
 
-func refresh_hud() -> void:
+# The presenter may supply its current sorted order; independent UI callbacks
+# still obtain a fresh one. Never retain or mutate the supplied car array.
+func refresh_hud(current_order: Array = []) -> void:
 	if host == null or host.race == null or not visible:
 		return
 	var race = host.race
@@ -720,7 +743,16 @@ func refresh_hud() -> void:
 			str(weather.get("track_state", "—")), float(weather.get("track_c", 0.0)),
 			float(weather.get("water_mm", 0.0)), int(weather.get("surface_moisture_percent", 0)),
 			int(weather.get("rubber", 0)), str(weather.get("grip", "—"))])
-	var order: Array = race.get_sorted()
+	var order: Array = race.get_sorted() if current_order.is_empty() else current_order
+	# The O(N²) physical proximity projection has exactly one consumer:
+	# DIST. PISTA. Other metrics use the normal classification data instead.
+	# Rebuild immediately when selected, including while paused or after seek.
+	if metric_index == 7:
+		race_gap_radar_066916 = HudRaceGaps066916.observe(order,
+			float(race.space_profile.get("length", 1000.0)), bool(race.finished))
+		proximity_refreshes_0923 += 1
+	elif not race_gap_radar_066916.is_empty():
+		race_gap_radar_066916.clear()
 	# A scheduled UI order may still be in the deterministic command queue
 	# until the next tick. Showing it as confirmed would mislead the player.
 	var pending_pits: Dictionary = ReBroadcast.pending_pit_by_driver(host.replay_session)
@@ -733,17 +765,29 @@ func refresh_hud() -> void:
 		if i >= order.size():
 			continue
 		var car: Dictionary = order[i]
+		var mini: TextureRect = row["portrait"]
+		var driver_name: String = str(car.get("name", ""))
+		if str(mini.get_meta("portrait_name", "")) != driver_name:
+			mini.set_meta("portrait_name", driver_name)
+			mini.texture = host.portrait_manager.get_photo(driver_name)
+			mini.visible = mini.texture != null
 		ranking_field_writes += ReBroadcast.update_row(row, car, i, str(host.selected_team),
 			_standing_value(order, i), _compound(str(car.get("tire", "Médio"))),
 			int(host.manual_driver), rank_idle_style, rank_selected_style,
 			pending_pits.get(int(car.get("id", -1)), {}))
+		var proximity_hint: String = HudRaceGaps066916.hint_for(race_gap_radar_066916,
+			int(car.get("id", -1))) if metric_index == 7 else ""
+		if (row["detail"] as Label).tooltip_text != proximity_hint:
+			(row["detail"] as Label).tooltip_text = proximity_hint
 	for i in range(race_card_panels.size()):
 		var card: Dictionary = race_card_panels[i]
 		var car: Dictionary = _driver_from_slot(i)
 		if car.is_empty():
 			continue
 		card["name"].text = str(car.get("name", "Piloto"))
-		card["identity"].text = "%d · %s" % [i + 1, HudRaceContext.code(car)]
+		ReBroadcast.set_text_if_changed(card["identity"], "%d · %s" % [i + 1, HudRaceContext.code(car)])
+		# Cached identity rebinds only if the displayed driver actually changes.
+		card["driver_identity"].configure(car, i)
 		card["neighbours"].text = HudRaceContext.neighbours(order, int(car["id"]), bool(race.finished))
 		card["neighbours"].tooltip_text = "Vizinhos na classificação, não proximidade física na pista. " + card["neighbours"].text
 		card["pos"].text = "P%02d" % int(car.get("position", 0))
@@ -796,6 +840,9 @@ func refresh_hud() -> void:
 		_update_window_data()
 
 func _standing_value(sorted_cars: Array, idx: int) -> String:
+	if metric_index == 7:
+		return HudRaceGaps066916.label_for(race_gap_radar_066916,
+			int((sorted_cars[idx] as Dictionary).get("id", -1)))
 	# Public HUD adapter: metric selection and sports data remain unchanged.
 	var final: bool = host != null and host.race != null and bool(host.race.finished)
 	return HudStandingMetric.value(sorted_cars, idx, metric_index, final,
@@ -828,8 +875,16 @@ func _update_driver_context(slot: int) -> void:
 		var pace: String = str(car.get("pace", "Normal"))
 		var reference: String = str(car.get("ai_plan", {}).get("pace", "Sem previsão"))
 		var traffic: String = str(car.get("combat_state", "clear"))
+		var pack_state:Dictionary=car.get("traffic_pack_09201",{})
+		var traffic_label:String="Disputa" if traffic in ["duel","attacking","defending"] else "Pista livre"
+		if not pack_state.is_empty():
+			var state_labels:Dictionary={"FREE_AIR":"Ar livre","APPROACHING":"Aproximando","ASSESSING":"Avaliando","FOLLOWING":"Seguindo","TRAIN":"Trem DRS","WAIT":"Conservando","PREPARE":"Preparando","COMMIT":"Ataque","CLEAN_AIR":"Gerindo distância","CLEAR":"Tráfego superado","PIT":"Boxes"}
+			traffic_label=str(state_labels.get(str(pack_state.get("mode","")),traffic_label))+" · %d carros" % int(pack_state.get("group_size",1))
 		var energy_line: String = "KERS %dkJ | DRS %s" % [int(energy.get("kers_remaining_kj", 0)), "ON" if bool(energy.get("drs_active", false)) else "OFF"]
-		values = [pace, reference, "Disputa" if traffic in ["duel", "attacking", "defending"] else "Pista livre", energy_line]
+		var recovery:Dictionary=car.get("driver_error_0921",{})
+		if str(recovery.get("mode","NORMAL"))!="NORMAL":
+			traffic_label="Recuperação · %s · %.0f%%" % [str(recovery.get("kind","")),float(recovery.get("speed_fraction",1.0))*100.0]
+		values = [pace, reference, traffic_label, energy_line]
 		if card.has("pace_picker") and is_instance_valid(card["pace_picker"]):
 			var index: int = ["Conservar", "Normal", "Atacar"].find(pace)
 			if index >= 0:
@@ -846,6 +901,11 @@ func _update_driver_context(slot: int) -> void:
 			pit_mode.disabled = host._engineer_mode_for(int(car["id"])) == "Automático"
 		if card.has("advice_label"):
 			(card["advice_label"] as Label).text = str(advice.get("message", "Aguardando dados"))
+		if card.has("staff_advice_label"):
+			var staff_review: Dictionary = advice.get("staff_strategy_066910", {})
+			var staff_label: Label = card["staff_advice_label"]
+			staff_label.text = str(staff_review.get("summary", "Estratégia do STAFF indisponível nesta revisão de corrida."))
+			staff_label.tooltip_text = str(staff_review.get("limitations", "Sem avaliação ativa."))
 	elif mode == 3:
 		var compound: String = str(car.get("tire", "Médio"))
 		var garage_state: Dictionary = host.garage.get_team(host.selected_team)
@@ -970,11 +1030,13 @@ func _menu() -> void:
 	host._end_to_menu()
 
 func _close_window() -> void:
+	_close_profile_2012()
 	active_window = ""
 	background_dimmer.hide()
 	large_area.hide()
 
 func _open_window(which: String) -> void:
+	_close_profile_2012()
 	if active_window == which:
 		_close_window()
 		return
@@ -1009,6 +1071,14 @@ func _build_race_window() -> void:
 	_btn(views, "MAPA 2D", _choose_view_window.bind(0), 124)
 	_btn(views, "AÉREA 3D", _choose_view_window.bind(1), 124)
 	_btn(views, "DIRETOR TV", _choose_view_window.bind(2), 128)
+	_text(overlay_content, "QUALIDADE GRÁFICA 3D", 12, ACCENT)
+	var graphics := _line(overlay_content, 8)
+	var profile_picker := _select(graphics, ["Padrão", "GTX 1650", "Econômico"], _choose_graphics_profile)
+	profile_picker.name = "GraphicsProfile0923"
+	profile_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	profile_picker.select(int(host.world_view.graphics_profile_index))
+	profile_picker.tooltip_text = "Padrão: MSAA 4x, sombras 240u, SSAO. GTX 1650: MSAA 2x, sombras 160u, sem SSAO. Econômico: sem MSAA/TAA, sombras 100u, sem SSAO. TAA/SSAO dependem do renderizador. Somente visual; sessão atual."
+	_text(graphics, "Só visual • sem mudar a câmera ou a simulação", 11, MUTED)
 	_text(overlay_content, "CÂMERA", 12, ACCENT)
 	var cams := _line(overlay_content, 8)
 	_btn(cams, "LIVRE", _choose_camera_mode.bind(0), 125)
@@ -1023,6 +1093,10 @@ func _build_race_window() -> void:
 	var live_mode := _select(team_line, ["MANUAL", "AUTO"], _set_team_mode)
 	live_mode.select(1 if host.team_control_mode == "Automático" else 0)
 	_btn(team_line, "MENU PRINCIPAL", _menu, 145)
+
+func _choose_graphics_profile(index: int) -> void:
+	if host != null and host.world_view != null:
+		host.world_view.apply_graphics_profile(index)
 
 func _center_camera() -> void:
 	host._reset_camera()
@@ -1140,7 +1214,7 @@ func _build_events_window() -> void:
 		_text(overlay_content, "%02d:%02d  •  %s" % [int(time / 60), time % 60, str(item.get("message", ""))], 12)
 
 func _build_radio_window() -> void:
-	overlay_title.text = "RÁDIO — PERGUNTAR AO ENGENHEIRO"
+	overlay_title.text = "RÁDIO — RACE ENGINEER 4.0"
 	_text(overlay_content, "Consultas não emitem ordens. AUTORIZAR PASSAGEM executa apenas com clique explícito; revogável.", 11, MUTED)
 	var driver_line := _line(overlay_content, 8)
 	_text(driver_line, "PILOTO", 11, ACCENT)
@@ -1157,11 +1231,56 @@ func _build_radio_window() -> void:
 	radio_only_button = _btn(driver_line, "SÓ ESTE: NÃO", _toggle_radio_driver_filter, 119)
 	radio_only_button.tooltip_text = "Filtrar as mensagens de Equipe e Pilotos pelo piloto selecionado"
 	_refresh_radio_filter_button()
+	var identity_row := _line(overlay_content, 8)
+	radio_identity_badge = DriverIdentity.new()
+	identity_row.add_child(radio_identity_badge)
+	_btn(identity_row, "VER PERFIL", _show_profile_2012, 122).tooltip_text = "Retrato local do piloto selecionado; não envia ordens."
+	_refresh_radio_identity_2012()
+	if host.commentary != null:
+		var staff: Dictionary = host.commentary.staff_context
+		var style: String = str(staff.get("engineer_radio_style", ""))
+		_text(overlay_content, "ENGENHEIRO · %s%s" % [str(staff.get("engineer_name", "Race Engineer")), "  |  " + style if not style.is_empty() else ""], 12, ACCENT)
+	var audio_row := _line(overlay_content, 8)
+	var voice_toggle := CheckButton.new()
+	voice_toggle.text = "VOZ LOCAL"
+	voice_toggle.button_pressed = host.commentary != null and host.commentary.radio_audio.enabled
+	voice_toggle.tooltip_text = "Voz sintética opcional do sistema operacional. Requer voz do idioma da mensagem; mensagens antigas são descartadas e em 10×+ só urgentes são faladas."
+	audio_row.add_child(voice_toggle)
+	voice_toggle.toggled.connect(func(value: bool):
+		if host.commentary == null:
+			return
+		var active: bool = host.commentary.radio_audio.set_enabled(value)
+		voice_toggle.set_pressed_no_signal(active)
+		if value and not active and radio_response_label != null:
+			radio_response_label.text = "Voz local indisponível. Verifique as vozes do sistema e tente novamente. O rádio textual continua ativo.")
+	var volume := HSlider.new()
+	volume.min_value = 0
+	volume.max_value = 100
+	volume.step = 5
+	volume.custom_minimum_size.x = 110
+	volume.value = host.commentary.radio_audio.volume if host.commentary != null else 70
+	audio_row.add_child(volume)
+	volume.value_changed.connect(func(value: float):
+		if host.commentary != null:
+			host.commentary.radio_audio.volume = int(value))
+	var subtitles := CheckButton.new()
+	subtitles.text = "LEGENDAS PT"
+	subtitles.button_pressed = host.commentary != null and host.commentary.radio_subtitles
+	audio_row.add_child(subtitles)
+	subtitles.toggled.connect(func(value: bool):
+		if host.commentary != null:
+			host.commentary.radio_subtitles = value
+			_refresh_interactive_history())
 	var questions := _line(overlay_content, 5)
 	for topic in ["pneus", "ritmo", "trafego", "box"]:
 		var button := _btn(questions, str(EngineerInteractive.QUESTIONS[topic]), _ask_engineer.bind(topic))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.tooltip_text = "Consultar o engenheiro sem alterar o comando da equipe"
+	var context_line := _line(overlay_content, 5)
+	for entry in [{"topic":"diagnostico","label":"DIAGNÓSTICO"},{"topic":"recuperacao","label":"RECUPERAÇÃO"},{"topic":"clima","label":"CLIMA"},{"topic":"estrategia","label":"PLANO"},{"topic":"kers_drs","label":"KERS / DRS"}]:
+		var context_button := _btn(context_line, str(entry.label), _ask_context_0922.bind(str(entry.topic)))
+		context_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		context_button.tooltip_text = "Consulta contextual, sem enviar comandos."
 	var discuss_line := _line(overlay_content, 8)
 	_btn(discuss_line, "DISCUTIR STINT", _discuss_stint, 162).tooltip_text = "Confrontar sensação fictícia e telemetria; não executa box"
 	_btn(discuss_line, "COMPARAR COMPANHEIRO", _compare_teammate, 194).tooltip_text = "Análise consultiva; não executa ordens"
@@ -1220,10 +1339,81 @@ func _set_radio_category(index: int) -> void:
 	_refresh_interactive_history()
 
 func _radio_driver_changed(_index: int) -> void:
+	_close_profile_2012()
+	_refresh_radio_identity_2012()
 	if radio_response_label != null and is_instance_valid(radio_response_label):
 		radio_response_label.text = "Selecione uma pergunta para consultar o piloto ou o engenheiro."
 	_update_soul_status()
 	_refresh_interactive_history()
+
+func _radio_portrait_car_2012() -> Dictionary:
+	if host == null or host.race == null or not is_instance_valid(radio_driver_picker):
+		return {}
+	var index: int = radio_driver_picker.selected
+	if index < 0 or index >= radio_driver_ids.size():
+		return {}
+	return host._car_by_id(radio_driver_ids[index])
+
+func _refresh_radio_identity_2012() -> void:
+	if not is_instance_valid(radio_identity_badge):
+		return
+	var car: Dictionary = _radio_portrait_car_2012()
+	if car.is_empty():
+		radio_identity_badge.hide()
+		return
+	radio_identity_badge.configure(car, maxi(0, radio_driver_picker.selected))
+	radio_identity_badge.custom_minimum_size = Vector2(52, 54)
+	radio_identity_badge.show()
+
+func _show_profile_2012() -> void:
+	var car: Dictionary = _radio_portrait_car_2012()
+	if car.is_empty():
+		return
+	_close_profile_2012()
+	var driver_name: String = str(car.get("name", "Piloto"))
+	var image: Texture2D = host.portrait_manager.get_profile_photo(driver_name)
+	var p: PanelContainer = _panel(large_area, HudSkin.SURFACE_SOLID)
+	p.name = "DriverProfile2012"
+	p.z_index = 100
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	p.set_anchors_preset(Control.PRESET_CENTER)
+	p.offset_left = -210
+	p.offset_right = 210
+	p.offset_top = -285
+	p.offset_bottom = 285
+	var body := _column(p, 8)
+	var title_line := _line(body, 8)
+	var heading := _text(title_line, driver_name + "  •  2012", 17, ACCENT)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn(title_line, "×", _close_profile_2012, 32)
+	if image != null:
+		var photo := TextureRect.new()
+		photo.name = "ProfileImage"
+		photo.texture = image
+		photo.custom_minimum_size = Vector2(310, 420)
+		photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		photo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		photo.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		body.add_child(photo)
+		driver_profile_photo_2012 = photo
+		_text(body, "Fotografia do pack local. Direitos de distribuição em revisão.", 11, MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		var fallback := DriverIdentity.new()
+		fallback.configure(car, maxi(0, radio_driver_picker.selected))
+		fallback.portrait = null
+		fallback.custom_minimum_size = Vector2(34, 25)
+		body.add_child(fallback)
+		_text(body, "Retrato PROFILE não instalado.", 12, MUTED)
+	_btn(body, "FECHAR PERFIL", _close_profile_2012, 160)
+	driver_profile_panel_2012 = p
+
+func _close_profile_2012() -> void:
+	if is_instance_valid(driver_profile_panel_2012):
+		driver_profile_panel_2012.hide()
+		driver_profile_panel_2012.queue_free()
+	driver_profile_panel_2012 = null
+	driver_profile_photo_2012 = null
 
 func _toggle_radio_driver_filter() -> void:
 	radio_only_selected = not radio_only_selected
@@ -1302,7 +1492,7 @@ func _answer_soul_request(choice: String) -> void:
 	var brief: Dictionary = Radio3.choice_response(car, choice)
 	if not brief.is_empty():
 		driver_words = str(brief["text"])
-		engineer_words = "Copy. We're reviewing it. No pit or pace order changed."
+		engineer_words = "Copy. We\'re reviewing the situation."
 	radio_response_label.text = "%s: %s\nENGENHEIRO: %s" % [name, driver_words, engineer_words]
 	if host.commentary != null:
 		host.commentary.add_soul_alignment(float(host.race.clock), name,
@@ -1597,6 +1787,36 @@ func _ask_engineer(topic: String) -> void:
 		host.commentary.add_team_question(float(snapshot.get("time", 0.0)), str(response["question"]), str(response["car_name"]), str(response["reply"]), car_id)
 	_set_radio_category(2)
 
+func _ask_context_0922(topic: String) -> void:
+	if host == null or host.race == null or radio_driver_picker == null:
+		return
+	var index: int = radio_driver_picker.selected
+	if index < 0 or index >= radio_driver_ids.size():
+		return
+	var car_id: int = radio_driver_ids[index]
+	var car: Dictionary = host._car_by_id(car_id)
+	var answer: String = Communication0922.answer(topic, car, host.race.weather_snapshot())
+	radio_response_label.text = "ENGENHEIRO · " + answer
+	if topic == "diagnostico":
+		var diagnosis: Dictionary = Communication0922.diagnose(car, host.race.weather_snapshot())
+		radio_response_label.text += "\nConfiança: %s · causas observadas: %s" % ["limitada" if str(diagnosis.confidence) == "LIMITED" else "sustentada", ", ".join(diagnosis.causes) if not diagnosis.causes.is_empty() else "nenhuma conclusiva"]
+		if host.commentary != null:
+			var staff: Dictionary = host.commentary.staff_context
+			var contract_id: String = str(staff.get("engineer_contract_id", ""))
+			if not contract_id.is_empty():
+				var pair: String = "%s|%d" % [contract_id, car_id]
+				radio_response_label.text += "\nFamiliaridade: %d/100" % int(host.commentary.career_bonds.get(pair, 50))
+	var translation: String = Communication0922.subtitle(answer)
+	if not translation.is_empty() and host.commentary != null and host.commentary.radio_subtitles:
+		radio_response_label.text += "\n" + translation
+	if host.commentary != null:
+		var key: String = "0922|%d|%s" % [car_id, topic]
+		var now: float = float(host.race.clock)
+		if now < float(engineer_query_cooldowns.get(key, -100.0)) or now - float(engineer_query_cooldowns.get(key, -100.0)) >= 4.0:
+			engineer_query_cooldowns[key] = now
+			host.commentary.add_team_question(now, topic, str(car.get("name", "Piloto")), answer, car_id)
+	_set_radio_category(2)
+
 func _refresh_interactive_history() -> void:
 	if radio_history == null or not is_instance_valid(radio_history):
 		return
@@ -1640,10 +1860,14 @@ func _engineer_report(car: Dictionary, teammate: Dictionary) -> Dictionary:
 	var report: Dictionary = RaceEngineer.evaluate(car, advice, conditions, staff, host.race.lap_count)
 	var base_report: Dictionary = Engineer2.enrich(car,
 		PitWallIntel.enrich(car, report, advice, conditions, teammate, float(host.race.pit_loss)), advice)
-	return Engineer3.assess(car, base_report, advice, conditions, teammate, staff,
+	var enriched: Dictionary = Engineer3.assess(car, base_report, advice, conditions, teammate, staff,
 		host.race.available_pit_compounds(), int(host.race.lap_count),
 		float(host.race.pit_loss), float(host.race.base_lap),
 		int(host.race._next_pit_entry_lap(car)))
+	# 9.14 is a read-only catalogue interpretation: no change to report pit gates.
+	enriched["setup_track_066914"] = TrackKnowledge066914.assess(host.race.track,
+		conditions, car, staff)
+	return enriched
 
 func _record_engineer_history(id: int, note: String, at_lap: int) -> void:
 	var history: Array = engineer_history_by_driver.get(id, [])
@@ -1680,10 +1904,7 @@ func _update_engineer_reports() -> void:
 		elif host.replay_session == null and key != previous and current_lap >= 1 and not bool(host.race.finished) and host.race.running and current_lap - last_lap >= 4:
 			engineer_last_radio[car_id] = key
 			engineer_last_lap[car_id] = current_lap
-			host.race._event("engineer_strategy", car_id,
-				"RACE ENGINEER 3.0 (SIMULAÇÃO) | %s: %s %s" % [
-				str(car.get("name", "Piloto")), str(report.get("alert", "")),
-				str(report.get("action", ""))], 66)
+			# Diagnostic history is presentation-only; do not create race events from HUD refresh.
 	if active_window == "engineer":
 		_refresh_engineer_window()
 	elif active_window == "pitwall3":
@@ -1731,13 +1952,17 @@ func _build_engineer_window() -> void:
 		var ask_tyres := _btn(questions, "PNEUS", _engineer_ask.bind(car_id, "pneus"), 100)
 		var ask_weather := _btn(questions, "CHUVA", _engineer_ask.bind(car_id, "clima"), 100)
 		var ask_traffic := _btn(questions, "TRÁFEGO/BOX", _engineer_ask.bind(car_id, "trafego"), 138)
+		var ask_intelligence := _btn(questions, "ENGENHEIRO IA", _engineer_ask.bind(car_id, "engenheiro"), 147)
+		var ask_track := _btn(questions, "SETUP/PISTA", _engineer_ask.bind(car_id, "setup"), 136)
 		var response := _text(layout, "", 11, WHITE)
 		response.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		response.hide()
 		engineer_cards.append({"id": car_id, "name": title, "status": status, "text": explanation,
 			"evidence": evidence, "tradeoff": tradeoff, "order": command, "pace": btn_apply,
 			"pit": btn_pit, "ask": btn_ask, "ask_tyres": ask_tyres, "ask_weather": ask_weather,
-			"ask_traffic": ask_traffic, "response": response, "driver_mode": driver_mode})
+			"ask_traffic": ask_traffic, "ask_intelligence":ask_intelligence,
+			"ask_track":ask_track,
+			"response": response, "driver_mode": driver_mode})
 	_text(overlay_content, "DIÁRIO DO PIT WALL · ALERTAS E DECISÕES", 13, ACCENT)
 	engineer_history_text = RichTextLabel.new()
 	engineer_history_text.bbcode_enabled = false
@@ -1768,6 +1993,13 @@ func _refresh_engineer_window() -> void:
 		if not req.is_empty() and not bool(req.get("answered", false)):
 			(ui["text"] as Label).text += "\nPEDIDO PILOTO: %s (sem executar ordens)" % str(req.get("kind", ""))
 		(ui["evidence"] as Label).text = str(report.get("evidence", "")) + "\n" + str(report.get("thermal_note", "")) + "  " + str(report.get("weather_note", ""))
+		var engineer_intel: Dictionary = report.get("intelligence_066913", {})
+		if not engineer_intel.is_empty():
+			(ui["evidence"] as Label).text += "\nENGENHEIRO 9.13 • %s • %s" % [
+				str(engineer_intel.get("summary", "")), str(engineer_intel.get("strategy_note", ""))]
+		var circuit: Dictionary = report.get("setup_track_066914", {})
+		if bool(circuit.get("available", false)):
+			(ui["evidence"] as Label).text += "\nSETUP 9.14 (CONSULTA) • %s" % str(circuit.get("summary", ""))
 		var lap_review: Dictionary = car.get("lap_strategy_06496", {})
 		if not lap_review.is_empty():
 			(ui["evidence"] as Label).text += "\nREVISÃO V%d: %s · %s" % [
@@ -1865,7 +2097,7 @@ func _engineer_accept_pit(id: int) -> void:
 	_update_engineer_reports()
 
 func _engineer_ask(id: int, topic: String = "plano") -> void:
-	if host == null or host.race == null or topic not in ["plano", "pneus", "clima", "trafego"]:
+	if host == null or host.race == null or topic not in ["plano", "pneus", "clima", "trafego", "engenheiro", "setup"]:
 		return
 	var car: Dictionary = host._car_by_id(id)
 	if car.is_empty():
@@ -1877,7 +2109,8 @@ func _engineer_ask(id: int, topic: String = "plano") -> void:
 			mate = entry
 			break
 	var report: Dictionary = _engineer_report(car, mate)
-	var answer: String = Engineer3.answer(report, topic)
+	var answer: String = str((report.get("setup_track_066914", {}) as Dictionary).get(
+		"briefing", "Dados de circuito indisponíveis.")) if topic == "setup" else Engineer3.answer(report, topic)
 	# Previna spam no log, mas permita ver a resposta atual mesmo em pausa.
 	var now: float = float(host.race.clock)
 	var key: String = "%d|%s" % [id, topic]
@@ -1888,7 +2121,9 @@ func _engineer_ask(id: int, topic: String = "plano") -> void:
 		return
 	engineer_query_cooldowns[key] = now
 	var question: String = {"plano":"Qual é o plano?", "pneus":"Como estão meus pneus?",
-		"clima":"O que muda com a chuva?", "trafego":"O que acontece se eu parar?"}[topic]
+		"clima":"O que muda com a chuva?", "trafego":"O que acontece se eu parar?",
+		"engenheiro":"Qual é a sua leitura técnica da corrida?",
+		"setup":"Qual a recomendação de setup para esta pista?"}[topic]
 	if host.commentary != null:
 		host.commentary.add_team_question(now, question, str(car.get("name", "Piloto")), answer, id)
 	host.race._event("engineer_question", id, "RÁDIO FICTÍCIO | %s: %s" %
@@ -1902,10 +2137,12 @@ func _pitwall3_read(car: Dictionary, teammate: Dictionary) -> Dictionary:
 	if host == null or host.race == null or car.is_empty():
 		return {}
 	var advice: Dictionary = host.race.get_engineer_advice(int(car.get("id", -1)))
-	return PitWallStrategy3.assess(car, teammate, host.race.get_sorted(), advice,
+	var report:Dictionary=PitWallStrategy3.assess(car, teammate, host.race.get_sorted(), advice,
 		host.race.weather_snapshot(), host.race.available_pit_compounds(),
 		int(host.race.lap_count), float(host.race.pit_loss), float(host.race.base_lap),
 		int(host.race._next_pit_entry_lap(car)))
+	if advice.has("traffic_window_09201"):report["traffic_window_09201"]=advice.traffic_window_09201
+	return report
 
 func _build_pitwall3_window() -> void:
 	overlay_title.text = "PIT WALL 3.0  /  UNDERCUT · OVERCUT · DOUBLE STACK"
@@ -1974,6 +2211,14 @@ func _refresh_pitwall3_window() -> void:
 			else:
 				scenarios.append("%s: %s" % [str(case.get("label", "")), traffic])
 		(ui["scenarios"] as Label).text = "  |  ".join(scenarios)
+		var traffic_window:Dictionary=report.get("traffic_window_09201",{})
+		if not traffic_window.is_empty():
+			var traffic_lines:Array[String]=[]
+			for option in traffic_window.get("cases",[]):
+				traffic_lines.append("V%d ~P%d · %d lentos · %s" % [int(option.lap),int(option.position),int(option.slower_ahead),str(option.risk)])
+			(ui["scenarios"] as Label).text+="\nTRÁFEGO PROJETADO | "+"  |  ".join(traffic_lines)+" · Confiança "+str(traffic_window.get("confidence","BAIXA"))
+			if bool(traffic_window.get("protected",false)):(ui["scenarios"] as Label).text+=" · ordem protegida"
+			elif int(traffic_window.get("recommended_extend",0))>0:(ui["scenarios"] as Label).text+=" · avaliar +%dV" % int(traffic_window.recommended_extend)
 		(ui["notes"] as Label).text = "%s\nEQUIPE: %s  |  COMP.: %s  |  PORTA: %s" % [
 			str(report.get("forecast_note", "")), str(report.get("stack_note", "")),
 			str(report.get("compound", "indefinido")), str(report.get("gate", ""))]

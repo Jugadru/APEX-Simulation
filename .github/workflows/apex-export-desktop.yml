@@ -2,40 +2,38 @@ name: APEX - Exportacao Linux e Windows
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'tests/performance_baseline_06690.gd'
-      - 'project.godot'
-      - 'scripts/**'
-      - 'scenes/**'
-      - 'assets/**'
-      - 'data/**'
-      - 'export_presets.cfg'
-      - '.github/workflows/apex-export-desktop.yml'
-      - 'tools/package_desktop_exports.py'
-      - 'tools/tests/test_package_desktop_exports.py'
   push:
     tags:
       - 'v*'
+  # Optional playtest export. Triggered ONLY by deliberately applying
+  # build:preview to a PR; the normal FAST + Test Lab path is unchanged.
+  pull_request:
+    branches: [main]
+    types: [labeled]
 
 permissions:
   contents: read
 
 jobs:
   export-pc:
+    if: ${{ github.event_name != 'pull_request' || (github.event.action == 'labeled' && github.event.label.name == 'build:preview') }}
     name: Exportar desktop Godot 4.7.2
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
     steps:
       - name: Baixar projeto
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Export the exact commit selected by the workflow event.
+          ref: ${{ github.sha }}
 
       - name: Instalar Godot e export templates oficiais
-        uses: lihop/godot-setup@9828c040f75b0f51509f2fd9f5e0524989d1a97c # v3.0.1
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2.4.3
         with:
-          version: 4.7.2-stable
-          export-templates: true
+          version: '4.7.2'
+          use-dotnet: false
+          include-templates: true
 
       - name: Conferir versao e presets
         run: |
@@ -50,8 +48,40 @@ jobs:
           python3 -m unittest discover -s tools/tests \
             -p 'test_package_desktop_exports.py' -v
 
-      - name: Importar os recursos
-        run: godot --headless --path . --import
+      - name: Importar os recursos com recuperacao de crash nativo
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The 4.7.2 editor occasionally aborts on Linux runner threads.
+          # Retry only exit 134/139; parser/scene/script errors are real failures.
+          for attempt in 1 2 3; do
+            rm -rf .godot
+            set +e
+            timeout 240s godot --headless --single-threaded-scene --path . --import > "ci_import_${attempt}.log" 2>&1
+            code=$?
+            set -e
+            if grep -Eiq '(SCRIPT ERROR:|Parse Error:)' "ci_import_${attempt}.log"; then
+              cat "ci_import_${attempt}.log"
+              exit 1
+            fi
+            if [ "$code" -eq 0 ]; then
+              if grep -Eiq '^ERROR:' "ci_import_${attempt}.log"; then
+                cat "ci_import_${attempt}.log"
+                exit 1
+              fi
+              echo "APEX_EXPORT_IMPORT_PASS attempt=$attempt"
+              break
+            fi
+            if [ "$code" -ne 134 ] && [ "$code" -ne 139 ]; then
+              cat "ci_import_${attempt}.log"
+              exit "$code"
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              cat "ci_import_${attempt}.log"
+              exit "$code"
+            fi
+            echo "Native Godot import crash $code; retrying with clean cache"
+          done
 
       - name: Exportar jogo para Linux x86_64
         shell: bash
@@ -62,6 +92,7 @@ jobs:
             --export-release "APEX Linux x86_64" \
             builds/linux/APEX_Motorsport_Manager.x86_64 \
             2>&1 | tee ci_artifacts/export-linux.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' ci_artifacts/export-linux.log
           test -s builds/linux/APEX_Motorsport_Manager.x86_64
           test -s builds/linux/APEX_Motorsport_Manager.pck
 
@@ -73,6 +104,7 @@ jobs:
             --export-release "APEX Windows x86_64" \
             builds/windows/APEX_Motorsport_Manager.exe \
             2>&1 | tee ci_artifacts/export-windows.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' ci_artifacts/export-windows.log
           test -s builds/windows/APEX_Motorsport_Manager.exe
           test -s builds/windows/APEX_Motorsport_Manager.pck
 
@@ -91,15 +123,14 @@ jobs:
           assert version, 'Missing version number in application/config/name'
           description = re.search(r'^config/description="([^"]+)"', project, re.MULTILINE)
           assert description and version.group(0) in description.group(1), 'Version mismatch in project.godot'
-          old = b"APEX Motorsport Manager v0.6.6.9.3"
-          much_older = b"APEX Motorsport Manager v0.6.6.9.2"
+          native = re.search(r'^config/version="([^"]+)"', project, re.MULTILINE)
+          if native:
+              assert "v" + native.group(1) == version.group(0), "Native config/version mismatch"
           for platform in ("linux", "windows"):
               pck = Path("builds") / platform / "APEX_Motorsport_Manager.pck"
               data = pck.read_bytes()
               assert expected in data, f"{platform}: wrong application/config/name in PCK"
-              assert old not in data, f"{platform}: old 9.3 application/config/name in PCK"
-              assert much_older not in data, f"{platform}: old 9.2 application/config/name in PCK"
-              print(f"APEX_BUILD_ID_06694_PASS {platform} {expected.decode()}")
+              print(f"APEX_BUILD_ID_PASS {platform} {expected.decode()}")
           PY
 
       - name: Validar binarios e compactar
@@ -108,6 +139,24 @@ jobs:
             --builds builds --output dist \
             --godot-version 4.7.2-stable
 
+      - name: Verificar procedencia dos pacotes de teste
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Validate whichever version is declared by the current project.
+          # Do not hard-code last week's version in a reusable playtest workflow.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          content = Path("project.godot").read_text(encoding="utf-8")
+          name = re.search(r'^config/name="APEX Motorsport Manager (v[0-9]+(?:[.][0-9]+)+)', content, re.M)
+          desc = re.search(r'^config/description="([^"]+)"', content, re.M)
+          assert name and desc and name.group(1) in desc.group(1), "APEX version metadata inconsistent"
+          print("APEX_PLAYTEST_SOURCE_VERSION=" + name.group(1))
+          PY
+          git rev-parse HEAD > dist/SOURCE_COMMIT.txt
+          (cd dist && sha256sum *.zip > SHA256SUMS.txt)
+          echo "APEX_PLAYTEST_RELEASE_SOURCE=$(cat dist/SOURCE_COMMIT.txt)"
       - name: Smoke de inicializacao Linux sem tela
         shell: bash
         run: |
@@ -116,6 +165,7 @@ jobs:
           timeout 90s builds/linux/APEX_Motorsport_Manager.x86_64 \
             --headless --quit-after 120 \
             2>&1 | tee ci_artifacts/linux-runtime-smoke.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' ci_artifacts/linux-runtime-smoke.log
           echo 'APEX_EXPORT_LINUX_SMOKE_PASS'
 
       - name: Relatorio da exportacao
@@ -136,19 +186,21 @@ jobs:
 
       - name: Salvar ZIPs e hashes
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apex-pc-linux-windows-godot-4-7-2
           path: |
             dist/*.zip
             dist/manifest.json
+            dist/SHA256SUMS.txt
+            dist/SOURCE_COMMIT.txt
           retention-days: 14
           if-no-files-found: error
           compression-level: 0
 
       - name: Guardar logs para diagnostico
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apex-pc-export-logs
           path: |
