@@ -758,6 +758,37 @@ func c2_reference_audit(directory: String, manifest: Dictionary) -> void:
 	print("METRIC_C2_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"quality":"periodic C2 interpolation comparison, no survey or width certification","sporting_ready":false}))
 
 
+
+func cubic_precision_fixture() -> void:
+	# Near-straight local control points from a float32 approximation of
+	# Montreal C1 edge zero (pinned TUM coordinates). Keep as regression.
+	var control: Array=[Vector2.ZERO,Vector2(0.36791297793388367,-1.6245466470718384),Vector2(0.7357776165008545,-3.2491040229797363),Vector2(1.103192925453186,-4.873763084411621)]
+	var frozen: PackedByteArray=var_to_bytes(control)
+	var old: Dictionary=M.cubic_bounds(control,3)
+	var revised: Dictionary=M.cubic_bounds_float64(control,3)
+	check(not old.is_empty() and not revised.is_empty(),"near-straight precision regression bounds")
+	if old.is_empty() or revised.is_empty(): return
+	var peak32: float=0.0
+	var peak64: float=0.0
+	for i in range(257):
+		var u: float=float(i)/256.0
+		var p: Dictionary=M.cubic_derivatives(control,u)
+		var k: float=M.cubic_curvature_float64(control,u)
+		check(not p.is_empty() and is_finite(k),"near-straight independent precision probes")
+		if p.is_empty() or not is_finite(k): continue
+		peak32=maxf(peak32,absf(float(p.curvature)))
+		peak64=maxf(peak64,absf(k))
+	check(peak32<=float(revised.curvature_upper)+0.000001 and peak64<=float(revised.curvature_upper)+0.000001,"float64 bound covers original probes at unchanged tolerance")
+	check(var_to_bytes(control)==frozen,"precision correction preserves curve controls")
+	var parabola: Array=[Vector2.ZERO,Vector2(1.0/3.0,0),Vector2(2.0/3.0,1.0/3.0),Vector2(1,1)]
+	var analytic: Dictionary=M.cubic_bounds_float64(parabola,4)
+	check(not analytic.is_empty(),"float64 parabola bound")
+	if not analytic.is_empty():
+		var length: float=0.5*sqrt(5.0)+0.25*asinh(2.0)
+		check(float(analytic.curvature_upper)>=2.0 and float(analytic.length_lower)<=length+0.00001 and float(analytic.length_upper)>=length-0.00001,"float64 analytic curvature and length bounds")
+	check(M.cubic_bounds_float64([Vector2.ZERO,Vector2.ZERO,Vector2(1,0),Vector2(2,0)],3).is_empty(),"float64 stationary derivative veto")
+	print("METRIC_CUBIC_PRECISION_REPORT ",JSON.stringify({"old_bound":old.curvature_upper,"new_bound":revised.curvature_upper,"probe_float32_peak":peak32,"probe_float64_peak":peak64,"tolerance":0.000001,"controls_unchanged":true}))
+
 func cubic_speed_fixture() -> void:
 	var points: Array[Vector2]=[]
 	var reflected: Array[Vector2]=[]
@@ -810,6 +841,8 @@ func cubic_speed_audit(directory: String, manifest: Dictionary) -> void:
 				unresolved+=1
 				entry["reason"]=path.get("reason","invalid")
 				entry["edge"]=path.get("edge",-1)
+				for key in ["sample","bound","probe_float32","probe_float64"]:
+					if path.has(key): entry[key]=path[key]
 				models.append(entry)
 				continue
 			var immutable: PackedByteArray=var_to_bytes(path)
@@ -902,6 +935,7 @@ func external_geometry_fixture() -> void:
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
 func run() -> void:
+	cubic_precision_fixture()
 	cubic_speed_fixture()
 	periodic_c2_fixture()
 	cubic_geometry_fixture()

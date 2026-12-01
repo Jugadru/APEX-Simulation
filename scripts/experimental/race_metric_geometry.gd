@@ -1003,7 +1003,7 @@ static func cubic_speed_path(path: Dictionary, depth: int=3) -> Dictionary:
 	nodes.fill(0.0)
 	for i in range(n):
 		var curve: Dictionary=curves[i]
-		var b: Dictionary=cubic_bounds(curve.control,depth)
+		var b: Dictionary=cubic_bounds_float64(curve.control,depth)
 		var a0: Dictionary=cubic_derivatives(curve.control,0.0)
 		var a1: Dictionary=cubic_derivatives(curve.control,1.0)
 		if b.is_empty() or a0.is_empty() or a1.is_empty():
@@ -1016,9 +1016,11 @@ static func cubic_speed_path(path: Dictionary, depth: int=3) -> Dictionary:
 		# Independent original-parameter samples check that splitting and
 		# numerical storage did not understate the computed curvature.
 		for sample in range(17):
-			var probe: Dictionary=cubic_derivatives(curve.control,float(sample)/16.0)
-			if probe.is_empty() or absf(float(probe.curvature))>k+0.000001:
-				return {"accepted":false,"reason":"curvature_probe_exceeds_bound","edge":i,"sporting_ready":false}
+			var u: float=float(sample)/16.0
+			var probe: Dictionary=cubic_derivatives(curve.control,u)
+			var scalar_probe: float=cubic_curvature_float64(curve.control,u)
+			if probe.is_empty() or not is_finite(scalar_probe) or absf(float(probe.curvature))>k+0.000001 or absf(scalar_probe)>k+0.000001:
+				return {"accepted":false,"reason":"curvature_probe_exceeds_bound","edge":i,"sample":sample,"bound":k,"probe_float32":probe.get("curvature",null),"probe_float64":scalar_probe if is_finite(scalar_probe) else null,"sporting_ready":false}
 		ds.append(lo)
 		bound.append(k)
 		nodes[i]=maxf(nodes[i],absf(float(a0.curvature)))
@@ -1031,3 +1033,80 @@ static func cubic_speed_path(path: Dictionary, depth: int=3) -> Dictionary:
 		bound[i]=maxf(bound[i],maxf(nodes[i],nodes[(i+1)%n]))
 		peak=maxf(peak,bound[i])
 	return {"accepted":true,"segments_m":ds,"node_curvature":nodes,"edge_bounds":bound,"length_m":lower,"length_upper_m":upper,"max_edge_length_bracket_m":max_bracket,"peak_edge_curvature":peak,"depth":depth,"width_status":"unverified_continuous_geometry","sporting_ready":false}
+
+# Float64 scalar subdivision: Vector2 controls are read ONCE; never
+# round intermediate de Casteljau points back to float32. In particular,
+# nearly straight curves suffer cancellation in second derivatives after
+# repeated float32 splits. These are numerical hull bounds, not formal
+# interval arithmetic. Keep the earlier independent float32 audit intact.
+static func _split_scalar_cubic(a: PackedFloat64Array) -> Array:
+	var ab: float=(a[0]+a[1])*0.5
+	var bc: float=(a[1]+a[2])*0.5
+	var cd: float=(a[2]+a[3])*0.5
+	var abc: float=(ab+bc)*0.5
+	var bcd: float=(bc+cd)*0.5
+	var mid: float=(abc+bcd)*0.5
+	return [PackedFloat64Array([a[0],ab,abc,mid]),PackedFloat64Array([mid,bcd,cd,a[3]])]
+
+static func _scalar_cubic_bounds(x: PackedFloat64Array, y: PackedFloat64Array, depth: int) -> Dictionary:
+	if depth>0:
+		var xs: Array=_split_scalar_cubic(x)
+		var ys: Array=_split_scalar_cubic(y)
+		var a: Dictionary=_scalar_cubic_bounds(xs[0],ys[0],depth-1)
+		var b: Dictionary=_scalar_cubic_bounds(xs[1],ys[1],depth-1)
+		if a.is_empty() or b.is_empty(): return {}
+		return {"curvature_upper":maxf(float(a.curvature_upper),float(b.curvature_upper)),"length_lower":float(a.length_lower)+float(b.length_lower),"length_upper":float(a.length_upper)+float(b.length_upper)}
+	var dx: float=x[3]-x[0]
+	var dy: float=y[3]-y[0]
+	var chord: float=sqrt(dx*dx+dy*dy)
+	if not is_finite(chord) or chord<=0.0000001: return {}
+	var vx: PackedFloat64Array=PackedFloat64Array()
+	var vy: PackedFloat64Array=PackedFloat64Array()
+	var projection: float=INF
+	var polygon: float=0.0
+	for i in range(3):
+		var px: float=x[i+1]-x[i]
+		var py: float=y[i+1]-y[i]
+		vx.append(3.0*px)
+		vy.append(3.0*py)
+		projection=minf(projection,(vx[i]*dx+vy[i]*dy)/chord)
+		polygon+=sqrt(px*px+py*py)
+	if not is_finite(projection) or projection<=0.0000001: return {}
+	var numerator: float=0.0
+	for i in range(3):
+		for j in range(2):
+			var ax: float=2.0*(vx[j+1]-vx[j])
+			var ay: float=2.0*(vy[j+1]-vy[j])
+			numerator=maxf(numerator,absf(vx[i]*ay-vy[i]*ax))
+	var curvature: float=numerator/(projection*projection*projection)
+	if not is_finite(curvature) or not is_finite(polygon): return {}
+	return {"curvature_upper":curvature*(1.0+0.00002)+0.00000001,"length_lower":chord*(1.0-0.000000000001),"length_upper":maxf(chord,polygon)*(1.0+0.000000000001)}
+
+static func cubic_bounds_float64(control: Array, depth: int) -> Dictionary:
+	if control.size()!=4 or depth<0 or depth>6: return {}
+	var x: PackedFloat64Array=PackedFloat64Array()
+	var y: PackedFloat64Array=PackedFloat64Array()
+	for p in control:
+		if not p is Vector2 or not p.is_finite(): return {}
+		x.append(float(p.x))
+		y.append(float(p.y))
+	return _scalar_cubic_bounds(x,y,depth)
+
+# Independent original-parameter polynomial evaluation (no subdivision).
+static func cubic_curvature_float64(control: Array, u: float) -> float:
+	if control.size()!=4 or not is_finite(u) or u<0.0 or u>1.0: return INF
+	for p in control:
+		if not p is Vector2 or not p.is_finite(): return INF
+	var vx: PackedFloat64Array=PackedFloat64Array()
+	var vy: PackedFloat64Array=PackedFloat64Array()
+	for i in range(3):
+		vx.append(3.0*(float(control[i+1].x)-float(control[i].x)))
+		vy.append(3.0*(float(control[i+1].y)-float(control[i].y)))
+	var v: float=1.0-u
+	var dx: float=v*v*vx[0]+2.0*v*u*vx[1]+u*u*vx[2]
+	var dy: float=v*v*vy[0]+2.0*v*u*vy[1]+u*u*vy[2]
+	var ax: float=2.0*(v*(vx[1]-vx[0])+u*(vx[2]-vx[1]))
+	var ay: float=2.0*(v*(vy[1]-vy[0])+u*(vy[2]-vy[1]))
+	var speed: float=sqrt(dx*dx+dy*dy)
+	if not is_finite(speed) or speed<=0.0000001: return INF
+	return (dx*ay-dy*ax)/(speed*speed*speed)
