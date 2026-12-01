@@ -358,7 +358,27 @@ func station_fixture() -> void:
 	var other: Dictionary=M.station_frame(mirrored,0.0,10.0)
 	check(not frame.is_empty() and not other.is_empty(),"circle frames valid")
 	if frame.is_empty() or other.is_empty(): return
-	check(absf(float(frame.curvature)-0.01)<0.00001 and absf(float(other.curvature)+0.01)<0.00001,"signed curvature mirror")
+	# This is a polygon, not an analytic circle: a 10m station falls
+	# between vertices. Independent regular-polygon interpolation gives
+	# the expected circumcircle curvature for those three points.
+	var theta: float=TAU/720.0
+	var chord: float=200.0*sin(theta*0.5)
+	var station_index: float=10.0/chord
+	var j: int=floori(station_index)
+	var fraction: float=station_index-float(j)
+	var x: float=100.0*lerpf(cos(float(j)*theta),cos(float(j+1)*theta),fraction)
+	var y: float=100.0*lerpf(sin(float(j)*theta),sin(float(j+1)*theta),fraction)
+	var expected: float=2.0*(100.0-x)/(pow(100.0-x,2.0)+y*y)
+	check(absf(float(frame.curvature)-expected)<0.00001 and absf(float(other.curvature)+expected)<0.00001,"signed curvature mirror on interpolated polygon")
+	check(absf(float(frame.curvature)+float(other.curvature))<0.0000001,"strict reflected curvature cancellation")
+	# Retain the original analytic 1/R tolerance at exact circle vertices.
+	var stations: PackedFloat64Array=loop.stations_m
+	var vertex_frame: Dictionary=M.station_frame(loop,0.0,stations[12])
+	var reflected_vertex: Dictionary=M.station_frame(mirrored,0.0,stations[12])
+	check(not vertex_frame.is_empty() and not reflected_vertex.is_empty(),"circle vertex frames available")
+	if not vertex_frame.is_empty() and not reflected_vertex.is_empty():
+		check(absf(float(vertex_frame.curvature)-0.01)<0.00001 and absf(float(reflected_vertex.curvature)+0.01)<0.00001,"signed analytic circle curvature at vertices")
+	print("METRIC_CIRCLE_DIAGNOSTIC ",JSON.stringify({"polygon_expected":expected,"sampled":frame.curvature,"reflected":other.curvature,"analytic":0.01,"tolerance":0.00001}))
 	check(Vector2(frame.normal).distance_to(Vector2(-1.0,0.0))<0.00001,"circle inward left normal")
 	check(is_zero_approx(M.three_point_curvature(Vector2(0,0),Vector2(5,0),Vector2(10,0))),"straight curvature zero")
 	check(is_inf(M.three_point_curvature(Vector2.ZERO,Vector2.ZERO,Vector2(10,0))),"degenerate curvature rejected")
