@@ -1,5 +1,7 @@
 extends SceneTree
 const M = preload("res://scripts/experimental/race_metric_geometry.gd")
+const Opportunity = preload("res://scripts/experimental/race_opportunity_observer.gd")
+const RaceEngine = preload("res://scripts/race_engine.gd")
 var failures: Array[String]=[]
 func _initialize() -> void: call_deferred("run")
 func check(ok: bool, label: String) -> void:
@@ -1206,6 +1208,70 @@ func advanced_switchback_fixture() -> void:
 	check(var_to_bytes([loop,base])==frozen,"extended exit source immutable")
 	check(var_to_bytes(extended)==var_to_bytes(M.switchback_curve(loop,base,0.0,-1,true)),"extended exit deterministic")
 
+func opportunity_frame(time: float,cars: Array) -> Dictionary:
+	return {"time":time,"track":{"code":"LAB","lap_km":1.0},"profile":"lab","running":true,"finished":false,"cars":cars}
+
+func opportunity_row(result: Dictionary,id: int) -> Dictionary:
+	for row in result.get("observations",[]):
+		if int(row.car_id)==id: return row
+	return {}
+
+func dynamic_opportunity_fixture() -> void:
+	# Real observed relative motion, not a commanded pace advantage.
+	var previous: Dictionary=opportunity_frame(30.0,[{"id":1,"progress":0.95},{"id":2,"progress":0.98}])
+	var current: Dictionary=opportunity_frame(30.5,[{"id":1,"progress":0.98},{"id":2,"progress":1.0}])
+	var frozen: PackedByteArray=var_to_bytes([previous,current])
+	var result: Dictionary=Opportunity.observe(previous,current)
+	var row: Dictionary=opportunity_row(result,1)
+	check(bool(result.get("valid",false)) and bool(row.get("opportunity",false)) and absf(float(row.get("closing_mps",0.0))-20.0)<0.000001,"same-rival closing across lap seam")
+	check(not bool(result.get("motion_authorized",true)) and not bool(result.get("sporting_ready",true)),"observer cannot authorize motion")
+	check(var_to_bytes([previous,current])==frozen and var_to_bytes(result)==var_to_bytes(Opportunity.observe(previous,current)),"opportunity observer deterministic immutable")
+	var reversed: Dictionary=current.duplicate(true)
+	reversed.cars.reverse()
+	check(var_to_bytes(result)==var_to_bytes(Opportunity.observe(previous,reversed)),"opportunity order invariance")
+	var no_close: Dictionary=current.duplicate(true)
+	no_close.cars[1].progress=1.01
+	check(not bool(opportunity_row(Opportunity.observe(previous,no_close),1).get("opportunity",true)),"equal observed speed not attack")
+	var changed: Dictionary=current.duplicate(true)
+	var old_changed: Dictionary=previous.duplicate(true)
+	changed.cars.append({"id":3,"progress":0.995})
+	old_changed.cars.append({"id":3,"progress":0.99})
+	check(str(opportunity_row(Opportunity.observe(old_changed,changed),1).get("reason",""))=="rival_changed_or_inactive","new closest rival does not inherit closing evidence")
+	var close: Dictionary=current.duplicate(true)
+	close.cars[1].progress=0.985
+	check(str(opportunity_row(Opportunity.observe(previous,close),1).get("reason",""))=="too_close_or_overlap","close proximity veto")
+	var stale: Dictionary=current.duplicate(true)
+	stale.time=32.0
+	check(not bool(Opportunity.observe(previous,stale).get("valid",true)),"stale snapshot rejected")
+	var pit: Dictionary=current.duplicate(true)
+	pit.cars[0]["pit_left"]=2.0
+	check(opportunity_row(Opportunity.observe(previous,pit),1).is_empty(),"pit car excluded")
+	var other_track: Dictionary=current.duplicate(true)
+	other_track.track.code="OTHER"
+	check(not bool(Opportunity.observe(previous,other_track).get("valid",true)),"track identity mismatch rejected")
+	# Actual RaceEngine snapshot API: deterministic passive query, no
+	# requirements for a natural attack in this short observation.
+	var season: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
+	var track: Dictionary={}
+	for candidate in season.tracks:
+		if str(candidate.code)=="JPN":
+			track=candidate
+			break
+	check(not track.is_empty(),"opportunity live Suzuka payload")
+	if track.is_empty(): return
+	var race=RaceEngine.new(season.teams,"Ferrari",42,{},track,{})
+	race.running=true
+	for i in range(7): race.step(4.0)
+	var prior: Dictionary=race.get_state_snapshot()
+	race.step(0.2)
+	var actual: Dictionary=race.get_state_snapshot()
+	var rng_state: int=race.rng.state
+	var live: Dictionary=race.get_racecraft_opportunities(prior)
+	check(bool(live.get("valid",false)) and not bool(live.get("motion_authorized",true)),"live RaceEngine observer valid passive")
+	check(var_to_bytes(actual)==var_to_bytes(race.get_state_snapshot()) and race.rng.state==rng_state,"live observer preserves sporting snapshot and RNG")
+	check(var_to_bytes(live)==var_to_bytes(race.get_racecraft_opportunities(prior)),"live observer repeatable")
+	print("METRIC_DYNAMIC_OPPORTUNITY_FIXTURE ",JSON.stringify({"valid":live.get("valid",false),"observed_cars":live.get("observations",[]).size(),"motion_authorized":false,"sporting_ready":false}))
+
 func slipstream_fixture() -> void:
 	var defender: Dictionary={"x":18.0,"y":0.0,"tx":1.0,"ty":0.0,"speed_mps":60.0}
 	var attacker: Dictionary={"x":0.0,"y":0.0,"tx":1.0,"ty":0.0,"speed_mps":60.0}
@@ -1949,6 +2015,7 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	dynamic_opportunity_fixture()
 	slipstream_fixture()
 	cutback_fixture()
 	advanced_switchback_fixture()

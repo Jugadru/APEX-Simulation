@@ -476,6 +476,11 @@ func get_state_snapshot() -> Dictionary:
 		"cars": entries, "pit_history": get_pit_history(),
 		"recent_events": events.duplicate(true), "weather": weather_snapshot()}
 
+# Explicit opt-in diagnostic. Never invoked by step(), replay, or tactics.
+func get_racecraft_opportunities(previous_snapshot: Dictionary) -> Dictionary:
+	var observer = preload("res://scripts/experimental/race_opportunity_observer.gd")
+	return observer.observe(previous_snapshot,get_state_snapshot())
+
 func get_sorted() -> Array:
 	var order := cars.duplicate()
 	if finished:

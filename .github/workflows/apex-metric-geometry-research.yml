@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/experimental/race_metric_geometry.gd'
+      - 'scripts/experimental/race_opportunity_observer.gd'
+      - 'scripts/race_engine.gd'
       - 'tests/metric_geometry_research_test.gd'
       - 'data/research/metric_source_manifest.json'
       - 'tools/research_historical_outlines.py'
@@ -245,6 +247,8 @@ jobs:
           assert [t["pair_accepted"] for t in wake["tracks"]] == [t["pair_accepted"] for t in outside["tracks"]]
           for key in ("predictions","interval_certified","safety_vetoes"):
               assert wake[key] == outside[key], ("wake changed baseline",key)
+          for key,value in {"accepted":9,"geometric_vetoes":6,"predictions":36,"interval_certified":12,"safety_vetoes":24,"wake_opportunities":2,"sampled_exposure_predictions":1,"baseline_projected_clearances":0,"completed_due_to_wake":0,"unresolved":0}.items():
+              assert wake[key] == value, ("stage 29 regression",key)
           print("METRIC_RESEARCH_SHARD_SUMMARY", json.dumps({"tracks": expected, "elapsed_ms": timings, "base_pass": True, "all_shards_pass": True}))
           print("METRIC_GEOMETRY_RESEARCH_PASS")
           PY
