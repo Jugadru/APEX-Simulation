@@ -1,0 +1,796 @@
+{
+  "source": "https://github.com/TUMFTM/racetrack-database",
+  "commit": "e59595d1f3573b30d1ded6a08984935b957688e0",
+  "license": "LGPL-3.0; upstream centreline derived from OpenStreetMap; verify applicable data terms before distribution",
+  "quality": "satellite_width_estimate_historical_layout_unverified",
+  "missing": [
+    "MON",
+    "EUR",
+    "SIN",
+    "KOR",
+    "IND"
+  ],
+  "tracks": [
+    {
+      "code": "AUS",
+      "file": "Melbourne.csv",
+      "blob_sha": "ca5d938ec7e40be7f325519762999230f7339f52",
+      "declared_m": 5303,
+      "rows": 1060
+    },
+    {
+      "code": "MAL",
+      "file": "Sepang.csv",
+      "blob_sha": "eab62c0259dce5b8530e1070a18a60094a114bb6",
+      "declared_m": 5543,
+      "rows": 1108
+    },
+    {
+      "code": "CHN",
+      "file": "Shanghai.csv",
+      "blob_sha": "27aea8baf84c3fff646461abea5ed5e10279f3a6",
+      "declared_m": 5451,
+      "rows": 1090
+    },
+    {
+      "code": "BHR",
+      "file": "Sakhir.csv",
+      "blob_sha": "121af5054639648772df168d50004cdd0e72ec83",
+      "declared_m": 5412,
+      "rows": 1082
+    },
+    {
+      "code": "ESP",
+      "file": "Catalunya.csv",
+      "blob_sha": "dc5d9e0c68a6006a1df7eb579794bdddc85553c8",
+      "declared_m": 4655,
+      "rows": 931
+    },
+    {
+      "code": "CAN",
+      "file": "Montreal.csv",
+      "blob_sha": "2f995fc8217e7449fbf903bf2896d4d7056227d8",
+      "declared_m": 4361,
+      "rows": 872
+    },
+    {
+      "code": "GBR",
+      "file": "Silverstone.csv",
+      "blob_sha": "fd8720941d71fa25709c1a0a2677a1d3cabbe7d6",
+      "declared_m": 5891,
+      "rows": 1178
+    },
+    {
+      "code": "GER",
+      "file": "Hockenheim.csv",
+      "blob_sha": "8cefb7a3539bf88f4c8b699dc746145eb6854d00",
+      "declared_m": 4574,
+      "rows": 914
+    },
+    {
+      "code": "HUN",
+      "file": "Budapest.csv",
+      "blob_sha": "153ce884fcdea708430414575782ea01ac868250",
+      "declared_m": 4381,
+      "rows": 876
+    },
+    {
+      "code": "BEL",
+      "file": "Spa.csv",
+      "blob_sha": "b83cc99d4b344f8af2e6a8f28c5749291953eb6d",
+      "declared_m": 7004,
+      "rows": 1401
+    },
+    {
+      "code": "ITA",
+      "file": "Monza.csv",
+      "blob_sha": "6d32bc7bb35d5fc8e85222dd499af11442562f82",
+      "declared_m": 5793,
+      "rows": 1159
+    },
+    {
+      "code": "JPN",
+      "file": "Suzuka.csv",
+      "blob_sha": "5ee9a14be77f1dffe07fb6f17f163c382987190c",
+      "declared_m": 5807,
+      "rows": 1161
+    },
+    {
+      "code": "UAE",
+      "file": "YasMarina.csv",
+      "blob_sha": "a9971070826ea6d116d3450b261fea9d38be9956",
+      "declared_m": 5554,
+      "rows": 1110
+    },
+    {
+      "code": "USA",
+      "file": "Austin.csv",
+      "blob_sha": "cf2c4b3c629540859ac44106615074fb0aa67223",
+      "declared_m": 5513,
+      "rows": 1102
+    },
+    {
+      "code": "BRA",
+      "file": "SaoPaulo.csv",
+      "blob_sha": "4abe7ed043f78a621279a3cceb5dfb2d196332dc",
+      "declared_m": 4309,
+      "rows": 862
+    }
+  ],
+  "geojson_identity_audit": {
+    "source": "https://github.com/bacinger/f1-circuits",
+    "commit": "fda4a2f74728fa033c81ba8d3b628966a4a095d2",
+    "license": "MIT; existing attribution data/LICENSE-f1-circuits-MIT.txt",
+    "references": [
+      {
+        "file": "br-1940.geojson",
+        "blob_sha": "8a4c39663393646f983b4987ec71fecf7b26b1b0",
+        "id": "br-1940",
+        "location": "São Paulo",
+        "declared_m": 4309,
+        "role": "correct_circuit_research_reference"
+      },
+      {
+        "file": "br-1977.geojson",
+        "blob_sha": "ec59eae48feadc9caca6ad3b2048212c8c372004",
+        "id": "br-1977",
+        "location": "Jacarepaguá",
+        "declared_m": 5031,
+        "role": "incorrect_legacy_source_negative_control"
+      },
+      {
+        "file": "au-1953.geojson",
+        "blob_sha": "17690507fd11090c13bf4f2f5a897c7756ac42c4",
+        "id": "au-1953",
+        "location": "Melbourne",
+        "declared_m": 5303,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "my-1999.geojson",
+        "blob_sha": "b6dcbd08cdb939556c7d2fb7c8100c91d71653a3",
+        "id": "my-1999",
+        "location": "Sepang",
+        "declared_m": 5543,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "cn-2004.geojson",
+        "blob_sha": "3fc93a4816096df2641db168783128b588b13f1c",
+        "id": "cn-2004",
+        "location": "Shanghai",
+        "declared_m": 5451,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "bh-2002.geojson",
+        "blob_sha": "c9f15ef31ce75101da0db67b9503686dd08ca2fc",
+        "id": "bh-2002",
+        "location": "Sakhir",
+        "declared_m": 5412,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "es-1991.geojson",
+        "blob_sha": "3080d1e7ed99ebb3fb1f2141d885836e48061b76",
+        "id": "es-1991",
+        "location": "Barcelona",
+        "declared_m": 4655,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "mc-1929.geojson",
+        "blob_sha": "8110ae66e45c01c0516b5c10eed3768a92a61e86",
+        "id": "mc-1929",
+        "location": "Monaco",
+        "declared_m": 3340,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "ca-1978.geojson",
+        "blob_sha": "0b07db92417f7956987b4190dcd8399c132a7416",
+        "id": "ca-1978",
+        "location": "Montreal",
+        "declared_m": 4361,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "gb-1948.geojson",
+        "blob_sha": "6cd447e0194047d5454fed346185c0fe37b7890a",
+        "id": "gb-1948",
+        "location": "Silverstone",
+        "declared_m": 5891,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "de-1932.geojson",
+        "blob_sha": "f3167ea6669846e3fd601cbe9b5e53ccfbb3b91b",
+        "id": "de-1932",
+        "location": "Hockenheim",
+        "declared_m": 4574,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "hu-1986.geojson",
+        "blob_sha": "337370e28c36ab0924fb860887d11f951b8e6fab",
+        "id": "hu-1986",
+        "location": "Budapest",
+        "declared_m": 4381,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "be-1925.geojson",
+        "blob_sha": "f063a30add10634b6138126def498484237e53c3",
+        "id": "be-1925",
+        "location": "Spa Francorchamps",
+        "declared_m": 7004,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "it-1922.geojson",
+        "blob_sha": "648f8dd7b8ff686d686301036b1daa7f3b1c36c1",
+        "id": "it-1922",
+        "location": "Monza",
+        "declared_m": 5793,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "sg-2008.geojson",
+        "blob_sha": "11da9cbd72f35a88b5ac38c2936d8f1018a9d61d",
+        "id": "sg-2008",
+        "location": "Singapore",
+        "declared_m": 5073,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "jp-1962.geojson",
+        "blob_sha": "b9d9d9984f58ee34524e9eb1b7df44655c6e4594",
+        "id": "jp-1962",
+        "location": "Suzuka",
+        "declared_m": 5807,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "ae-2009.geojson",
+        "blob_sha": "749e590606aa5dca2509b7e34bc6c7d77951ab06",
+        "id": "ae-2009",
+        "location": "Yas Marina",
+        "declared_m": 5554,
+        "role": "calendar_identity_audit"
+      },
+      {
+        "file": "us-2012.geojson",
+        "blob_sha": "ca02d9fba2a8d2cabaae76049bf780d3adb7a0d0",
+        "id": "us-2012",
+        "location": "Austin",
+        "declared_m": 5513,
+        "role": "calendar_identity_audit"
+      }
+    ],
+    "calendar": [
+      {
+        "code": "AUS",
+        "declared_m": 5303,
+        "legacy_id": "au-1953",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "au-1953",
+        "file": "au-1953.geojson",
+        "location": "Melbourne",
+        "name": "Albert Park Circuit",
+        "metadata_length_m": 5278,
+        "blob_sha": "17690507fd11090c13bf4f2f5a897c7756ac42c4",
+        "status": "length_metadata_mismatch"
+      },
+      {
+        "code": "MAL",
+        "declared_m": 5543,
+        "legacy_id": "my-1999",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "my-1999",
+        "file": "my-1999.geojson",
+        "location": "Sepang",
+        "name": "Sepang International Circuit",
+        "metadata_length_m": 5543,
+        "blob_sha": "b6dcbd08cdb939556c7d2fb7c8100c91d71653a3",
+        "status": "metadata_length_matches_unverified_layout"
+      },
+      {
+        "code": "CHN",
+        "declared_m": 5451,
+        "legacy_id": "cn-2004",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "cn-2004",
+        "file": "cn-2004.geojson",
+        "location": "Shanghai",
+        "name": "Shanghai International Circuit",
+        "metadata_length_m": 5451,
+        "blob_sha": "3fc93a4816096df2641db168783128b588b13f1c",
+        "status": "metadata_length_matches_unverified_layout"
+      },
+      {
+        "code": "BHR",
+        "declared_m": 5412,
+        "legacy_id": "bh-2002",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "bh-2002",
+        "file": "bh-2002.geojson",
+        "location": "Sakhir",
+        "name": "Bahrain International Circuit",
+        "metadata_length_m": 5412,
+        "blob_sha": "c9f15ef31ce75101da0db67b9503686dd08ca2fc",
+        "status": "metadata_length_matches_unverified_layout"
+      },
+      {
+        "code": "ESP",
+        "declared_m": 4655,
+        "legacy_id": "es-1991",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "es-1991",
+        "file": "es-1991.geojson",
+        "location": "Barcelona",
+        "name": "Circuit de Barcelona-Catalunya",
+        "metadata_length_m": 4655,
+        "blob_sha": "3080d1e7ed99ebb3fb1f2141d885836e48061b76",
+        "status": "metadata_length_matches_unverified_layout"
+      },
+      {
+        "code": "MON",
+        "declared_m": 3340,
+        "legacy_id": "mc-1929",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "mc-1929",
+        "file": "mc-1929.geojson",
+        "location": "Monaco",
+        "name": "Circuit de Monaco",
+        "metadata_length_m": 3337,
+        "blob_sha": "8110ae66e45c01c0516b5c10eed3768a92a61e86",
+        "status": "length_metadata_mismatch"
+      },
+      {
+        "code": "CAN",
+        "declared_m": 4361,
+        "legacy_id": "ca-1978",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "ca-1978",
+        "file": "ca-1978.geojson",
+        "location": "Montreal",
+        "name": "Circuit Gilles-Villeneuve",
+        "metadata_length_m": 4361,
+        "blob_sha": "0b07db92417f7956987b4190dcd8399c132a7416",
+        "status": "metadata_length_matches_unverified_layout"
+      },
+      {
+        "code": "EUR",
+        "declared_m": 5419,
+        "legacy_id": null,
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "status": "missing_reference"
+      },
+      {
+        "code": "GBR",
+        "declared_m": 5891,
+        "legacy_id": "gb-1948",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "gb-1948",
+        "file": "gb-1948.geojson",
+        "location": "Silverstone",
+        "name": "Silverstone Circuit",
+        "metadata_length_m": 5891,
+        "blob_sha": "6cd447e0194047d5454fed346185c0fe37b7890a",
+        "status": "metadata_length_matches_unverified_layout"
+      },
+      {
+        "code": "GER",
+        "declared_m": 4574,
+        "legacy_id": "de-1932",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "de-1932",
+        "file": "de-1932.geojson",
+        "location": "Hockenheim",
+        "name": "Hockenheimring",
+        "metadata_length_m": 4574,
+        "blob_sha": "f3167ea6669846e3fd601cbe9b5e53ccfbb3b91b",
+        "status": "metadata_length_matches_unverified_layout"
+      },
+      {
+        "code": "HUN",
+        "declared_m": 4381,
+        "legacy_id": "hu-1986",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "hu-1986",
+        "file": "hu-1986.geojson",
+        "location": "Budapest",
+        "name": "Hungaroring",
+        "metadata_length_m": 4381,
+        "blob_sha": "337370e28c36ab0924fb860887d11f951b8e6fab",
+        "status": "metadata_length_matches_unverified_layout"
+      },
+      {
+        "code": "BEL",
+        "declared_m": 7004,
+        "legacy_id": "be-1925",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "be-1925",
+        "file": "be-1925.geojson",
+        "location": "Spa Francorchamps",
+        "name": "Circuit de Spa-Francorchamps",
+        "metadata_length_m": 7004,
+        "blob_sha": "f063a30add10634b6138126def498484237e53c3",
+        "status": "metadata_length_matches_unverified_layout"
+      },
+      {
+        "code": "ITA",
+        "declared_m": 5793,
+        "legacy_id": "it-1922",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "it-1922",
+        "file": "it-1922.geojson",
+        "location": "Monza",
+        "name": "Autodromo Nazionale Monza",
+        "metadata_length_m": 5793,
+        "blob_sha": "648f8dd7b8ff686d686301036b1daa7f3b1c36c1",
+        "status": "metadata_length_matches_unverified_layout"
+      },
+      {
+        "code": "SIN",
+        "declared_m": 5073,
+        "legacy_id": "sg-2008",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "sg-2008",
+        "file": "sg-2008.geojson",
+        "location": "Singapore",
+        "name": "Marina Bay Street Circuit",
+        "metadata_length_m": 4928,
+        "blob_sha": "11da9cbd72f35a88b5ac38c2936d8f1018a9d61d",
+        "status": "length_metadata_mismatch"
+      },
+      {
+        "code": "JPN",
+        "declared_m": 5807,
+        "legacy_id": "jp-1962",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "jp-1962",
+        "file": "jp-1962.geojson",
+        "location": "Suzuka",
+        "name": "Suzuka International Racing Course",
+        "metadata_length_m": 5807,
+        "blob_sha": "b9d9d9984f58ee34524e9eb1b7df44655c6e4594",
+        "status": "metadata_length_matches_unverified_layout"
+      },
+      {
+        "code": "KOR",
+        "declared_m": 5615,
+        "legacy_id": null,
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "status": "missing_reference"
+      },
+      {
+        "code": "IND",
+        "declared_m": 5125,
+        "legacy_id": null,
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "status": "missing_reference"
+      },
+      {
+        "code": "UAE",
+        "declared_m": 5554,
+        "legacy_id": "ae-2009",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "ae-2009",
+        "file": "ae-2009.geojson",
+        "location": "Yas Marina",
+        "name": "Yas Marina Circuit",
+        "metadata_length_m": 5281,
+        "blob_sha": "749e590606aa5dca2509b7e34bc6c7d77951ab06",
+        "status": "length_metadata_mismatch"
+      },
+      {
+        "code": "USA",
+        "declared_m": 5513,
+        "legacy_id": "us-2012",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "us-2012",
+        "file": "us-2012.geojson",
+        "location": "Austin",
+        "name": "Circuit of the Americas",
+        "metadata_length_m": 5514,
+        "blob_sha": "ca02d9fba2a8d2cabaae76049bf780d3adb7a0d0",
+        "status": "length_metadata_mismatch"
+      },
+      {
+        "code": "BRA",
+        "declared_m": 4309,
+        "legacy_id": "br-1977",
+        "historical_layout_verified": false,
+        "sporting_ready": false,
+        "id": "br-1940",
+        "file": "br-1940.geojson",
+        "location": "São Paulo",
+        "name": "Autódromo José Carlos Pace - Interlagos",
+        "metadata_length_m": 4309,
+        "blob_sha": "8a4c39663393646f983b4987ec71fecf7b26b1b0",
+        "status": "identity_corrected_research_only"
+      }
+    ],
+    "historical_candidates": {
+      "source": "https://git.novox.be/jschoubben/f1-circuits",
+      "commit": "c94ebcfb2299387a81eac32a6b8fc7dbdd23b378",
+      "status": "directory_discovery_only_raw_coordinates_not_retrieved",
+      "directories": {
+        "IND": "circuits/india/uttar-pradesh/buddh-international-circuit",
+        "KOR": "circuits/korea/yeongam-county/korean-international-circuit",
+        "SIN": "circuits/singapore/marina-bay/marina-bay-street-circuit",
+        "UAE": "circuits/united-arab-emirates/abu-dhabi/yas-marina-circuit",
+        "EUR": "circuits/spain"
+      },
+      "known_file": "circuits/singapore/marina-bay/marina-bay-street-circuit/2008-2022.geo.json"
+    }
+  },
+  "historical_outline_reference": {
+    "source": "https://github.com/f1db/f1db",
+    "commit": "4e06358bab6493eec219e9479283cced5f40c8e3",
+    "license": "CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; F1DB and circuit outlines attributed to their upstream creators; research adaptation sampled/scaled",
+    "quality": "historical_svg_scaled_not_surveyed",
+    "tracks": [
+      {
+        "code": "AUS",
+        "round": "01-australia",
+        "layout": "melbourne-1",
+        "declared_m": 5303,
+        "turns": 16,
+        "direction": "CLOCKWISE",
+        "race_sha": "d842594ef640441db2622f05a2135f998ca258ac",
+        "svg_sha": "2e0eb518353aa59ccaf4001b10be1f1b9b22e98d",
+        "race_path": "src/data/seasons/2012/races/01-australia/race.yml",
+        "svg_path": "src/assets/circuits/black/melbourne-1.svg"
+      },
+      {
+        "code": "MAL",
+        "round": "02-malaysia",
+        "layout": "sepang-1",
+        "declared_m": 5543,
+        "turns": 15,
+        "direction": "CLOCKWISE",
+        "race_sha": "2f1ae2a42b9e378f4626075fba7633731220fcc6",
+        "svg_sha": "14fd3f26c7f1cec72747f813ab046602e22eec68",
+        "race_path": "src/data/seasons/2012/races/02-malaysia/race.yml",
+        "svg_path": "src/assets/circuits/black/sepang-1.svg"
+      },
+      {
+        "code": "CHN",
+        "round": "03-china",
+        "layout": "shanghai-1",
+        "declared_m": 5451,
+        "turns": 16,
+        "direction": "CLOCKWISE",
+        "race_sha": "03f7ea077ee1817412afeb5534b1e2f2fd687e09",
+        "svg_sha": "9b38ac26997a3ddebcd8443ec5310f41f09cef79",
+        "race_path": "src/data/seasons/2012/races/03-china/race.yml",
+        "svg_path": "src/assets/circuits/black/shanghai-1.svg"
+      },
+      {
+        "code": "BHR",
+        "round": "04-bahrain",
+        "layout": "bahrain-1",
+        "declared_m": 5412,
+        "turns": 15,
+        "direction": "CLOCKWISE",
+        "race_sha": "96783b532f96a071a65ab98bbb9b1bf2db6eed09",
+        "svg_sha": "5233611c9f8080040e1d40ee8f2126711acd3e07",
+        "race_path": "src/data/seasons/2012/races/04-bahrain/race.yml",
+        "svg_path": "src/assets/circuits/black/bahrain-1.svg"
+      },
+      {
+        "code": "ESP",
+        "round": "05-spain",
+        "layout": "catalunya-4",
+        "declared_m": 4655,
+        "turns": 16,
+        "direction": "CLOCKWISE",
+        "race_sha": "3959229bf8fcecc07e5812d3eed36e96e102956e",
+        "svg_sha": "17bd11f8582540b6cc506f369b602e6a73537d40",
+        "race_path": "src/data/seasons/2012/races/05-spain/race.yml",
+        "svg_path": "src/assets/circuits/black/catalunya-4.svg"
+      },
+      {
+        "code": "MON",
+        "round": "06-monaco",
+        "layout": "monaco-6",
+        "declared_m": 3340,
+        "turns": 19,
+        "direction": "CLOCKWISE",
+        "race_sha": "b1004b98ddb7a9bc6675a5c887b066000b5edb0f",
+        "svg_sha": "fda01db7092d402af1cbcb99b11ef5dbce049040",
+        "race_path": "src/data/seasons/2012/races/06-monaco/race.yml",
+        "svg_path": "src/assets/circuits/black/monaco-6.svg"
+      },
+      {
+        "code": "CAN",
+        "round": "07-canada",
+        "layout": "montreal-6",
+        "declared_m": 4361,
+        "turns": 14,
+        "direction": "CLOCKWISE",
+        "race_sha": "922c835b15f688e920faadd48e74c116d4679a32",
+        "svg_sha": "719538cca472ae3c34aaaa6e2d5f15b8cb8e9b6c",
+        "race_path": "src/data/seasons/2012/races/07-canada/race.yml",
+        "svg_path": "src/assets/circuits/black/montreal-6.svg"
+      },
+      {
+        "code": "EUR",
+        "round": "08-europe",
+        "layout": "valencia-1",
+        "declared_m": 5419,
+        "turns": 25,
+        "direction": "CLOCKWISE",
+        "race_sha": "640bd717c51b46586e6dbe3dfddd6a5b5fd6a7ef",
+        "svg_sha": "13456e0e73e806410a5d3b148684563ce45f0400",
+        "race_path": "src/data/seasons/2012/races/08-europe/race.yml",
+        "svg_path": "src/assets/circuits/black/valencia-1.svg"
+      },
+      {
+        "code": "GBR",
+        "round": "09-great-britain",
+        "layout": "silverstone-8",
+        "declared_m": 5891,
+        "turns": 18,
+        "direction": "CLOCKWISE",
+        "race_sha": "6390a0c218f33579c9198909c186818090515af8",
+        "svg_sha": "1468692a50c809bb806bee0f0868b1138298b305",
+        "race_path": "src/data/seasons/2012/races/09-great-britain/race.yml",
+        "svg_path": "src/assets/circuits/black/silverstone-8.svg"
+      },
+      {
+        "code": "GER",
+        "round": "10-germany",
+        "layout": "hockenheimring-4",
+        "declared_m": 4574,
+        "turns": 17,
+        "direction": "CLOCKWISE",
+        "race_sha": "8fdcbcb259f2b0f0819fff085aaf5f806b451776",
+        "svg_sha": "d9deb5666eb4b0bf220246813e38f35aefcf1fa2",
+        "race_path": "src/data/seasons/2012/races/10-germany/race.yml",
+        "svg_path": "src/assets/circuits/black/hockenheimring-4.svg"
+      },
+      {
+        "code": "HUN",
+        "round": "11-hungary",
+        "layout": "hungaroring-3",
+        "declared_m": 4381,
+        "turns": 14,
+        "direction": "CLOCKWISE",
+        "race_sha": "f3d93618b4e7f3491f079efdeb27216964663ac4",
+        "svg_sha": "4b8d23db66147e256a73de940f52137e17c02e29",
+        "race_path": "src/data/seasons/2012/races/11-hungary/race.yml",
+        "svg_path": "src/assets/circuits/black/hungaroring-3.svg"
+      },
+      {
+        "code": "BEL",
+        "round": "12-belgium",
+        "layout": "spa-francorchamps-4",
+        "declared_m": 7004,
+        "turns": 19,
+        "direction": "CLOCKWISE",
+        "race_sha": "e52e4886f37e6d88c4c554ab14a161986b59e89f",
+        "svg_sha": "b8ba87e95dc9b60b43fec8d1593576b84b9fe2b3",
+        "race_path": "src/data/seasons/2012/races/12-belgium/race.yml",
+        "svg_path": "src/assets/circuits/black/spa-francorchamps-4.svg"
+      },
+      {
+        "code": "ITA",
+        "round": "13-italy",
+        "layout": "monza-7",
+        "declared_m": 5793,
+        "turns": 11,
+        "direction": "CLOCKWISE",
+        "race_sha": "c0864b75a666f7678aefa786986be1da947dc94d",
+        "svg_sha": "5a51545278f11054c528328e9c4dcfd356c62bb1",
+        "race_path": "src/data/seasons/2012/races/13-italy/race.yml",
+        "svg_path": "src/assets/circuits/black/monza-7.svg"
+      },
+      {
+        "code": "SIN",
+        "round": "14-singapore",
+        "layout": "marina-bay-1",
+        "declared_m": 5073,
+        "turns": 23,
+        "direction": "ANTI_CLOCKWISE",
+        "race_sha": "8afda1da7447dc42ec1b4d638f6d2204cc5f98c1",
+        "svg_sha": "e363500dc388aa656c53a80c5c70283c8984e5b5",
+        "race_path": "src/data/seasons/2012/races/14-singapore/race.yml",
+        "svg_path": "src/assets/circuits/black/marina-bay-1.svg"
+      },
+      {
+        "code": "JPN",
+        "round": "15-japan",
+        "layout": "suzuka-2",
+        "declared_m": 5807,
+        "turns": 18,
+        "direction": "CLOCKWISE",
+        "race_sha": "d2e08741d6fbf213cd2f7a4fc5748ff1ab60a51c",
+        "svg_sha": "84d99ee00dc2171b50c5c91c84bb569253cbb51e",
+        "race_path": "src/data/seasons/2012/races/15-japan/race.yml",
+        "svg_path": "src/assets/circuits/black/suzuka-2.svg"
+      },
+      {
+        "code": "KOR",
+        "round": "16-korea",
+        "layout": "yeongam-1",
+        "declared_m": 5615,
+        "turns": 18,
+        "direction": "ANTI_CLOCKWISE",
+        "race_sha": "8d7b84363e17a85b0b62247ac6b19cd7722302ed",
+        "svg_sha": "1fd9216185c263d79884137d2b4fddc39b65fda5",
+        "race_path": "src/data/seasons/2012/races/16-korea/race.yml",
+        "svg_path": "src/assets/circuits/black/yeongam-1.svg"
+      },
+      {
+        "code": "IND",
+        "round": "17-india",
+        "layout": "buddh-1",
+        "declared_m": 5125,
+        "turns": 16,
+        "direction": "CLOCKWISE",
+        "race_sha": "fb0b7aab4450360ae4350cf5bca6908d50d2db52",
+        "svg_sha": "33d49be685b602c81ce80675ae9833eb60609f88",
+        "race_path": "src/data/seasons/2012/races/17-india/race.yml",
+        "svg_path": "src/assets/circuits/black/buddh-1.svg"
+      },
+      {
+        "code": "UAE",
+        "round": "18-abu-dhabi",
+        "layout": "yas-marina-1",
+        "declared_m": 5554,
+        "turns": 21,
+        "direction": "ANTI_CLOCKWISE",
+        "race_sha": "5516b41b5d968977c7435c67ae4958d34638a79e",
+        "svg_sha": "4a38d13926a6c44e493c5e0441d3e6a598d20de4",
+        "race_path": "src/data/seasons/2012/races/18-abu-dhabi/race.yml",
+        "svg_path": "src/assets/circuits/black/yas-marina-1.svg"
+      },
+      {
+        "code": "USA",
+        "round": "19-united-states",
+        "layout": "austin-1",
+        "declared_m": 5513,
+        "turns": 20,
+        "direction": "ANTI_CLOCKWISE",
+        "race_sha": "1b1fb277fef32bb7eada5fa43b3a8b851cf570e3",
+        "svg_sha": "9d75f3a8d480a4ee877f602ea0086ae9743d51d9",
+        "race_path": "src/data/seasons/2012/races/19-united-states/race.yml",
+        "svg_path": "src/assets/circuits/black/austin-1.svg"
+      },
+      {
+        "code": "BRA",
+        "round": "20-brazil",
+        "layout": "interlagos-2",
+        "declared_m": 4309,
+        "turns": 15,
+        "direction": "ANTI_CLOCKWISE",
+        "race_sha": "9c64f4031159ee918800b2225cc56a8099eb833c",
+        "svg_sha": "c41a2f513ded510d55ec01106d7aec85b8689bd5",
+        "race_path": "src/data/seasons/2012/races/20-brazil/race.yml",
+        "svg_path": "src/assets/circuits/black/interlagos-2.svg"
+      }
+    ]
+  }
+}
