@@ -5,6 +5,7 @@ const Adaptive = preload("res://scripts/experimental/race_adaptive_lines_032.gd"
 const Judgement = preload("res://scripts/experimental/race_driver_judgement_033.gd")
 const ManeuverChoice = preload("res://scripts/experimental/race_maneuver_choice_034.gd")
 const Defense035 = preload("res://scripts/experimental/race_defensive_intelligence_035.gd")
+const Abort036 = preload("res://scripts/experimental/race_safe_abort_036.gd")
 const PhysicalWake = preload("res://scripts/experimental/race_physical_wake_031.gd")
 const WakePower = preload("res://scripts/core/race_powertrain_070.gd")
 const WakeTyre = preload("res://scripts/core/race_tyre_grip_071.gd")
@@ -1250,6 +1251,48 @@ func choice_control_prediction(kind: String,clearance: float) -> Dictionary:
 		result[kind+"_witness"]={kind+"_overlap":true,"other_overlap":false,"completed":true,"sporting_ready":false}
 	return result
 
+func safe_abort_fixture() -> void:
+	check(Abort036.return_weight(0.0)==1.0 and Abort036.return_weight(40.0)==0.0 and absf(Abort036.return_weight(20.0)-0.5)<0.000000001,"abort quintic taper endpoints")
+	var points: Array[Vector2]=[]
+	var widths: Array=[]
+	var lap: float=0.0
+	for i in range(180):
+		var angle: float=TAU*float(i)/180.0
+		points.append(Vector2(cos(angle),sin(angle))*100.0)
+	for i in range(points.size()):
+		widths.append({"s":lap,"left":8.0,"right":8.0})
+		lap+=points[i].distance_to(points[(i+1)%points.size()])
+	var loop: Dictionary=M.station_loop(points,M.width_profile(lap,widths,"synthetic abort"))
+	var incumbent: Dictionary=M.lateral_candidate(loop,"center",0.0)
+	var start: float=lap-30.0
+	var active: Dictionary=M.offensive_candidate(loop,incumbent,lap,1)
+	var frozen: PackedByteArray=var_to_bytes([loop,incumbent,active])
+	var returning: Dictionary=Abort036.return_curve(loop,incumbent,active,start)
+	check(not returning.is_empty(),"return curve across lap seam")
+	if returning.is_empty(): return
+	var audit: Dictionary=M.evaluate_candidate_curve(loop,returning)
+	check(bool(audit.get("accepted",false)) and bool(audit.get("resolution_ready",false)),"return candidate geometric and physical audit")
+	var upstream: int=0
+	var tapered: int=0
+	for i in range(loop.stations_m.size()):
+		var distance: float=fposmod(float(loop.stations_m[i])-start,lap)
+		if distance>lap*0.5:
+			check(absf(float(returning.offsets_m[i])-float(active.offsets_m[i]))<0.000000001,"upstream knots retained")
+			if absf(float(active.offsets_m[i]))>0.001: upstream+=1
+		elif distance>=40.0:
+			check(absf(float(returning.offsets_m[i]))<0.000000001,"return knots on incumbent")
+			if absf(float(active.offsets_m[i]))>0.001: tapered+=1
+	check(upstream>0 and tapered>0,"nontrivial upstream and removed offsets")
+	var clock: Dictionary=M.timed_candidate(loop,incumbent,"dry")
+	check(not clock.is_empty(),"abort rear proof clock")
+	if clock.is_empty(): return
+	var rear: Dictionary=Abort036.rear_certificate(clock,clock,lap+25.0,lap,2.0)
+	check(bool(rear.get("certified",false)) and int(rear.get("intervals",0))==20,"positive continuous rear proof on actual clocks")
+	var overlap: Dictionary=Abort036.rear_certificate(clock,clock,lap+3.0,lap,2.0)
+	check(not bool(overlap.get("certified",true)),"overlap cannot be certified rear")
+	check(var_to_bytes([loop,incumbent,active])==frozen and var_to_bytes(returning)==var_to_bytes(Abort036.return_curve(loop,incumbent,active,start)),"abort return immutable deterministic")
+	print("METRIC_SAFE_ABORT_FIXTURE ",JSON.stringify({"rear_positive":rear.get("certified",false),"overlap_negative":not bool(overlap.get("certified",true)),"curve_audit":audit.get("accepted",false),"motion_authorized":false,"sporting_ready":false}))
+
 func defensive_intelligence_fixture() -> void:
 	var defender: Dictionary=judgement_car(2,0.95,true)
 	defender["defense_aggression"]=65.0
@@ -1757,6 +1800,11 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var defense_accepted: int=0
 	var defense_vetoes: int=0
 	var defense_unresolved: int=0
+	var abort_reports: Array=[]
+	var abort_attempts: int=0
+	var abort_certified: int=0
+	var abort_vetoes: int=0
+	var abort_unresolved: int=0
 	var response_reports: Array=[]
 	var response_attempts: int=0
 	var response_matched: int=0
@@ -1956,6 +2004,19 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 		check(not bool(defense_plan.get("motion_authorized",true)) and not bool(defense_plan.get("sporting_ready",true)) and bool(defense_plan.get("same_attacker",false)),"defense research only common attacker "+code)
 		check(var_to_bytes(response_history)==frozen_response,"defense history immutable "+code)
 		response_reports.append({"code":code,"plan":defense_plan})
+		# Synthetic committed inside pulse at target-30m, not an actual
+		# Stage34 selected attack (none completed there). Fixed context.
+		var abort_context: Dictionary=decision_plan.get("context",{})
+		check(not abort_context.is_empty(),"abort context from stage34 "+code)
+		var abort_side: int=1 if float(abort_context.get("supported_curvature_per_m",0.0))>0.0 else -1
+		var abort_plan: Dictionary=Abort036.plan(loop,incumbent,float(abort_context.get("target_station_m",INF)),abort_side,15.0,decision_condition)
+		abort_attempts+=1
+		match str(abort_plan.status):
+			"abort_certified": abort_certified+=1
+			"geometric_veto","continue_projected","not_behind","initial_mismatch","safety_veto","rear_not_certified","return_not_completed": abort_vetoes+=1
+			_: abort_unresolved+=1
+		check(not bool(abort_plan.motion_authorized) and not bool(abort_plan.sporting_ready) and bool(abort_plan.same_defender),"abort research only "+code)
+		abort_reports.append({"code":code,"plan":abort_plan})
 		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"adaptive matrix source immutable "+code)
 		# Fixed deterministic target: peak supported absolute curvature.
 		# No search for the easiest or widest region after seeing results.
@@ -2293,6 +2354,9 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	_emit_lateral_report("METRIC_SWITCHBACK_RESEARCH_REPORT",{"count":switch_reports.size(),"attempts":switch_attempts,"accepted":switch_accepted,"width_rejected":switch_vetoes,"unresolved":switch_unresolved,"predictions":switch_predictions,"interval_certified":switch_safe,"safety_vetoes":switch_safety_vetoes,"cross_behind_witnesses":switch_crossings,"completed_projected":switch_completed,"tracks":switch_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_PREDICTIVE_DUEL_REPORT",{"count":prediction_reports.size(),"attempts":prediction_attempts,"interval_certified":prediction_safe,"safety_vetoes":prediction_vetoes,"unresolved":prediction_unresolved,"projected_clearances":prediction_clearances,"tracks":prediction_reports,"approximate_arc_length_clock":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_DEFENSIVE_PAIR_REPORT",{"count":defense_reports.size(),"attempts":defense_attempts,"accepted":defense_accepted,"geometric_vetoes":defense_vetoes,"unresolved":defense_unresolved,"tracks":defense_reports,"same_station_only":true,"sporting_ready":false})
+	check(abort_reports.size()==count and abort_attempts==count,"complete abort matrix")
+	check(abort_unresolved==0 and abort_certified+abort_vetoes==abort_attempts,"abort complete accounting")
+	_emit_lateral_report("METRIC_SAFE_ABORT_REPORT",{"count":abort_reports.size(),"attempts":abort_attempts,"certified":abort_certified,"not_certified":abort_vetoes,"unresolved":abort_unresolved,"tracks":abort_reports,"sporting_ready":false})
 	check(response_reports.size()==count and response_attempts==count,"complete defense response matrix")
 	check(response_unresolved==0 and response_matched+response_vetoes==response_attempts and response_matched==response_improved+response_worsened+response_equal,"defense response complete accounting")
 	_emit_lateral_report("METRIC_DEFENSIVE_INTELLIGENCE_REPORT",{"count":response_reports.size(),"attempts":response_attempts,"matched":response_matched,"not_matched_or_vetoed":response_vetoes,"unresolved":response_unresolved,"improved":response_improved,"worsened":response_worsened,"equal":response_equal,"tracks":response_reports,"sporting_ready":false})
@@ -2375,6 +2439,7 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	safe_abort_fixture()
 	defensive_intelligence_fixture()
 	maneuver_choice_fixture()
 	individual_driver_fixture()
