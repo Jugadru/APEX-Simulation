@@ -1,6 +1,7 @@
 extends SceneTree
 const M = preload("res://scripts/experimental/race_metric_geometry.gd")
 const Opportunity = preload("res://scripts/experimental/race_opportunity_observer.gd")
+const Adaptive = preload("res://scripts/experimental/race_adaptive_lines_032.gd")
 const PhysicalWake = preload("res://scripts/experimental/race_physical_wake_031.gd")
 const WakePower = preload("res://scripts/core/race_powertrain_070.gd")
 const WakeTyre = preload("res://scripts/core/race_tyre_grip_071.gd")
@@ -1222,6 +1223,46 @@ func opportunity_row(result: Dictionary,id: int) -> Dictionary:
 		if int(row.car_id)==id: return row
 	return {}
 
+func adaptive_line_fixture() -> void:
+	var points: Array[Vector2]=[]
+	var wide: Array=[]
+	var narrow: Array=[]
+	var lap: float=0.0
+	for i in range(180):
+		var angle: float=TAU*float(i)/180.0
+		points.append(Vector2(cos(angle),sin(angle))*100.0)
+	for i in range(points.size()):
+		wide.append({"s":lap,"left":8.0,"right":8.0})
+		narrow.append({"s":lap,"left":3.0,"right":3.0})
+		lap+=points[i].distance_to(points[(i+1)%points.size()])
+	var loop: Dictionary=M.station_loop(points,M.width_profile(lap,wide,"synthetic wide"))
+	var blocked: Dictionary=M.station_loop(points,M.width_profile(lap,narrow,"synthetic narrow"))
+	var incumbent: Dictionary=M.lateral_candidate(loop,"center",0.0)
+	var frozen: PackedByteArray=var_to_bytes([loop,incumbent])
+	var slow: Dictionary=Adaptive.target_context(loop,lap-30.0,20.0)
+	var fast: Dictionary=Adaptive.target_context(loop,lap-30.0,60.0)
+	var moved: Dictionary=Adaptive.target_context(loop,lap+70.0,20.0)
+	check(not slow.is_empty() and not fast.is_empty() and not moved.is_empty(),"adaptive metric context")
+	if slow.is_empty() or fast.is_empty() or moved.is_empty(): return
+	check(absf(float(slow.target_distance_m)-60.0)<0.000001 and float(fast.reach_m)==180.0,"speed-dependent forward reach")
+	check(absf(float(moved.target_station_m)-float(slow.target_station_m)-100.0)<0.000001,"position-dependent target across seam")
+	check(float(fast.target_distance_m)>=60.0 and float(fast.target_distance_m)<=180.0,"target stays in forward support")
+	var observation: Dictionary={"opportunity":true,"sporting_ready":false,"center_gap_m":15.0,"closing_mps":2.0,"observed_speed_mps":20.0}
+	var proposal: Dictionary=Adaptive.plan(loop,incumbent,lap-30.0,observation,"dry")
+	check(bool(proposal.get("valid",false)) and not bool(proposal.get("motion_authorized",true)) and proposal.get("arms",[]).size()==2,"adaptive two audited sides, no motion")
+	for arm in proposal.get("arms",[]):
+		check(bool(arm.accepted) and bool(arm.resolution_ready),"wide adaptive positive control")
+	var veto: Dictionary=Adaptive.plan(blocked,incumbent,lap-30.0,observation,"wet")
+	check(veto.get("arms",[]).size()==2,"narrow adaptive two sides evaluated")
+	for arm in veto.get("arms",[]):
+		check(not bool(arm.accepted) and str(arm.reason)=="source_tube_width","narrow adaptive veto")
+	var absent: Dictionary=observation.duplicate()
+	absent["opportunity"]=false
+	check(Adaptive.plan(loop,incumbent,lap-30.0,absent,"dry").is_empty(),"no observed opportunity no adaptive proposal")
+	check(Adaptive.plan(loop,incumbent,lap-30.0,observation,"invalid").is_empty(),"invalid condition rejected")
+	check(var_to_bytes([loop,incumbent])==frozen,"adaptive immutable inputs")
+	check(var_to_bytes(proposal)==var_to_bytes(Adaptive.plan(loop,incumbent,lap-30.0,observation,"dry")),"adaptive deterministic")
+
 func physical_wake_fixture() -> void:
 	var car: Dictionary={"id":1,"longitudinal_069_mps":90.0,"tire":"Médio","wear":0.0,"pace":"Normal"}
 	var curve: Dictionary={"legacy_factor":1.0,"load":0.0,"mean":0.0,"ahead_load":0.0,"progress":0.0,"corners":[],"power_delivery_070":{"drs_active":false,"kers_power_kw":60.0}}
@@ -1578,6 +1619,12 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var defense_accepted: int=0
 	var defense_vetoes: int=0
 	var defense_unresolved: int=0
+	var adaptive_reports: Array=[]
+	var adaptive_attempts: int=0
+	var adaptive_accepted: int=0
+	var adaptive_vetoes: int=0
+	var adaptive_unresolved: int=0
+	var adaptive_usable_contexts: int=0
 	var attack_reports: Array=[]
 	var attack_attempts: int=0
 	var attack_accepted: int=0
@@ -1694,6 +1741,29 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 		check(not incumbent.is_empty(),"offensive incumbent reconstructed "+code)
 		if incumbent.is_empty(): continue
 		var frozen_incumbent: PackedByteArray=var_to_bytes(incumbent)
+		# Fixed predeclared inputs at two independent source stations.
+		# These observations are laboratory controls, not live race traces.
+		var adaptive_cases: Array=[]
+		for spec in [[0.17,35.0,"dry"],[0.63,65.0,"wet"]]:
+			var station: float=float(loop.length_m)*float(spec[0])
+			var observation: Dictionary={"opportunity":true,"sporting_ready":false,"center_gap_m":15.0,"closing_mps":2.0,"observed_speed_mps":float(spec[1])}
+			var plan: Dictionary=Adaptive.plan(loop,incumbent,station,observation,str(spec[2]))
+			check(bool(plan.get("valid",false)) and not bool(plan.get("motion_authorized",true)) and plan.get("arms",[]).size()==2,"adaptive complete context "+code)
+			var usable: int=0
+			for arm in plan.get("arms",[]):
+				adaptive_attempts+=1
+				if bool(arm.accepted):
+					adaptive_accepted+=1
+					if bool(arm.resolution_ready): usable+=1
+					else: adaptive_unresolved+=1
+				elif str(arm.reason) in ["source_tube_width","insufficient_projected_separation"]:
+					adaptive_vetoes+=1
+				else:
+					adaptive_unresolved+=1
+			if usable>0: adaptive_usable_contexts+=1
+			adaptive_cases.append(plan)
+		adaptive_reports.append({"code":code,"cases":adaptive_cases})
+		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"adaptive matrix source immutable "+code)
 		# Fixed deterministic target: peak supported absolute curvature.
 		# No search for the easiest or widest region after seeing results.
 		var target: float=0.0
@@ -2030,6 +2100,9 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	_emit_lateral_report("METRIC_SWITCHBACK_RESEARCH_REPORT",{"count":switch_reports.size(),"attempts":switch_attempts,"accepted":switch_accepted,"width_rejected":switch_vetoes,"unresolved":switch_unresolved,"predictions":switch_predictions,"interval_certified":switch_safe,"safety_vetoes":switch_safety_vetoes,"cross_behind_witnesses":switch_crossings,"completed_projected":switch_completed,"tracks":switch_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_PREDICTIVE_DUEL_REPORT",{"count":prediction_reports.size(),"attempts":prediction_attempts,"interval_certified":prediction_safe,"safety_vetoes":prediction_vetoes,"unresolved":prediction_unresolved,"projected_clearances":prediction_clearances,"tracks":prediction_reports,"approximate_arc_length_clock":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_DEFENSIVE_PAIR_REPORT",{"count":defense_reports.size(),"attempts":defense_attempts,"accepted":defense_accepted,"geometric_vetoes":defense_vetoes,"unresolved":defense_unresolved,"tracks":defense_reports,"same_station_only":true,"sporting_ready":false})
+	check(adaptive_reports.size()==count and adaptive_attempts==count*4,"complete adaptive matrix")
+	check(adaptive_unresolved==0 and adaptive_accepted+adaptive_vetoes==adaptive_attempts,"adaptive no unexplained results")
+	_emit_lateral_report("METRIC_ADAPTIVE_LINES_REPORT",{"count":adaptive_reports.size(),"attempts":adaptive_attempts,"accepted":adaptive_accepted,"geometric_vetoes":adaptive_vetoes,"unresolved":adaptive_unresolved,"usable_contexts":adaptive_usable_contexts,"tracks":adaptive_reports,"same_station_only":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_OFFENSIVE_CORRIDOR_REPORT",{"count":attack_reports.size(),"attempts":attack_attempts,"accepted":attack_accepted,"geometric_vetoes":attack_vetoes,"unresolved":attack_unresolved,"tracks":attack_reports,"same_station_only":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_EXIT_RESPONSE_REPORT",{"count":exit_reports.size(),"attempts":exit_attempts,"accepted":exit_accepted,"width_rejected":exit_width_rejected,"unresolved":exit_unresolved,"selected_dry":exit_selected_dry,"selected_reduced_grip":exit_selected_wet,"tracks":exit_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_PHASE_RESPONSE_REPORT",{"count":phase_reports.size(),"attempts":phase_attempts,"accepted":phase_accepted,"width_rejected":phase_width_rejected,"unresolved":phase_unresolved,"selected_dry":phase_selected_dry,"selected_reduced_grip":phase_selected_wet,"tracks":phase_reports,"sporting_ready":false})
@@ -2103,6 +2176,7 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	adaptive_line_fixture()
 	physical_wake_fixture()
 	dynamic_opportunity_fixture()
 	slipstream_fixture()
