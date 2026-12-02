@@ -2,6 +2,7 @@ extends SceneTree
 const M = preload("res://scripts/experimental/race_metric_geometry.gd")
 const Opportunity = preload("res://scripts/experimental/race_opportunity_observer.gd")
 const Adaptive = preload("res://scripts/experimental/race_adaptive_lines_032.gd")
+const Judgement = preload("res://scripts/experimental/race_driver_judgement_033.gd")
 const PhysicalWake = preload("res://scripts/experimental/race_physical_wake_031.gd")
 const WakePower = preload("res://scripts/core/race_powertrain_070.gd")
 const WakeTyre = preload("res://scripts/core/race_tyre_grip_071.gd")
@@ -1223,6 +1224,62 @@ func opportunity_row(result: Dictionary,id: int) -> Dictionary:
 		if int(row.car_id)==id: return row
 	return {}
 
+func judgement_car(id: int,progress: float,bold: bool) -> Dictionary:
+	return {"id":id,"progress":progress,"risk_tolerance":100.0 if bold else 0.0,"skill":100.0 if bold else 50.0,"spatial_awareness":100.0 if bold else 50.0,"wear":0.0,"driver_soul":{"version":"3.0","initiative":1.0 if bold else 0.0,"confidence":1.0 if bold else 0.0,"pressure":0.0 if bold else 1.0,"focus":1.0 if bold else 0.5}}
+
+func judgement_history(bold: bool,wet: float=0.0) -> Array:
+	var frames: Array=[]
+	for i in range(3):
+		var frame: Dictionary=opportunity_frame(30.0+float(i)*0.5,[judgement_car(1,0.90+float(i)*0.030,bold),judgement_car(2,0.917+float(i)*0.029,true)])
+		frame["weather"]={"wetness_factor":wet}
+		frames.append(frame)
+	return frames
+
+func judgement_row(result: Dictionary,id: int) -> Dictionary:
+	for row in result.get("judgements",[]):
+		if int(row.car_id)==id: return row
+	return {}
+
+func individual_driver_fixture() -> void:
+	var bold: Array=judgement_history(true)
+	var cautious: Array=judgement_history(false)
+	var frozen: PackedByteArray=var_to_bytes([bold,cautious])
+	var b: Dictionary=Judgement.assess(bold)
+	var c: Dictionary=Judgement.assess(cautious)
+	var br: Dictionary=judgement_row(b,1)
+	var cr: Dictionary=judgement_row(c,1)
+	check(bool(b.get("valid",false)) and bool(c.get("valid",false)) and bool(br.get("observed_opportunity",false)) and bool(cr.get("observed_opportunity",false)),"same observed opportunity for contrasting fictional profiles")
+	check(bool(br.get("planning_ready",false)) and not bool(cr.get("planning_ready",true)),"individual patience differentiates identical motion")
+	check(float(br.get("evidence_s",-1.0))==1.0 and float(cr.get("evidence_s",-1.0))==1.0,"same measured evidence despite different decisions")
+	check(not bool(b.get("motion_authorized",true)) and not bool(b.get("sporting_ready",true)),"driver judgement cannot authorize motion")
+	var wet: Dictionary=judgement_row(Judgement.assess(judgement_history(true,1.0)),1)
+	check(float(wet.policy.required_evidence_s)>float(br.policy.required_evidence_s) and float(wet.policy.required_closing_mps)>float(br.policy.required_closing_mps),"rain increases caution")
+	var stressed: Array=bold.duplicate(true)
+	stressed[-1].cars[0].driver_soul.pressure=1.0
+	stressed[-1].cars[0].driver_soul.confidence=0.0
+	var pressure: Dictionary=judgement_row(Judgement.assess(stressed),1)
+	check(float(pressure.policy.caution)>float(br.policy.caution),"existing emotion changes judgement without physics")
+	var worn: Array=bold.duplicate(true)
+	worn[-1].cars[0].wear=100.0
+	check(float(judgement_row(Judgement.assess(worn),1).policy.caution)>float(br.policy.caution),"wear increases judgement caution")
+	var close: Array=bold.duplicate(true)
+	close[-1].cars[1].progress=float(close[-1].cars[0].progress)+0.005
+	var veto: Dictionary=judgement_row(Judgement.assess(close),1)
+	check(str(veto.get("reason",""))=="observer_veto" and not bool(veto.get("planning_ready",true)),"maximum boldness cannot override proximity veto")
+	var changed: Array=bold.duplicate(true)
+	for frame in changed: frame.cars.append(judgement_car(3,float(frame.cars[1].progress)+0.01,true))
+	changed[-1].cars[2].progress=float(changed[-1].cars[0].progress)+0.010
+	var rival_veto: Dictionary=judgement_row(Judgement.assess(changed),1)
+	check(not bool(rival_veto.get("planning_ready",true)) and float(rival_veto.get("evidence_s",-1.0))==0.0,"rival switch clears evidence")
+	var invalid: Array=bold.duplicate(true)
+	invalid[-1].time=invalid[-2].time
+	check(not bool(Judgement.assess(invalid).get("valid",true)),"duplicate snapshot rejected")
+	var bad_traits: Array=bold.duplicate(true)
+	bad_traits[-1].cars[0].risk_tolerance=101.0
+	check(str(judgement_row(Judgement.assess(bad_traits),1).get("reason",""))=="invalid_driver_traits","out of range trait fails closed")
+	check(var_to_bytes([bold,cautious])==frozen and var_to_bytes(b)==var_to_bytes(Judgement.assess(bold)),"judgement deterministic immutable")
+	print("METRIC_INDIVIDUAL_DRIVER_FIXTURE ",JSON.stringify({"bold_ready":br.get("planning_ready",false),"cautious_ready":cr.get("planning_ready",true),"bold_policy":br.get("policy",{}),"cautious_policy":cr.get("policy",{}),"motion_authorized":false,"sporting_ready":false}))
+
 func adaptive_line_fixture() -> void:
 	var points: Array[Vector2]=[]
 	var wide: Array=[]
@@ -1371,6 +1428,19 @@ func dynamic_opportunity_fixture() -> void:
 	check(var_to_bytes(actual)==var_to_bytes(race.get_state_snapshot()) and race.rng.state==rng_state,"live observer preserves sporting snapshot and RNG")
 	check(var_to_bytes(live)==var_to_bytes(race.get_racecraft_opportunities(prior)),"live observer repeatable")
 	print("METRIC_DYNAMIC_OPPORTUNITY_FIXTURE ",JSON.stringify({"valid":live.get("valid",false),"observed_cars":live.get("observations",[]).size(),"motion_authorized":false,"sporting_ready":false}))
+	var judgement: Dictionary=race.get_racecraft_driver_judgements([prior])
+	check(bool(judgement.get("valid",false)) and judgement.get("judgements",[]).size()==live.get("observations",[]).size(),"live judgement covers every observed driver")
+	var distinct: Dictionary={}
+	var ready: int=0
+	for row in judgement.get("judgements",[]):
+		check(not row.policy.is_empty(),"live genuine driver profile")
+		if not row.policy.is_empty(): distinct[str(row.policy.caution)]=true
+		if bool(row.planning_ready): ready+=1
+		check(not bool(row.motion_authorized) and not bool(row.sporting_ready),"live judgement passive")
+	check(distinct.size()>1,"actual roster contains distinct judgement profiles")
+	check(var_to_bytes(actual)==var_to_bytes(race.get_state_snapshot()) and race.rng.state==rng_state,"live judgement preserves state and RNG")
+	check(var_to_bytes(judgement)==var_to_bytes(race.get_racecraft_driver_judgements([prior])),"live judgement repeatable")
+	print("METRIC_INDIVIDUAL_DRIVER_LIVE ",JSON.stringify({"observed":judgement.get("judgements",[]).size(),"distinct_policies":distinct.size(),"planning_ready":ready,"motion_authorized":false,"sporting_ready":false}))
 	# Raw RaceEngine callers intentionally have no longitudinal state.
 	# Keep the Stage 30 legacy fixture untouched; use a separate genuine
 	# 045 session for the physical comparison (not synthetic car fields).
@@ -2176,6 +2246,7 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	individual_driver_fixture()
 	adaptive_line_fixture()
 	physical_wake_fixture()
 	dynamic_opportunity_fixture()

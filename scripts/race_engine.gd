@@ -504,6 +504,14 @@ func get_racecraft_wake_comparison(car_id: int,clean_pace_s: float,dt: float=0.2
 	var effect: Dictionary=wake_model.choose(car,eligible,float(space_profile.length),lap_km,float(line.load),float(preview.load),wet,true)
 	return model.compare(car,curve,clean_pace_s,lap_km*1000.0,dt,frame.weather,effect)
 
+# Explicit read-only judgement query, no call from step or replay.
+# The caller retains prior consecutive snapshots from this session.
+func get_racecraft_driver_judgements(previous_snapshots: Array) -> Dictionary:
+	var model=preload("res://scripts/experimental/race_driver_judgement_033.gd")
+	var frames: Array=previous_snapshots.duplicate()
+	frames.append(get_state_snapshot())
+	return model.assess(frames)
+
 func get_sorted() -> Array:
 	var order := cars.duplicate()
 	if finished:

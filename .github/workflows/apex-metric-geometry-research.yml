@@ -7,6 +7,7 @@ on:
       - 'scripts/experimental/race_opportunity_observer.gd'
       - 'scripts/experimental/race_physical_wake_031.gd'
       - 'scripts/experimental/race_adaptive_lines_032.gd'
+      - 'scripts/experimental/race_driver_judgement_033.gd'
       - 'scripts/race_engine.gd'
       - 'tests/metric_geometry_research_test.gd'
       - 'data/research/metric_source_manifest.json'
@@ -267,6 +268,9 @@ jobs:
               assert wake[key] == outside[key], ("wake changed baseline",key)
           for key,value in {"accepted":9,"geometric_vetoes":6,"predictions":36,"interval_certified":12,"safety_vetoes":24,"wake_opportunities":2,"sampled_exposure_predictions":1,"baseline_projected_clearances":0,"completed_due_to_wake":0,"unresolved":0}.items():
               assert wake[key] == value, ("stage 29 regression",key)
+          adaptive = combined["METRIC_ADAPTIVE_LINES_REPORT"]
+          for key,value in {"accepted":45,"attempts":60,"geometric_vetoes":15,"unresolved":0,"usable_contexts":27}.items():
+              assert adaptive[key] == value, ("stage 32 regression",key)
           print("METRIC_RESEARCH_SHARD_SUMMARY", json.dumps({"tracks": expected, "elapsed_ms": timings, "base_pass": True, "all_shards_pass": True}))
           print("METRIC_GEOMETRY_RESEARCH_PASS")
           PY
