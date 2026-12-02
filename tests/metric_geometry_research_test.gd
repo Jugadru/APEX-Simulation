@@ -1,6 +1,10 @@
 extends SceneTree
 const M = preload("res://scripts/experimental/race_metric_geometry.gd")
 const Opportunity = preload("res://scripts/experimental/race_opportunity_observer.gd")
+const PhysicalWake = preload("res://scripts/experimental/race_physical_wake_031.gd")
+const WakePower = preload("res://scripts/core/race_powertrain_070.gd")
+const WakeTyre = preload("res://scripts/core/race_tyre_grip_071.gd")
+const WakeLong = preload("res://scripts/core/race_longitudinal_069.gd")
 const RaceEngine = preload("res://scripts/race_engine.gd")
 var failures: Array[String]=[]
 func _initialize() -> void: call_deferred("run")
@@ -1216,6 +1220,43 @@ func opportunity_row(result: Dictionary,id: int) -> Dictionary:
 		if int(row.car_id)==id: return row
 	return {}
 
+func physical_wake_fixture() -> void:
+	var car: Dictionary={"id":1,"longitudinal_069_mps":80.0,"tire":"Médio","wear":0.0,"pace":"Normal"}
+	var curve: Dictionary={"legacy_factor":1.0,"load":0.0,"mean":0.0,"ahead_load":0.0,"progress":0.0,"corners":[],"power_delivery_070":{"drs_active":false,"kers_power_kw":60.0}}
+	var weather: Dictionary={"grip_factor":1.0,"wetness_factor":0.0}
+	var tow: Dictionary={"source_id":2,"tow_fraction":0.014,"dirty_fraction":0.0}
+	var frozen: PackedByteArray=var_to_bytes([car,curve,weather,tow])
+	var result: Dictionary=PhysicalWake.compare(car,curve,50.0,5000.0,0.2,weather,tow)
+	check(bool(result.get("valid",false)),"physical wake valid force proposal")
+	if result.is_empty(): return
+	check(absf(float(result.drag_saved_n)-0.08*float(result.clean[WakePower.KEY].aero_drag_n))<0.000001,"tow reduces drag by existing physical coefficient")
+	check(absf(float(result.downforce_lost_n))<0.000001,"pure tow no downforce change")
+	check(float(result.delta_speed_mps)>0.0 and float(result.delta_distance_m)>0.0,"power-limited straight gains through force proposal")
+	check(float(result.clean[WakePower.KEY].kers_allocated_kw)==0.0 and float(result.wake[WakePower.KEY].kers_allocated_kw)==0.0,"no experimental KERS debit or offer")
+	check(not bool(result.legacy_pace_adjustment_applied) and not bool(result.motion_authorized),"no double-counted pace or sporting motion")
+	check(var_to_bytes([car,curve,weather,tow])==frozen and var_to_bytes(result)==var_to_bytes(PhysicalWake.compare(car,curve,50.0,5000.0,0.2,weather,tow)),"force comparison deterministic immutable")
+	var clean: Dictionary=PhysicalWake.compare(car,curve,50.0,5000.0,0.2,weather,{"source_id":-1})
+	check(bool(clean.get("valid",false)) and clean.get("clean",{})==clean.get("wake",{}),"zero wake exact proposal equivalence")
+	var dirty_car: Dictionary=car.duplicate(true)
+	dirty_car[WakeLong.KEY]=55.0
+	var corner: Dictionary=curve.duplicate(true)
+	corner["load"]=0.5
+	corner["ahead_load"]=0.5
+	corner["mean"]=0.5
+	var dirty: Dictionary=PhysicalWake.compare(dirty_car,corner,80.0,5000.0,0.2,weather,{"source_id":2,"tow_fraction":0.0,"dirty_fraction":0.020})
+	check(bool(dirty.get("valid",false)),"dirty air force proposal")
+	if not dirty.is_empty():
+		check(absf(float(dirty.downforce_lost_n)-0.12*float(dirty.clean[WakeTyre.KEY].downforce_n))<0.000001,"dirty air reduces downforce by existing physical coefficient")
+		check(float(dirty.wake[WakeTyre.KEY].lateral_capacity_mps2)<float(dirty.clean[WakeTyre.KEY].lateral_capacity_mps2),"dirty air reduces lateral grip")
+		check(absf(float(dirty.drag_saved_n))<0.000001,"pure dirty air no drag reward")
+	var drs_curve: Dictionary=curve.duplicate(true)
+	drs_curve.power_delivery_070.drs_active=true
+	var drs: Dictionary=PhysicalWake.compare(car,drs_curve,50.0,5000.0,0.2,weather,tow)
+	check(bool(drs.get("valid",false)) and absf(float(drs.clean[WakePower.KEY].aero_drag_n)-0.85*float(result.clean[WakePower.KEY].aero_drag_n))<0.000001 and absf(float(drs.drag_saved_n)-0.08*float(drs.clean[WakePower.KEY].aero_drag_n))<0.000001,"DRS held equal, multiplicative drag factors")
+	check(PhysicalWake.compare(car,curve,50.0,5000.0,0.2,weather,{"source_id":1,"tow_fraction":0.014}).is_empty(),"self wake rejected")
+	check(PhysicalWake.compare(car,curve,50.0,5000.0,0.2,weather,{"source_id":2,"tow_fraction":0.02}).is_empty(),"unbounded tow rejected")
+	print("METRIC_PHYSICAL_WAKE_FIXTURE ",JSON.stringify({"drag_saved_n":result.drag_saved_n,"delta_speed_mps":result.delta_speed_mps,"delta_distance_m":result.delta_distance_m,"dirty_downforce_lost_n":dirty.get("downforce_lost_n",-1.0),"motion_authorized":false,"sporting_ready":false}))
+
 func dynamic_opportunity_fixture() -> void:
 	# Real observed relative motion, not a commanded pace advantage.
 	var previous: Dictionary=opportunity_frame(30.0,[{"id":1,"progress":0.95},{"id":2,"progress":0.98}])
@@ -1271,6 +1312,20 @@ func dynamic_opportunity_fixture() -> void:
 	check(var_to_bytes(actual)==var_to_bytes(race.get_state_snapshot()) and race.rng.state==rng_state,"live observer preserves sporting snapshot and RNG")
 	check(var_to_bytes(live)==var_to_bytes(race.get_racecraft_opportunities(prior)),"live observer repeatable")
 	print("METRIC_DYNAMIC_OPPORTUNITY_FIXTURE ",JSON.stringify({"valid":live.get("valid",false),"observed_cars":live.get("observations",[]).size(),"motion_authorized":false,"sporting_ready":false}))
+	# Exercise the force-coupled read-only API on actual frozen car states.
+	var compared: int=0
+	var sources: int=0
+	for candidate in actual.cars:
+		if not candidate.has(WakeLong.KEY): continue
+		var comparison: Dictionary=race.get_racecraft_wake_comparison(int(candidate.id),float(track.base_lap))
+		if not bool(comparison.get("valid",false)): continue
+		compared+=1
+		if int(comparison.source_id)>=0: sources+=1
+		check(not bool(comparison.motion_authorized) and not bool(comparison.legacy_pace_adjustment_applied),"live physical wake remains proposal only")
+		check(var_to_bytes(comparison)==var_to_bytes(race.get_racecraft_wake_comparison(int(candidate.id),float(track.base_lap))),"live wake repeatable")
+	check(compared>0,"live physical wake compares actual running cars")
+	check(var_to_bytes(actual)==var_to_bytes(race.get_state_snapshot()) and race.rng.state==rng_state,"live physical wake preserves state and RNG")
+	print("METRIC_PHYSICAL_WAKE_LIVE ",JSON.stringify({"compared":compared,"selected_sources":sources,"motion_authorized":false,"sporting_ready":false}))
 
 func slipstream_fixture() -> void:
 	var defender: Dictionary={"x":18.0,"y":0.0,"tx":1.0,"ty":0.0,"speed_mps":60.0}
@@ -2015,6 +2070,7 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	physical_wake_fixture()
 	dynamic_opportunity_fixture()
 	slipstream_fixture()
 	cutback_fixture()

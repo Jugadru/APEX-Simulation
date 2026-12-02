@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/experimental/race_metric_geometry.gd'
       - 'scripts/experimental/race_opportunity_observer.gd'
+      - 'scripts/experimental/race_physical_wake_031.gd'
       - 'scripts/race_engine.gd'
       - 'tests/metric_geometry_research_test.gd'
       - 'data/research/metric_source_manifest.json'
