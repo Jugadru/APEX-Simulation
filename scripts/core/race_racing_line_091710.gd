@@ -5,16 +5,12 @@ const SAMPLES := 256
 const START_SECONDS := 24.0
 
 const Catalog047 = preload("res://scripts/core/race_geometry_catalog_047.gd")
-# Explicit test-process opt-in only. Existing sessions and archived replays
-# keep the original builder until a revision-aware migration is validated.
-static var experimental_catalog_enabled: bool = false
+# Canonical geometry is explicitly selected by the owning replay session.
+# The default builder is unchanged for legacy and custom tracks.
+static func build_catalog_047(track: Dictionary) -> Dictionary:
+	return Catalog047.load_profile(track)
 
 static func build(track: Dictionary) -> Dictionary:
-	if experimental_catalog_enabled:
-		var exact: Dictionary = Catalog047.load_profile(track)
-		if exact.is_empty():
-			push_error("APEX geometry experiment: unknown or invalid profile")
-		return exact
 	var route: Array[Vector2] = Space.route_points(track)
 	if route.is_empty(): return {}
 	var distances: Array[float]=[]

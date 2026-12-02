@@ -101,7 +101,7 @@ func post_draw() -> void:
 
 func run() -> void:
 	var season: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
-	if Line047.experimental_catalog_enabled or not season is Dictionary or season.tracks.size()!=20:
+	if not season is Dictionary or season.tracks.size()!=20:
 		fail("experiment default or season")
 		return
 	for track in season.tracks:
@@ -119,7 +119,6 @@ func run() -> void:
 		if not Catalog047.load_profile(modified).is_empty():
 			fail("changed geometry accepted")
 			return
-	Line047.experimental_catalog_enabled=true
 	var mode := "headless"
 	var render_smoke := mode == "render_smoke"
 	var smoke := mode == "smoke" or render_smoke
@@ -156,6 +155,15 @@ func run() -> void:
 	host._change_speed(5)
 	host._change_visual_setting(2)
 	var session = host.replay_session
+	var legacy_initial: Dictionary=session.checkpoint()
+	var legacy_profile: String=Codec.digest(host.race.racing_line_profile)
+	if not session.enable_catalog_geometry_047() or session.enable_catalog_geometry_047():
+		fail("session geometry opt-in")
+		return
+	var native_restored=Codec.restore(legacy_initial.state)
+	if native_restored==null or Codec.digest(native_restored.racing_line_profile)!=legacy_profile:
+		fail("legacy default profile changed")
+		return
 	var player: Array = host.race.player_cars()
 	var compound: String = host.race.available_pit_compounds()[0]
 	for car in player:
@@ -229,6 +237,46 @@ func run() -> void:
 			if anchors != [0,300,600]:
 				fail("candidate checkpoints")
 				return
+			var archive: Dictionary=session.export_data()
+			if archive.get("format")!=session.GEOMETRY_ARCHIVE_FORMAT_047 or archive.get("geometry_profile_sha256")!="19973693316d3a3f131efcb3ca57cd46ec6b68d9dfb616a3245572c45c969429":
+				fail("canonical archive identity")
+				return
+			var corrupt: Dictionary=archive.duplicate(true)
+			corrupt.geometry_profile_sha256="0".repeat(64)
+			if session.get_script().new().load_data(corrupt):
+				fail("incorrect profile accepted")
+				return
+			corrupt=archive.duplicate(true)
+			corrupt.erase("geometry_profile_sha256")
+			if session.get_script().new().load_data(corrupt):
+				fail("missing profile accepted")
+				return
+			corrupt=archive.duplicate(true)
+			corrupt.format="APEX_REPLAY_0660"
+			if session.get_script().new().load_data(corrupt):
+				fail("ambiguous legacy archive accepted")
+				return
+			var legacy_session=session.get_script().new()
+			legacy_session.attach(Codec.restore(legacy_initial.state))
+			if legacy_session.export_data().get("format")!="APEX_REPLAY_0660" or legacy_session.export_data().has("geometry_profile_sha256"):
+				fail("legacy schema changed")
+				return
+			legacy_session.commands=session.commands.duplicate(true)
+			for i in range(144):
+				if not legacy_session.step_tick():
+					fail("legacy tick")
+					return
+			var legacy_archive: Dictionary=legacy_session.export_data()
+			var mixed=session.get_script().new()
+			if not mixed.load_data(archive) or not mixed.seek(121):
+				fail("mixed canonical first")
+				return
+			if not mixed.load_data(legacy_archive) or not mixed.seek(144) or Codec.digest(mixed.race.racing_line_profile)!=legacy_profile or Codec.sporting_hash(mixed.race,mixed.policy)!=legacy_session.hashes[-1]:
+				fail("mixed legacy seek")
+				return
+			if not mixed.load_live_session(session) or not mixed.seek(601) or Codec.digest(mixed.race.racing_line_profile)!=archive.geometry_profile_sha256:
+				fail("mixed canonical fork")
+				return
 			var path := "user://sporting_geometry_catalog_047_test.replay"
 			if FileAccess.file_exists(path) or not session.save_file(path):
 				fail("candidate replay save")
@@ -241,7 +289,7 @@ func run() -> void:
 				if not replay.seek(target) or replay.tick!=target or Codec.sporting_hash(replay.race,replay.policy)!=session.hashes[target-1] or Codec.digest(replay.race.racing_line_profile)!="19973693316d3a3f131efcb3ca57cd46ec6b68d9dfb616a3245572c45c969429":
 					fail("candidate replay seek "+str(target))
 					return
-			print("SPORTING_GEOMETRY_047_PASS ",JSON.stringify({"profiles":20,"official_prefix":144,"ticks":session.tick,"checkpoints":anchors,"seeks":6,"experimental_only":true}))
+			print("SPORTING_GEOMETRY_047_PASS ",JSON.stringify({"profiles":20,"official_prefix":144,"ticks":session.tick,"checkpoints":anchors,"seeks":6,"experimental_only":true,"mixed_session_restore":true,"negative_archive_controls":3}))
 			quit(0)
 			return
 		if smoke:
