@@ -9,6 +9,7 @@ on:
       - 'scripts/experimental/race_adaptive_lines_032.gd'
       - 'scripts/experimental/race_driver_judgement_033.gd'
       - 'scripts/experimental/race_maneuver_choice_034.gd'
+      - 'scripts/experimental/race_defensive_intelligence_035.gd'
       - 'scripts/race_engine.gd'
       - 'tests/metric_geometry_research_test.gd'
       - 'data/research/metric_source_manifest.json'
@@ -104,6 +105,7 @@ jobs:
               "METRIC_OFFENSIVE_CORRIDOR_REPORT": (2, "accepted", "geometric_vetoes"),
               "METRIC_ADAPTIVE_LINES_REPORT": (4, "accepted", "geometric_vetoes"),
               "METRIC_MANEUVER_CHOICE_REPORT": (3, "completed", "not_selected_or_vetoed"),
+              "METRIC_DEFENSIVE_INTELLIGENCE_REPORT": (1, "matched", "not_matched_or_vetoed"),
               "METRIC_DEFENSIVE_PAIR_REPORT": (3, "accepted", "geometric_vetoes"),
               "METRIC_PREDICTIVE_DUEL_REPORT": (None, "interval_certified", "safety_vetoes"),
               "METRIC_SWITCHBACK_RESEARCH_REPORT": (1, "accepted", "width_rejected"),
@@ -205,6 +207,19 @@ jobs:
                                   assert p["slipstream"]["completed_due_to_wake"] is False
                               else:
                                   assert "slipstream" not in p
+                  if name == "METRIC_DEFENSIVE_INTELLIGENCE_REPORT":
+                      plans = [t["plan"] for t in report["tracks"]]
+                      assert all(p["same_attacker"] is True and p["motion_authorized"] is False and p["sporting_ready"] is False for p in plans)
+                      assert report["matched"] == report["improved"] + report["worsened"] + report["equal"]
+                      for p in plans:
+                          if p["status"].startswith("matched_"):
+                              assert p["baseline"]["accepted"] is True and p["response"]["accepted"] is True
+                              assert p["baseline"]["minimum_margin_lower_m"] > 0 and p["response"]["minimum_margin_lower_m"] > 0
+                              assert abs(p["baseline"]["initial_relative_m"] - p["response"]["initial_relative_m"]) < 1e-6
+                              assert abs(p["defender_gain_m"] - (p["baseline"]["final_relative_m"] - p["response"]["final_relative_m"])) < 1e-6
+                              assert p["recommend_early_defense"] == (p["defender_gain_m"] > 1e-6)
+                          else:
+                              assert not p.get("recommend_early_defense", False)
                   if name == "METRIC_MANEUVER_CHOICE_REPORT":
                       plans = [t["plan"] for t in report["tracks"]]
                       assert all(p["common_defender"] is True and p["metric_only"] is True for p in plans)
@@ -281,6 +296,14 @@ jobs:
               assert wake[key] == outside[key], ("wake changed baseline",key)
           for key,value in {"accepted":9,"geometric_vetoes":6,"predictions":36,"interval_certified":12,"safety_vetoes":24,"wake_opportunities":2,"sampled_exposure_predictions":1,"baseline_projected_clearances":0,"completed_due_to_wake":0,"unresolved":0}.items():
               assert wake[key] == value, ("stage 29 regression",key)
+          choice = combined["METRIC_MANEUVER_CHOICE_REPORT"]
+          for key,value in {"attempts":45,"completed":0,"selected":0,"unresolved":0,"not_selected_or_vetoed":45}.items():
+              assert choice[key] == value, ("stage 34 regression",key)
+          statuses = {}
+          for track in choice["tracks"]:
+              for arm in track["plan"]["arms"]:
+                  statuses[arm["status"]] = statuses.get(arm["status"],0) + 1
+          assert statuses == {"initial_mismatch":23,"safe_no_completion":15,"geometric_veto":7}
           adaptive = combined["METRIC_ADAPTIVE_LINES_REPORT"]
           for key,value in {"accepted":45,"attempts":60,"geometric_vetoes":15,"unresolved":0,"usable_contexts":27}.items():
               assert adaptive[key] == value, ("stage 32 regression",key)

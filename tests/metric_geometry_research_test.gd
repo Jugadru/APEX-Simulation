@@ -4,6 +4,7 @@ const Opportunity = preload("res://scripts/experimental/race_opportunity_observe
 const Adaptive = preload("res://scripts/experimental/race_adaptive_lines_032.gd")
 const Judgement = preload("res://scripts/experimental/race_driver_judgement_033.gd")
 const ManeuverChoice = preload("res://scripts/experimental/race_maneuver_choice_034.gd")
+const Defense035 = preload("res://scripts/experimental/race_defensive_intelligence_035.gd")
 const PhysicalWake = preload("res://scripts/experimental/race_physical_wake_031.gd")
 const WakePower = preload("res://scripts/core/race_powertrain_070.gd")
 const WakeTyre = preload("res://scripts/core/race_tyre_grip_071.gd")
@@ -1249,6 +1250,31 @@ func choice_control_prediction(kind: String,clearance: float) -> Dictionary:
 		result[kind+"_witness"]={kind+"_overlap":true,"other_overlap":false,"completed":true,"sporting_ready":false}
 	return result
 
+func defensive_intelligence_fixture() -> void:
+	var defender: Dictionary=judgement_car(2,0.95,true)
+	defender["defense_aggression"]=65.0
+	var dry: Dictionary={"wetness_factor":0.0}
+	var wet: Dictionary={"wetness_factor":1.0}
+	var frozen: PackedByteArray=var_to_bytes([defender,dry,wet])
+	var early: Dictionary=Defense035.policy(defender,15.0,dry,1)
+	check(bool(early.propose),"early defensive policy positive")
+	check(not bool(Defense035.policy(defender,11.5,dry,1).propose),"late defense prohibited at boundary")
+	check(not bool(Defense035.policy(defender,36.0,dry,1).propose),"early defense distance bounded")
+	var prior: Dictionary={"move_committed":true,"defender_id":2,"attacker_id":1}
+	check(str(Defense035.policy(defender,15.0,dry,1,prior).reason)=="hold_established_line","no second defensive move")
+	check(str(Defense035.policy(defender,15.0,dry,3,prior).reason)=="hold_established_line","rival change cannot reset move allowance")
+	var worn: Dictionary=defender.duplicate(true)
+	worn.wear=100.0
+	worn.spatial_awareness=60.0
+	check(bool(Defense035.policy(worn,15.0,dry,1).propose) and not bool(Defense035.policy(worn,15.0,wet,1).propose),"existing low grip caution veto")
+	var passive: Dictionary=defender.duplicate(true)
+	passive.defense_aggression=40.0
+	check(not bool(Defense035.policy(passive,15.0,dry,1).propose),"driver-specific defensive reluctance")
+	check(not bool(Defense035.policy(defender,15.0,dry,2).propose),"self defense rejected")
+	check(not bool(early.motion_authorized) and not bool(early.sporting_ready),"defense policy cannot authorize motion")
+	check(var_to_bytes([defender,dry,wet])==frozen and early==Defense035.policy(defender,15.0,dry,1),"defense policy deterministic immutable")
+	print("METRIC_DEFENSIVE_INTELLIGENCE_FIXTURE ",JSON.stringify({"early_proposed":early.propose,"late_proposed":false,"motion_authorized":false,"sporting_ready":false}))
+
 func maneuver_choice_fixture() -> void:
 	# Scripted unit controls for the reducer, NOT observed overtakes.
 	var arms: Array=[]
@@ -1731,6 +1757,14 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var defense_accepted: int=0
 	var defense_vetoes: int=0
 	var defense_unresolved: int=0
+	var response_reports: Array=[]
+	var response_attempts: int=0
+	var response_matched: int=0
+	var response_vetoes: int=0
+	var response_unresolved: int=0
+	var response_improved: int=0
+	var response_worsened: int=0
+	var response_equal: int=0
 	var choice_reports: Array=[]
 	var choice_attempts: int=0
 	var choice_completed: int=0
@@ -1899,6 +1933,29 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 		if str(decision_plan.get("decision",{}).get("choice","wait"))!="wait": choice_selected+=1
 		check(not bool(decision_plan.get("decision",{}).get("motion_authorized",true)),"no sporting decision "+code)
 		choice_reports.append({"code":code,"plan":decision_plan})
+		# Same predeclared Stage34 laboratory contexts, fixed defender
+		# profile. Do not pick new stations after seeing initial mismatch.
+		var response_history: Array=decision_history.duplicate(true)
+		for history_item in response_history:
+			history_item.cars[1]["defense_aggression"]=65.0
+		var frozen_response: PackedByteArray=var_to_bytes(response_history)
+		var defense_plan: Dictionary=Defense035.plan(loop,incumbent,decision_station,response_history[-2],response_history[-1],1,decision_condition)
+		response_attempts+=1
+		match str(defense_plan.get("status","unresolved")):
+			"matched_improved":
+				response_matched+=1
+				response_improved+=1
+			"matched_worsened":
+				response_matched+=1
+				response_worsened+=1
+			"matched_equal":
+				response_matched+=1
+				response_equal+=1
+			"geometric_veto","initial_mismatch","safety_veto","baseline_veto","hold_line","no_observed_threat": response_vetoes+=1
+			_: response_unresolved+=1
+		check(not bool(defense_plan.get("motion_authorized",true)) and not bool(defense_plan.get("sporting_ready",true)) and bool(defense_plan.get("same_attacker",false)),"defense research only common attacker "+code)
+		check(var_to_bytes(response_history)==frozen_response,"defense history immutable "+code)
+		response_reports.append({"code":code,"plan":defense_plan})
 		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"adaptive matrix source immutable "+code)
 		# Fixed deterministic target: peak supported absolute curvature.
 		# No search for the easiest or widest region after seeing results.
@@ -2236,6 +2293,9 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	_emit_lateral_report("METRIC_SWITCHBACK_RESEARCH_REPORT",{"count":switch_reports.size(),"attempts":switch_attempts,"accepted":switch_accepted,"width_rejected":switch_vetoes,"unresolved":switch_unresolved,"predictions":switch_predictions,"interval_certified":switch_safe,"safety_vetoes":switch_safety_vetoes,"cross_behind_witnesses":switch_crossings,"completed_projected":switch_completed,"tracks":switch_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_PREDICTIVE_DUEL_REPORT",{"count":prediction_reports.size(),"attempts":prediction_attempts,"interval_certified":prediction_safe,"safety_vetoes":prediction_vetoes,"unresolved":prediction_unresolved,"projected_clearances":prediction_clearances,"tracks":prediction_reports,"approximate_arc_length_clock":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_DEFENSIVE_PAIR_REPORT",{"count":defense_reports.size(),"attempts":defense_attempts,"accepted":defense_accepted,"geometric_vetoes":defense_vetoes,"unresolved":defense_unresolved,"tracks":defense_reports,"same_station_only":true,"sporting_ready":false})
+	check(response_reports.size()==count and response_attempts==count,"complete defense response matrix")
+	check(response_unresolved==0 and response_matched+response_vetoes==response_attempts and response_matched==response_improved+response_worsened+response_equal,"defense response complete accounting")
+	_emit_lateral_report("METRIC_DEFENSIVE_INTELLIGENCE_REPORT",{"count":response_reports.size(),"attempts":response_attempts,"matched":response_matched,"not_matched_or_vetoed":response_vetoes,"unresolved":response_unresolved,"improved":response_improved,"worsened":response_worsened,"equal":response_equal,"tracks":response_reports,"sporting_ready":false})
 	check(choice_reports.size()==count and choice_attempts==count*3,"complete maneuver choice matrix")
 	check(choice_unresolved==0 and choice_completed+choice_vetoes==choice_attempts,"maneuver choice no unexplained results")
 	_emit_lateral_report("METRIC_MANEUVER_CHOICE_REPORT",{"count":choice_reports.size(),"attempts":choice_attempts,"completed":choice_completed,"not_selected_or_vetoed":choice_vetoes,"unresolved":choice_unresolved,"selected":choice_selected,"tracks":choice_reports,"sporting_ready":false})
@@ -2315,6 +2375,7 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	defensive_intelligence_fixture()
 	maneuver_choice_fixture()
 	individual_driver_fixture()
 	adaptive_line_fixture()
