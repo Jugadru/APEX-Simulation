@@ -1661,8 +1661,12 @@ static func switchback_witness(events: Array, projected_clearance: bool) -> Dict
 	return {"cross_behind":stage>=2,"exit_overlap":stage>=3,"crossing_witness_s":crossing,"overlap_witness_s":overlap,"completed":stage>=3 and projected_clearance,"sporting_ready":false}
 
 static func switchback_prediction(defender: Dictionary, attacker: Dictionary, target: float, inside_side: int, gap_m: float, horizon_s: float=8.0) -> Dictionary:
-	if not inside_side in [-1,1] or not is_finite(target) or not is_finite(gap_m) or gap_m<5.5: return {}
-	var ds: float=target-60.0
+	return switchback_prediction_at(defender,attacker,target,inside_side,target-60.0,gap_m,horizon_s)
+
+# Stage 34: identical witness/certification with explicit shared start.
+static func switchback_prediction_at(defender: Dictionary, attacker: Dictionary, target: float, inside_side: int, defender_station: float, gap_m: float, horizon_s: float=8.0) -> Dictionary:
+	if not inside_side in [-1,1] or not is_finite(target) or not is_finite(defender_station) or not is_finite(gap_m) or gap_m<5.5: return {}
+	var ds: float=defender_station
 	var ats: float=ds-gap_m
 	var result: Dictionary=predictive_duel(defender,attacker,ds,ats,horizon_s)
 	if not bool(result.get("accepted",false)): return result

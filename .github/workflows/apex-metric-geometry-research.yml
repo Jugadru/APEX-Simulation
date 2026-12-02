@@ -8,6 +8,7 @@ on:
       - 'scripts/experimental/race_physical_wake_031.gd'
       - 'scripts/experimental/race_adaptive_lines_032.gd'
       - 'scripts/experimental/race_driver_judgement_033.gd'
+      - 'scripts/experimental/race_maneuver_choice_034.gd'
       - 'scripts/race_engine.gd'
       - 'tests/metric_geometry_research_test.gd'
       - 'data/research/metric_source_manifest.json'
@@ -102,6 +103,7 @@ jobs:
               "METRIC_EXIT_RESPONSE_REPORT": (2, "accepted", "width_rejected"),
               "METRIC_OFFENSIVE_CORRIDOR_REPORT": (2, "accepted", "geometric_vetoes"),
               "METRIC_ADAPTIVE_LINES_REPORT": (4, "accepted", "geometric_vetoes"),
+              "METRIC_MANEUVER_CHOICE_REPORT": (3, "completed", "not_selected_or_vetoed"),
               "METRIC_DEFENSIVE_PAIR_REPORT": (3, "accepted", "geometric_vetoes"),
               "METRIC_PREDICTIVE_DUEL_REPORT": (None, "interval_certified", "safety_vetoes"),
               "METRIC_SWITCHBACK_RESEARCH_REPORT": (1, "accepted", "width_rejected"),
@@ -203,6 +205,17 @@ jobs:
                                   assert p["slipstream"]["completed_due_to_wake"] is False
                               else:
                                   assert "slipstream" not in p
+                  if name == "METRIC_MANEUVER_CHOICE_REPORT":
+                      plans = [t["plan"] for t in report["tracks"]]
+                      assert all(p["common_defender"] is True and p["metric_only"] is True for p in plans)
+                      assert all(p["decision"]["motion_authorized"] is False and p["sporting_ready"] is False for p in plans)
+                      assert all([a["kind"] for a in p["arms"]] == ["inside","outside","switchback"] for p in plans)
+                      assert all(a["status"] in ("completed","geometric_veto","initial_mismatch","safety_veto","safe_no_completion") for p in plans for a in p["arms"])
+                      assert sum(a["status"] == "completed" for p in plans for a in p["arms"]) == report["completed"]
+                      assert sum(p["decision"]["choice"] != "wait" for p in plans) == report["selected"]
+                      for p in plans:
+                          if p["decision"]["choice"] != "wait":
+                              assert any(a["kind"] == p["decision"]["choice"] and a["status"] == "completed" for a in p["arms"])
                   if name == "METRIC_ADAPTIVE_LINES_REPORT":
                       assert report["same_station_only"] is True
                       cases = [c for t in report["tracks"] for c in t["cases"]]

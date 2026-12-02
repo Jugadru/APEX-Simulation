@@ -3,6 +3,7 @@ const M = preload("res://scripts/experimental/race_metric_geometry.gd")
 const Opportunity = preload("res://scripts/experimental/race_opportunity_observer.gd")
 const Adaptive = preload("res://scripts/experimental/race_adaptive_lines_032.gd")
 const Judgement = preload("res://scripts/experimental/race_driver_judgement_033.gd")
+const ManeuverChoice = preload("res://scripts/experimental/race_maneuver_choice_034.gd")
 const PhysicalWake = preload("res://scripts/experimental/race_physical_wake_031.gd")
 const WakePower = preload("res://scripts/core/race_powertrain_070.gd")
 const WakeTyre = preload("res://scripts/core/race_tyre_grip_071.gd")
@@ -1240,6 +1241,47 @@ func judgement_row(result: Dictionary,id: int) -> Dictionary:
 		if int(row.car_id)==id: return row
 	return {}
 
+func choice_control_prediction(kind: String,clearance: float) -> Dictionary:
+	var result: Dictionary={"accepted":true,"sporting_ready":false,"minimum_margin_lower_m":0.2,"initial_relative_m":-15.0,"final_relative_m":8.0,"forward_body_clearance_m":clearance,"horizon_s":8.0,"certified_intervals":80,"outcome":"projected_clearance"}
+	if kind=="switchback":
+		result["switchback"]={"cross_behind":true,"exit_overlap":true,"completed":true,"sporting_ready":false}
+	else:
+		result[kind+"_witness"]={kind+"_overlap":true,"other_overlap":false,"completed":true,"sporting_ready":false}
+	return result
+
+func maneuver_choice_fixture() -> void:
+	# Scripted unit controls for the reducer, NOT observed overtakes.
+	var arms: Array=[]
+	for kind in ["inside","outside","switchback"]:
+		arms.append({"kind":kind,"status":"completed","prediction":choice_control_prediction(kind,2.0 if kind=="inside" else 1.0)})
+	var frozen: PackedByteArray=var_to_bytes(arms)
+	var decision: Dictionary=ManeuverChoice.choose(true,arms,15.0)
+	check(str(decision.choice)=="inside" and not bool(decision.motion_authorized),"choose greatest certified clearance")
+	var reversed: Array=arms.duplicate(true)
+	reversed.reverse()
+	check(decision==ManeuverChoice.choose(true,reversed,15.0),"maneuver choice independent of input order")
+	check(str(ManeuverChoice.choose(false,arms,15.0).choice)=="wait","cautious driver can wait despite completed predictions")
+	var vetoed: Array=arms.duplicate(true)
+	vetoed[0].status="safety_veto"
+	vetoed[0].prediction={"accepted":false,"reason":"body_margin_veto"}
+	check(str(ManeuverChoice.choose(true,vetoed,15.0).choice)=="outside","safety veto outranks larger clearance")
+	var mismatch: Array=arms.duplicate(true)
+	mismatch[0].status="initial_mismatch"
+	mismatch[1].status="geometric_veto"
+	check(str(ManeuverChoice.choose(true,mismatch,15.0).choice)=="switchback","matched certified switchback considered")
+	var unknown: Array=arms.duplicate(true)
+	unknown[0].prediction.minimum_margin_lower_m=0.0
+	check(str(ManeuverChoice.choose(true,unknown,15.0).choice)=="wait","unresolved proof forces wait")
+	var no_pass: Array=arms.duplicate(true)
+	for item in no_pass:
+		item.status="safe_no_completion"
+		var key: String="switchback" if item.kind=="switchback" else str(item.kind)+"_witness"
+		item.prediction[key].completed=false
+		item.prediction.outcome="no_clearance"
+	check(str(ManeuverChoice.choose(true,no_pass,15.0).choice)=="wait","safe but incomplete maneuver is not an overtake")
+	check(var_to_bytes(arms)==frozen,"maneuver reducer immutable")
+	print("METRIC_MANEUVER_CHOICE_FIXTURE ",JSON.stringify({"scripted_controls":true,"motion_authorized":false,"sporting_ready":false}))
+
 func individual_driver_fixture() -> void:
 	var bold: Array=judgement_history(true)
 	var cautious: Array=judgement_history(false)
@@ -1689,6 +1731,12 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var defense_accepted: int=0
 	var defense_vetoes: int=0
 	var defense_unresolved: int=0
+	var choice_reports: Array=[]
+	var choice_attempts: int=0
+	var choice_completed: int=0
+	var choice_vetoes: int=0
+	var choice_unresolved: int=0
+	var choice_selected: int=0
 	var adaptive_reports: Array=[]
 	var adaptive_attempts: int=0
 	var adaptive_accepted: int=0
@@ -1833,6 +1881,24 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 			if usable>0: adaptive_usable_contexts+=1
 			adaptive_cases.append(plan)
 		adaptive_reports.append({"code":code,"cases":adaptive_cases})
+		# One fixed predeclared laboratory context per track, alternating
+		# dry/wet by manifest order, not by success. Observation is synthetic.
+		var decision_station: float=float(loop.length_m)*0.17
+		var decision_history: Array=judgement_history(true)
+		var decision_condition: String="dry" if code in ["AUS","CHN","ESP","GBR","HUN","ITA","UAE","BRA"] else "wet"
+		for history_frame in decision_history:
+			history_frame.weather.wetness_factor=0.0 if decision_condition=="dry" else 1.0
+		var decision_plan: Dictionary=ManeuverChoice.plan(loop,incumbent,decision_station,decision_history,1,decision_condition)
+		check(not decision_plan.is_empty() and decision_plan.get("arms",[]).size()==3,"complete common-defender candidate family "+code)
+		for arm_result in decision_plan.get("arms",[]):
+			choice_attempts+=1
+			match str(arm_result.status):
+				"completed": choice_completed+=1
+				"geometric_veto","initial_mismatch","safety_veto","safe_no_completion": choice_vetoes+=1
+				_: choice_unresolved+=1
+		if str(decision_plan.get("decision",{}).get("choice","wait"))!="wait": choice_selected+=1
+		check(not bool(decision_plan.get("decision",{}).get("motion_authorized",true)),"no sporting decision "+code)
+		choice_reports.append({"code":code,"plan":decision_plan})
 		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"adaptive matrix source immutable "+code)
 		# Fixed deterministic target: peak supported absolute curvature.
 		# No search for the easiest or widest region after seeing results.
@@ -2170,6 +2236,9 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	_emit_lateral_report("METRIC_SWITCHBACK_RESEARCH_REPORT",{"count":switch_reports.size(),"attempts":switch_attempts,"accepted":switch_accepted,"width_rejected":switch_vetoes,"unresolved":switch_unresolved,"predictions":switch_predictions,"interval_certified":switch_safe,"safety_vetoes":switch_safety_vetoes,"cross_behind_witnesses":switch_crossings,"completed_projected":switch_completed,"tracks":switch_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_PREDICTIVE_DUEL_REPORT",{"count":prediction_reports.size(),"attempts":prediction_attempts,"interval_certified":prediction_safe,"safety_vetoes":prediction_vetoes,"unresolved":prediction_unresolved,"projected_clearances":prediction_clearances,"tracks":prediction_reports,"approximate_arc_length_clock":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_DEFENSIVE_PAIR_REPORT",{"count":defense_reports.size(),"attempts":defense_attempts,"accepted":defense_accepted,"geometric_vetoes":defense_vetoes,"unresolved":defense_unresolved,"tracks":defense_reports,"same_station_only":true,"sporting_ready":false})
+	check(choice_reports.size()==count and choice_attempts==count*3,"complete maneuver choice matrix")
+	check(choice_unresolved==0 and choice_completed+choice_vetoes==choice_attempts,"maneuver choice no unexplained results")
+	_emit_lateral_report("METRIC_MANEUVER_CHOICE_REPORT",{"count":choice_reports.size(),"attempts":choice_attempts,"completed":choice_completed,"not_selected_or_vetoed":choice_vetoes,"unresolved":choice_unresolved,"selected":choice_selected,"tracks":choice_reports,"sporting_ready":false})
 	check(adaptive_reports.size()==count and adaptive_attempts==count*4,"complete adaptive matrix")
 	check(adaptive_unresolved==0 and adaptive_accepted+adaptive_vetoes==adaptive_attempts,"adaptive no unexplained results")
 	_emit_lateral_report("METRIC_ADAPTIVE_LINES_REPORT",{"count":adaptive_reports.size(),"attempts":adaptive_attempts,"accepted":adaptive_accepted,"geometric_vetoes":adaptive_vetoes,"unresolved":adaptive_unresolved,"usable_contexts":adaptive_usable_contexts,"tracks":adaptive_reports,"same_station_only":true,"sporting_ready":false})
@@ -2246,6 +2315,7 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	maneuver_choice_fixture()
 	individual_driver_fixture()
 	adaptive_line_fixture()
 	physical_wake_fixture()
