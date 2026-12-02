@@ -5,6 +5,8 @@ const PhysicalWake = preload("res://scripts/experimental/race_physical_wake_031.
 const WakePower = preload("res://scripts/core/race_powertrain_070.gd")
 const WakeTyre = preload("res://scripts/core/race_tyre_grip_071.gd")
 const WakeLong = preload("res://scripts/core/race_longitudinal_069.gd")
+const WakeReplay = preload("res://scripts/core/race_replay_0660.gd")
+const WakeVehicle = preload("res://scripts/core/race_vehicle_dynamics_072.gd")
 const RaceEngine = preload("res://scripts/race_engine.gd")
 var failures: Array[String]=[]
 func _initialize() -> void: call_deferred("run")
@@ -1221,7 +1223,7 @@ func opportunity_row(result: Dictionary,id: int) -> Dictionary:
 	return {}
 
 func physical_wake_fixture() -> void:
-	var car: Dictionary={"id":1,"longitudinal_069_mps":80.0,"tire":"Médio","wear":0.0,"pace":"Normal"}
+	var car: Dictionary={"id":1,"longitudinal_069_mps":90.0,"tire":"Médio","wear":0.0,"pace":"Normal"}
 	var curve: Dictionary={"legacy_factor":1.0,"load":0.0,"mean":0.0,"ahead_load":0.0,"progress":0.0,"corners":[],"power_delivery_070":{"drs_active":false,"kers_power_kw":60.0}}
 	var weather: Dictionary={"grip_factor":1.0,"wetness_factor":0.0}
 	var tow: Dictionary={"source_id":2,"tow_fraction":0.014,"dirty_fraction":0.0}
@@ -1231,7 +1233,23 @@ func physical_wake_fixture() -> void:
 	if result.is_empty(): return
 	check(absf(float(result.drag_saved_n)-0.08*float(result.clean[WakePower.KEY].aero_drag_n))<0.000001,"tow reduces drag by existing physical coefficient")
 	check(absf(float(result.downforce_lost_n))<0.000001,"pure tow no downforce change")
+	# At 90 m/s the reference V8 is in top gear and is power-limited,
+	# unlike 80 m/s where the reference acceleration ceiling binds.
+	var clean_force: Dictionary=result.clean[WakeVehicle.KEY]
+	var wake_force: Dictionary=result.wake[WakeVehicle.KEY]
+	check(float(clean_force.target_speed_mps)>float(clean_force.proposed_speed_mps) and float(wake_force.target_speed_mps)==float(clean_force.target_speed_mps),"same target with real headroom")
 	check(float(result.delta_speed_mps)>0.0 and float(result.delta_distance_m)>0.0,"power-limited straight gains through force proposal")
+	check(float(wake_force.net_force_n)>float(clean_force.net_force_n),"positive gain follows net force")
+	check(absf(float(result.delta_speed_mps)-(float(wake_force.net_force_n)-float(clean_force.net_force_n))*0.2/float(clean_force.mass_before_kg))<0.000001,"speed delta follows F/m with no shift")
+	check(absf(float(result.delta_distance_m)-0.5*float(result.delta_speed_mps)*0.2)<0.000001,"distance delta follows integrated acceleration")
+	# Preserve the original failed case as a negative control: less
+	# resistance alone does not justify a gain when the rate cap binds.
+	var capped_car: Dictionary=car.duplicate(true)
+	capped_car[WakeLong.KEY]=80.0
+	var capped: Dictionary=PhysicalWake.compare(capped_car,curve,50.0,5000.0,0.2,weather,tow)
+	check(bool(capped.get("valid",false)) and float(capped.get("drag_saved_n",0.0))>0.0 and absf(float(capped.get("delta_speed_mps",INF)))<0.000001 and absf(float(capped.get("delta_distance_m",INF)))<0.000001,"rate-limited straight does not manufacture gain")
+	var cruise: Dictionary=PhysicalWake.compare(car,curve,5000.0/90.0,5000.0,0.2,weather,tow)
+	check(bool(cruise.get("valid",false)) and float(cruise.get("drag_saved_n",0.0))>0.0 and absf(float(cruise.get("delta_speed_mps",INF)))<0.000001,"target-limited cruise does not manufacture gain")
 	check(float(result.clean[WakePower.KEY].kers_allocated_kw)==0.0 and float(result.wake[WakePower.KEY].kers_allocated_kw)==0.0,"no experimental KERS debit or offer")
 	check(not bool(result.legacy_pace_adjustment_applied) and not bool(result.motion_authorized),"no double-counted pace or sporting motion")
 	check(var_to_bytes([car,curve,weather,tow])==frozen and var_to_bytes(result)==var_to_bytes(PhysicalWake.compare(car,curve,50.0,5000.0,0.2,weather,tow)),"force comparison deterministic immutable")
@@ -1312,20 +1330,35 @@ func dynamic_opportunity_fixture() -> void:
 	check(var_to_bytes(actual)==var_to_bytes(race.get_state_snapshot()) and race.rng.state==rng_state,"live observer preserves sporting snapshot and RNG")
 	check(var_to_bytes(live)==var_to_bytes(race.get_racecraft_opportunities(prior)),"live observer repeatable")
 	print("METRIC_DYNAMIC_OPPORTUNITY_FIXTURE ",JSON.stringify({"valid":live.get("valid",false),"observed_cars":live.get("observations",[]).size(),"motion_authorized":false,"sporting_ready":false}))
-	# Exercise the force-coupled read-only API on actual frozen car states.
+	# Raw RaceEngine callers intentionally have no longitudinal state.
+	# Keep the Stage 30 legacy fixture untouched; use a separate genuine
+	# 045 session for the physical comparison (not synthetic car fields).
+	check(race.get_racecraft_wake_comparison(int(actual.cars[0].id),float(track.base_lap)).is_empty(),"raw engine without longitudinal state fails closed")
+	var physical_race=RaceEngine.new(season.teams,"Ferrari",42,{},track,{})
+	var session=WakeReplay.new()
+	session.attach(physical_race,{}, {},false)
+	session.recorded_simulation_revision=WakeReplay.VEHICLE_DYNAMICS_EXPERIMENTAL_SIMULATION_REVISION
+	physical_race.running=true
+	for i in range(7): physical_race.step(4.0)
+	var physical_frame: Dictionary=physical_race.get_state_snapshot()
+	var physical_rng: int=physical_race.rng.state
 	var compared: int=0
 	var sources: int=0
-	for candidate in actual.cars:
-		if not candidate.has(WakeLong.KEY): continue
-		var comparison: Dictionary=race.get_racecraft_wake_comparison(int(candidate.id),float(track.base_lap))
+	var eligible: int=0
+	for candidate in physical_frame.cars:
+		if bool(candidate.get("finished",false)) or bool(candidate.get("disqualified",false)) or float(candidate.get("pit_left",0.0))>0.0 or bool(candidate.get("pit_request",false)) or float(candidate.progress)<0.0: continue
+		eligible+=1
+		check(candidate.has(WakeLong.KEY) and candidate.has(WakeVehicle.KEY),"045 running car has genuine physical state")
+		var comparison: Dictionary=physical_race.get_racecraft_wake_comparison(int(candidate.id),float(track.base_lap))
+		check(bool(comparison.get("valid",false)),"live physical wake valid for eligible car")
 		if not bool(comparison.get("valid",false)): continue
 		compared+=1
 		if int(comparison.source_id)>=0: sources+=1
 		check(not bool(comparison.motion_authorized) and not bool(comparison.legacy_pace_adjustment_applied),"live physical wake remains proposal only")
-		check(var_to_bytes(comparison)==var_to_bytes(race.get_racecraft_wake_comparison(int(candidate.id),float(track.base_lap))),"live wake repeatable")
-	check(compared>0,"live physical wake compares actual running cars")
-	check(var_to_bytes(actual)==var_to_bytes(race.get_state_snapshot()) and race.rng.state==rng_state,"live physical wake preserves state and RNG")
-	print("METRIC_PHYSICAL_WAKE_LIVE ",JSON.stringify({"compared":compared,"selected_sources":sources,"motion_authorized":false,"sporting_ready":false}))
+		check(var_to_bytes(comparison)==var_to_bytes(physical_race.get_racecraft_wake_comparison(int(candidate.id),float(track.base_lap))),"live wake repeatable")
+	check(eligible>0 and compared==eligible,"live physical wake compares every eligible running car")
+	check(var_to_bytes(physical_frame)==var_to_bytes(physical_race.get_state_snapshot()) and physical_race.rng.state==physical_rng,"live physical wake preserves state and RNG")
+	print("METRIC_PHYSICAL_WAKE_LIVE ",JSON.stringify({"compared":compared,"eligible":eligible,"selected_sources":sources,"revision":session.recorded_simulation_revision,"motion_authorized":false,"sporting_ready":false}))
 
 func slipstream_fixture() -> void:
 	var defender: Dictionary={"x":18.0,"y":0.0,"tx":1.0,"ty":0.0,"speed_mps":60.0}
