@@ -256,6 +256,72 @@ Mode manual/assistido/automático e Hall da Fama. Preservar também HUD, mapa
 distribuição PC conforme Plano Mestre Unificado 2.0. Não atribuir versões a
 esses itens nesta revisão.
 
+## Expansão Motorsport Universe — estudo PitWall Racing (02/12/2026)
+
+Escopo documental complementar: preservar as 45 versões numeradas, 120 IDEA, 198 REF e Hyper independente. Não interromper homologações esportivas. IDs MU são blocos de planejamento, não releases nem novos IDs Foundation.
+
+### Integração nas versões existentes
+
+| Versão | Complemento sem duplicação | Gate |
+|---|---|---|
+| v0.8.3 | Instalações especializadas e custos de projetos; integrar Living Factory | Capacidade e custos reais, sem bônus arbitrários |
+| v0.8.5 | Planejamento de capacidade, reservas, pessoal, materiais e dependências | Sem sobrealocação ou duplicação; auditar factory_slot_reservations_0924_test.gd |
+| v0.8.6–0.8.7 | Protótipos versionados e instalações de ensaio | Protótipo não instalado não altera desempenho |
+| v0.8.8 | Correlação de testes: previsão, observação, realidade e incerteza | RMSE, viés e condições equivalentes; sem informação futura |
+| v0.8.9 | Controle de qualidade, lotes, rejeição e retrabalho | Peça rejeitada não instalada |
+| v0.9.0 | Autonomia técnica e alocação com Soul Staff | Autoridade manual preservada |
+
+Desenvolvimento do próximo carro depende de transição multitemporada. Auditoria financeira avançada depende do livro contábil; manter adaptador do orçamento legado até sua integração.
+
+### Sequência futura por dependências (sem numeração de release)
+
+| ID | Entrega | Dependências e aceitação |
+|---|---|---|
+| MU-01 | Auditoria ant duplicação dos seis repositórios | Inventário com SHA, módulos, fontes oficiais, estados EXISTING/PARTIAL/EXPERIMENTAL/MISSING/UNKNOWN |
+| MU-02 | Identidades estáveis, comandos e eventos | MU-01; Foundation; IDs únicos, eventos ordenados e idempotentes |
+| MU-03 | Calendário, scheduler e persistência | MU-02; championship_2012 e migração existente; save/load e rollback |
+| MU-04 | Livro financeiro compartilhado | MU-03; orçamento legado; lançamentos reconciliados e únicos |
+| MU-05 | Modo observador | MU-03; race_team_autonomy; 24 carros sem comandos humanos, observação não altera resultado |
+| MU-06 | Autonomia administrativa rival | MU-04/05; rival_development; mesmas restrições de recursos |
+| MU-07 | Transição persistente entre temporadas | MU-06; continuidade de pessoas, peças, contratos e caixa |
+| MU-08 | Campeonatos genéricos e pirâmide automobilística | MU-07; IDEA-091/103; GP2/GP3 e regras coerentes com 2012 |
+| MU-09 | Simulação multinível e de décadas | MU-08; IDEA-119; L3 headless equivalente ao visual, níveis reduzidos calibrados |
+| MU-10 | Geração de novos talentos | MU-08; IDEA-092; população sustentável, scouting imperfeito |
+| MU-11 | Progressão entre categorias | MU-10; IDEA-093/094; elegibilidade, vagas e contratos |
+| MU-12 | Aposentadorias contextualizadas | MU-11; IDEA-095; idade, motivação, oportunidades, histórico |
+| MU-13 | Mercado global compartilhado | MU-04/10; staff_market_0648 e staff_contracts; pessoas únicas |
+| MU-14 | Empresários de pilotos | MU-13; representação e interesses contratuais rastreáveis |
+| MU-15 | Ofertas simultâneas | MU-14; reservas de vagas e recursos, resolução determinística |
+| MU-16 | Pré-contratos | MU-15; assinatura separada da vigência, sem conflitos |
+| MU-17 | Cláusulas contratuais | MU-16; condições tipadas e verificáveis |
+| MU-18 | Comissões de negociação | MU-14/17/04; pagamentos idempotentes |
+| MU-19 | Mercado autônomo de STAFF | MU-17/18; Soul Staff; orçamento, retenção e necessidades reais |
+| MU-20 | Desenvolvimento do próximo carro | MU-07; v0.8.3–0.9.0; capacidade compartilhada e regras por temporada |
+| MU-21 | Auditoria financeira de projetos | MU-04/20; orçado x realizado e reconciliação |
+| MU-22 | Proprietários e acionistas | MU-04; participações somam 100%, empresa distinta da equipe |
+| MU-23 | Dívidas e investimentos | MU-22; juros, aportes, passivos e caixa reconciliados |
+| MU-24 | Valorização de escuderias | MU-23; risco, patrimônio e fluxos estimados |
+| MU-25 | Compra e venda de equipes | MU-24; IDEA-098/099; aquisição atômica, histórico preservado |
+| MU-26 | Falência e recuperação | MU-23/25; IDEA-097; reestruturação e consequências persistentes |
+| MU-27 | Entrada de novas equipes | MU-08/26; IDEA-096; grid variável auditado, 24 carros em 2012 preservados |
+| MU-28 | Notícias baseadas em eventos | MU-02; projeções de fatos confirmados |
+| MU-29 | Redes sociais fictícias | MU-28; perfis representativos offline, sem efeito físico direto |
+| MU-30 | Rivalidades persistentes | MU-02; Soul Driver/Staff, IDEA-061/068; memória causal sem velocidade artificial |
+| MU-31 | Histórico automobilístico | MU-03/07; IDEA-104/105; índices e arquivo separado de replays |
+| MU-32 | Editor de temporadas | MU-08; Foundation IDEA-106–111; regras e referências validadas |
+| MU-33 | Pacotes de conteúdo | MU-32; apex_content_registry/apex_modding; manifestos, hashes, licenças e importação segura |
+| MU-34 | Homologação integrada | MU-09–33; carreiras contínuas de 1/5/10/20/50 temporadas com nível declarado; 100 opcional |
+
+Blocos independentes podem avançar quando suas dependências estiverem prontas (notícias, rivalidades, histórico, editor), sem esperar toda a gestão empresarial. Uma funcionalidade principal por PR; decompor blocos compostos conforme auditoria. Não renumerar versões existentes.
+
+### Arquitetura, otimização e testes
+
+APEX-Simulation controla estado jogável; Core 2 é autoridade esportiva; Hyper experimental independente; Foundation mantém schemas, conteúdo, proveniência e contratos de persistência; Engineering Lab pesquisa e calibra; Asset Factory fornece recursos homologados; Lab Hub orquestra evidências sem dependência obrigatória no jogo offline. Não criar novos repositórios. Comandos validados, transações atômicas, snapshots e diário de eventos; UI e notícias são projeções. Uma fonte oficial por pessoa, equipe, contrato, peça, projeto e dinheiro.
+
+Scheduler por eventos/dias/sessões, filas de prioridade, índices por ID, dirty flags, cache limitado, histórico sob demanda, snapshots incrementais. Paralelismo somente em tarefas independentes com seeds por sessão e consolidação estável após equivalência. L0 agregado, L1 sessão, L2 volta, L3 motor oficial; renderização independente. Metas exploratórias: 2.000 pilotos, 5.000 staff, 30 campeonatos, 200 equipes, 100.000 componentes históricos; medir antes de fixar limites CPU/RAM/save.
+
+Preservar AGENTS.md: FAST + APEX Test Lab + regressões direcionadas; FULL e stress pesado apenas por solicitação explícita. Testar IDs, contratos, contabilidade, capacidade, componentes, grid, migração, determinismo, notícias e conteúdo. career_0667_20_season_data_stress.gd cobre campeonatos administrativos isolados, não carreira contínua nem 400 GPs completos. Registrar SHA, seeds, nível esportivo, tempo, memória e PASS/FAIL/NOT_RUN/INCONCLUSIVE/BLOCKED. Nenhuma implementação ou benchmark nesta revisão documental.
+
 ## Protocolo de entrega e validação aplicável a cada versão
 
 1. Conferir a main, AGENTS.md, o código real e a implementação anterior; o
