@@ -90,7 +90,14 @@ var legacy_start20: bool = false
 # 024 and all older recordings preserve their original grid and corridor rules.
 var legacy_competitive_start: bool = false
 var recorded_simulation_revision: String = SIMULATION_REVISION
+# Experimental format marker deliberately rejected by historical readers.
+const GEOMETRY_ARCHIVE_FORMAT_047 := "APEX_REPLAY_0660_GEOMETRY047_EXPERIMENT"
+var _catalog_profile_sha256: String = ""
 var policy: Dictionary = {"modes": {}, "fingerprints": {}, "staff": {}}
+# Explicit per-recorder opt-in; no global flag and no public archive change.
+const PositionSegments047 = preload("res://scripts/core/race_position_segments_047.gd")
+var experimental_position_segments: bool = false
+var _position_segments = PositionSegments047.new()
 var checkpoints: Array = []
 var hot_seek_checkpoints: Array = []
 # 0665: checkpoint coverage keeps the initial and latest anchors.
@@ -104,6 +111,7 @@ var racecraft_audit = RacecraftAudit.new()
 
 func attach(engine, modes: Dictionary = {}, staff: Dictionary = {}, record_archive: bool = true) -> void:
 	recording_enabled = record_archive
+	_catalog_profile_sha256 = ""
 	legacy_launch_physics = false
 	legacy_traffic_physics = false
 	legacy_soul_physics = false
@@ -145,10 +153,23 @@ func attach(engine, modes: Dictionary = {}, staff: Dictionary = {}, record_archi
 	race.command_session = weakref(self)
 	policy = {"modes": modes.duplicate(true), "fingerprints": {}, "staff": staff.duplicate(true),
 		"strategy_staff":engine.strategy_staff_profile.duplicate(true)}
+	_position_segments.reset()
 	checkpoints = [checkpoint()] if recording_enabled else []
 	hashes.clear()
 	hot_seek_checkpoints.clear()
 	racecraft_audit.reset(race, 0)
+
+# Tick-zero opt-in only. The existing initial state excludes the derived
+# profile; binding its digest separately does not rewrite sporting hashes.
+func enable_catalog_geometry_047() -> bool:
+	if race==null or playback or not recording_enabled or tick!=0 or end_tick!=0 or not hashes.is_empty() or not commands.is_empty() or checkpoints.size()!=1 or not _catalog_profile_sha256.is_empty() or recorded_simulation_revision!=BRAKING_INTELLIGENCE_SIMULATION_REVISION:
+		return false
+	var profile: Dictionary=race.RacingLine.build_catalog_047(race.track)
+	if profile.is_empty():
+		return false
+	_catalog_profile_sha256=Codec.digest(profile)
+	race.racing_line_profile=profile
+	return true
 
 func checkpoint() -> Dictionary:
 	return {"tick": tick, "cursor": cursor, "state": Codec.capture(race), "policy": policy.duplicate(true)}
@@ -163,7 +184,34 @@ func _packed_checkpoint(legacy: Dictionary) -> Dictionary:
 		"state_bytes": raw.size(), "packed_state": compressed,
 		"policy": legacy.policy}
 
+# Periodic live checkpoint only. No worker, yield or borrowed state retention.
+# Keep the old detached fallback if compression/encoding cannot be used.
+func _pack_live_checkpoint() -> Dictionary:
+	var raw: PackedByteArray = Codec.encode_checkpoint(race)
+	if raw.is_empty() or raw.size() > MAX_STATE_BYTES:
+		return checkpoint()
+	var compressed: PackedByteArray = raw.compress(CHECKPOINT_CODEC)
+	if compressed.is_empty():
+		return checkpoint()
+	return {"tick": tick, "cursor": cursor, "state_bytes": raw.size(),
+		"packed_state": compressed, "policy": policy.duplicate(true)}
+
+func _pack_periodic_checkpoint() -> Dictionary:
+	if experimental_position_segments:
+		var state: Dictionary={"schema":Codec.SCHEMA,"engine":Codec.fields(race,Codec.EXCLUDED,false),"rng":{"seed":race.rng.seed,"state":race.rng.state}}
+		for child in Codec.CHILDREN:
+			state[child]=Codec.fields(race.get(child),[],false)
+		var segmented: Dictionary=_position_segments.pack(state,tick,cursor,policy)
+		if not segmented.is_empty():
+			return segmented
+	# Invalid prefix, unsupported values or budget exhaustion: old independent
+	# checkpoints remain self-contained; no segment references are invalidated.
+	_position_segments.reset()
+	return _pack_live_checkpoint()
+
 func _checkpoint_state(cp: Dictionary) -> Dictionary:
+	if cp.has("position_segment_schema"):
+		return PositionSegments047.decode(cp)
 	if cp.has("state"):
 		return cp.state
 	if not cp.has_all(["state_bytes", "packed_state"]) or not cp.packed_state is PackedByteArray:
@@ -348,7 +396,7 @@ func step_tick() -> bool:
 		hashes.append(value)
 		end_tick = tick
 		if tick % CHECKPOINT_TICKS == 0:
-			checkpoints.append(_packed_checkpoint(checkpoint()))
+			checkpoints.append(_pack_periodic_checkpoint())
 			if checkpoints.size() > MAX_CHECKPOINTS:
 				# Keep both race start and the most recent checkpoint.
 				# Among interior anchors, remove the one whose loss adds
@@ -445,7 +493,7 @@ func seek(target: int) -> bool:
 	# qualifies as a hot source. No shortcut skips per-tick sporting hashes.
 	var use_current: bool = race != null and first_divergence < 0 and tick <= target and tick >= int(chosen.tick)
 	if not use_current:
-		var restored = Codec.restore(_checkpoint_state(chosen))
+		var restored = Codec.restore(_checkpoint_state(chosen),_catalog_profile_sha256)
 		if restored == null:
 			return fail("Checkpoint incompatível.")
 		race = restored
@@ -502,7 +550,11 @@ func export_data() -> Dictionary:
 	var legacy: Array = _export_checkpoints()
 	if legacy.is_empty():
 		return {}
-	return {"format":"APEX_REPLAY_0660", "simulation_revision": recorded_simulation_revision, "runtime":Engine.get_version_info().string, "step":STEP, "end_tick":end_tick, "commands":commands.duplicate(true), "hashes":hashes.duplicate(), "checkpoints":legacy}
+	var archive: Dictionary={"format":"APEX_REPLAY_0660", "simulation_revision": recorded_simulation_revision, "runtime":Engine.get_version_info().string, "step":STEP, "end_tick":end_tick, "commands":commands.duplicate(true), "hashes":hashes.duplicate(), "checkpoints":legacy}
+	if not _catalog_profile_sha256.is_empty():
+		archive.format=GEOMETRY_ARCHIVE_FORMAT_047
+		archive["geometry_profile_sha256"]=_catalog_profile_sha256
+	return archive
 
 # 0664 Replay Session Fork 1.0: only for locally recorded sessions.
 # The in-memory replay is copied from the recorder's *packed* checkpoints;
@@ -547,6 +599,7 @@ func load_live_session(recorded) -> bool:
 	legacy_start20 = bool(recorded.legacy_start20)
 	legacy_competitive_start = bool(recorded.legacy_competitive_start)
 	recorded_simulation_revision = str(recorded.recorded_simulation_revision)
+	_catalog_profile_sha256 = str(recorded._catalog_profile_sha256)
 	playback = true
 	if not seek(0):
 		# No half-initialized playback should be exposed to the HUD.
@@ -566,7 +619,17 @@ func load_data(data: Dictionary) -> bool:
 	if archive_revision not in [SIDE_BY_SIDE_EXPERIMENTAL_SIMULATION_REVISION, BRAKING_INTELLIGENCE_EXPERIMENTAL_SIMULATION_REVISION, OVERTAKING_PREPARATION_SIMULATION_REVISION, VEHICLE_DYNAMICS_EXPERIMENTAL_SIMULATION_REVISION, TYRE_GRIP_EXPERIMENTAL_SIMULATION_REVISION, FUEL_EXPERIMENTAL_SIMULATION_REVISION, GEARBOX_EXPERIMENTAL_SIMULATION_REVISION, PRE_OVERTAKING_PREPARATION_SIMULATION_REVISION, PRE_LONGITUDINAL_SIMULATION_REVISION, PRE_DRIVER_ERROR_SIMULATION_REVISION, PRE_TRAFFIC_PACK_SIMULATION_REVISION, PRE_DRIVER_TRAFFIC_SIMULATION_REVISION, PRE_CORNER_BATTLE_SIMULATION_REVISION, PRE_COORDINATION_SIMULATION_REVISION, PRE_WET_LINE_SIMULATION_REVISION, PRE_WAKE_STABILITY_SIMULATION_REVISION, PRE_WAKE_SOURCE_SIMULATION_REVISION, PRE_AERO_WAKE_SIMULATION_REVISION, PRE_INDEPENDENT_SIMULATION_REVISION, PRE_COMPLETION_SIMULATION_REVISION, PRE_FOLLOWING_SIMULATION_REVISION, PRE_RACING_LINE_SIMULATION_REVISION, PRE_TRAFFIC_HOTFIX_SIMULATION_REVISION, PRE_MERGE_TRAFFIC_SIMULATION_REVISION, PRE_COMPETITIVE_START_SIMULATION_REVISION, PRE_START20_SIMULATION_REVISION, PRE_OVERTAKING_SIMULATION_REVISION, PRE_START_SIMULATION_REVISION, PRE_STAFF_SIMULATION_REVISION, PRE_WET_SIMULATION_REVISION, PIT_COORDINATION_SIMULATION_REVISION, SOUL_SIMULATION_REVISION, TRAFFIC_SIMULATION_REVISION, BASELINE_SIMULATION_REVISION, PREVIOUS_SIMULATION_REVISION, LEGACY_SIMULATION_REVISION]:
 		error = "Replay de outra revisão da simulação. Use a versão que o gravou."
 		return false
-	if data.get("format") != "APEX_REPLAY_0660" or data.get("runtime") != Engine.get_version_info().string or data.get("step") != STEP:
+	var format: String=str(data.get("format",""))
+	var profile_sha256: String=""
+	if format==GEOMETRY_ARCHIVE_FORMAT_047:
+		if archive_revision!=BRAKING_INTELLIGENCE_SIMULATION_REVISION or typeof(data.get("geometry_profile_sha256"))!=TYPE_STRING:
+			return fail("Geometria experimental incompatível.")
+		profile_sha256=data.geometry_profile_sha256
+		if profile_sha256.length()!=64:
+			return fail("Identidade geométrica inválida.")
+	elif format!="APEX_REPLAY_0660" or data.has("geometry_profile_sha256"):
+		return fail("Formato de replay incompatível.")
+	if data.get("runtime") != Engine.get_version_info().string or data.get("step") != STEP:
 		error="Replay incompatível com esta versão/runtime."
 		return false
 	if not data.get("checkpoints") is Array or data.checkpoints.is_empty() or not data.get("commands") is Array or not data.get("hashes") is PackedStringArray:
@@ -590,7 +653,7 @@ func load_data(data: Dictionary) -> bool:
 	for cp in data.checkpoints:
 		if not cp is Dictionary or not cp.has_all(["tick","cursor","state","policy"]) or not cp.state is Dictionary or not cp.policy is Dictionary: return fail("Checkpoint inválido.")
 		if typeof(cp.tick)!=TYPE_INT or cp.tick<0 or cp.tick>data.end_tick or typeof(cp.cursor)!=TYPE_INT or cp.cursor<0 or cp.cursor>data.commands.size(): return fail("Posição de checkpoint inválida.")
-		if not cp.policy.has_all(["modes","fingerprints","staff"]) or not cp.policy.modes is Dictionary or not cp.policy.fingerprints is Dictionary or not cp.policy.staff is Dictionary or Codec.restore(cp.state)==null: return fail("Estado incompatível.")
+		if not cp.policy.has_all(["modes","fingerprints","staff"]) or not cp.policy.modes is Dictionary or not cp.policy.fingerprints is Dictionary or not cp.policy.staff is Dictionary or Codec.restore(cp.state,profile_sha256)==null: return fail("Estado incompatível.")
 		var consumed:=0
 		for c in data.commands:
 			if c.tick<=cp.tick:consumed+=1
@@ -618,6 +681,7 @@ func load_data(data: Dictionary) -> bool:
 	legacy_start20 = archive_revision not in [SIDE_BY_SIDE_EXPERIMENTAL_SIMULATION_REVISION, BRAKING_INTELLIGENCE_EXPERIMENTAL_SIMULATION_REVISION, OVERTAKING_PREPARATION_SIMULATION_REVISION, VEHICLE_DYNAMICS_EXPERIMENTAL_SIMULATION_REVISION, TYRE_GRIP_EXPERIMENTAL_SIMULATION_REVISION, FUEL_EXPERIMENTAL_SIMULATION_REVISION, GEARBOX_EXPERIMENTAL_SIMULATION_REVISION, PRE_OVERTAKING_PREPARATION_SIMULATION_REVISION, PRE_LONGITUDINAL_SIMULATION_REVISION, PRE_DRIVER_ERROR_SIMULATION_REVISION, PRE_TRAFFIC_PACK_SIMULATION_REVISION, PRE_DRIVER_TRAFFIC_SIMULATION_REVISION, PRE_CORNER_BATTLE_SIMULATION_REVISION, PRE_COORDINATION_SIMULATION_REVISION, PRE_WET_LINE_SIMULATION_REVISION, PRE_WAKE_STABILITY_SIMULATION_REVISION, PRE_WAKE_SOURCE_SIMULATION_REVISION, PRE_AERO_WAKE_SIMULATION_REVISION, PRE_INDEPENDENT_SIMULATION_REVISION, PRE_COMPLETION_SIMULATION_REVISION, PRE_FOLLOWING_SIMULATION_REVISION, PRE_RACING_LINE_SIMULATION_REVISION, PRE_TRAFFIC_HOTFIX_SIMULATION_REVISION, PRE_MERGE_TRAFFIC_SIMULATION_REVISION, PRE_COMPETITIVE_START_SIMULATION_REVISION]
 	legacy_competitive_start = archive_revision not in [SIDE_BY_SIDE_EXPERIMENTAL_SIMULATION_REVISION, BRAKING_INTELLIGENCE_EXPERIMENTAL_SIMULATION_REVISION, OVERTAKING_PREPARATION_SIMULATION_REVISION, VEHICLE_DYNAMICS_EXPERIMENTAL_SIMULATION_REVISION, TYRE_GRIP_EXPERIMENTAL_SIMULATION_REVISION, FUEL_EXPERIMENTAL_SIMULATION_REVISION, GEARBOX_EXPERIMENTAL_SIMULATION_REVISION, PRE_OVERTAKING_PREPARATION_SIMULATION_REVISION, PRE_LONGITUDINAL_SIMULATION_REVISION, PRE_DRIVER_ERROR_SIMULATION_REVISION, PRE_TRAFFIC_PACK_SIMULATION_REVISION, PRE_DRIVER_TRAFFIC_SIMULATION_REVISION, PRE_CORNER_BATTLE_SIMULATION_REVISION, PRE_COORDINATION_SIMULATION_REVISION, PRE_WET_LINE_SIMULATION_REVISION, PRE_WAKE_STABILITY_SIMULATION_REVISION, PRE_WAKE_SOURCE_SIMULATION_REVISION, PRE_AERO_WAKE_SIMULATION_REVISION, PRE_INDEPENDENT_SIMULATION_REVISION, PRE_COMPLETION_SIMULATION_REVISION, PRE_FOLLOWING_SIMULATION_REVISION, PRE_RACING_LINE_SIMULATION_REVISION, PRE_TRAFFIC_HOTFIX_SIMULATION_REVISION, PRE_MERGE_TRAFFIC_SIMULATION_REVISION]
 	recorded_simulation_revision = archive_revision
+	_catalog_profile_sha256=profile_sha256
 	playback=true
 	return seek(0)
 
