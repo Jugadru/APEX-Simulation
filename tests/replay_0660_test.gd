@@ -155,6 +155,31 @@ func run()->void:
 	transition.accumulator=0.6
 	transition.rebase_interactive_speed(16.0,1.0)
 	assert(is_zero_approx(transition.accumulator),"exact step boundary")
+	# Actual periodic recording path, including wet FAST fixture or Silverstone.
+	# Compare compressed bytes and legacy schema before and after live mutation.
+	var periodic=make_session()
+	var frozen: Dictionary = {}
+	var frozen_bytes := PackedByteArray()
+	for i in range(601):
+		assert(periodic.step_tick(),periodic.error)
+		if periodic.tick in [300,600]:
+			var detached: Dictionary = periodic.checkpoint()
+			var legacy: Dictionary = periodic._packed_checkpoint(detached)
+			var actual: Dictionary = periodic.checkpoints[-1]
+			assert(actual.has("packed_state") and legacy.has("packed_state"))
+			assert(var_to_bytes(actual)==var_to_bytes(legacy),"exact periodic packed checkpoint bytes")
+			assert(Codec.encode_checkpoint(periodic.race)==var_to_bytes(detached.state),"exact synchronous encoding")
+			if periodic.tick==300:
+				frozen=actual.duplicate(true)
+				frozen_bytes=var_to_bytes(actual)
+	assert(var_to_bytes(periodic.checkpoints[1])==frozen_bytes and var_to_bytes(frozen)==frozen_bytes,"checkpoint immutable across live ticks")
+	assert(periodic.checkpoints.size()==3)
+	var periodic_replay=Replay.new()
+	assert(periodic_replay.load_data(periodic.export_data()),periodic_replay.error)
+	for target in [299,301,599,601,121,600]:
+		assert(periodic_replay.seek(target),periodic_replay.error)
+		assert(Codec.sporting_hash(periodic_replay.race,periodic_replay.policy)==periodic.hashes[target-1],"periodic replay sporting hash")
+	print("CHECKPOINT_ENCODING_047_PASS")
 	var output:Dictionary={"pass":true,"ticks":200,"speeds":[1,2,5,10,16,32],"wall_s":(Time.get_ticks_usec()-start)/1000000.0,"checkpoint_bytes":var_to_bytes(cp).size(),"replay_bytes":var_to_bytes(s.export_data()).size()}
 	FileAccess.open("res://qa/replay_0660/unit.json",FileAccess.WRITE).store_string(JSON.stringify(output))
 	print("REPLAY_UNIT_PASS ",output)
