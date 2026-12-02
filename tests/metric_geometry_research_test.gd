@@ -1432,11 +1432,11 @@ func dynamic_opportunity_fixture() -> void:
 	check(bool(judgement.get("valid",false)) and judgement.get("judgements",[]).size()==live.get("observations",[]).size(),"live judgement covers every observed driver")
 	var distinct: Dictionary={}
 	var ready: int=0
-	for row in judgement.get("judgements",[]):
-		check(not row.policy.is_empty(),"live genuine driver profile")
-		if not row.policy.is_empty(): distinct[str(row.policy.caution)]=true
-		if bool(row.planning_ready): ready+=1
-		check(not bool(row.motion_authorized) and not bool(row.sporting_ready),"live judgement passive")
+	for driver_result in judgement.get("judgements",[]):
+		check(not driver_result.policy.is_empty(),"live genuine driver profile")
+		if not driver_result.policy.is_empty(): distinct[str(driver_result.policy.caution)]=true
+		if bool(driver_result.planning_ready): ready+=1
+		check(not bool(driver_result.motion_authorized) and not bool(driver_result.sporting_ready),"live judgement passive")
 	check(distinct.size()>1,"actual roster contains distinct judgement profiles")
 	check(var_to_bytes(actual)==var_to_bytes(race.get_state_snapshot()) and race.rng.state==rng_state,"live judgement preserves state and RNG")
 	check(var_to_bytes(judgement)==var_to_bytes(race.get_racecraft_driver_judgements([prior])),"live judgement repeatable")
