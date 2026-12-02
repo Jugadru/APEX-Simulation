@@ -180,6 +180,48 @@ func run()->void:
 		assert(periodic_replay.seek(target),periodic_replay.error)
 		assert(Codec.sporting_hash(periodic_replay.race,periodic_replay.policy)==periodic.hashes[target-1],"periodic replay sporting hash")
 	print("CHECKPOINT_ENCODING_047_PASS")
+	# Opt-in segmented storage: compare against the already executed wet control.
+	var segmented=make_session()
+	assert(not segmented.experimental_position_segments)
+	segmented.experimental_position_segments=true
+	for i in range(601):
+		assert(segmented.step_tick(),segmented.error)
+		assert(segmented.hashes[-1]==periodic.hashes[i])
+		if segmented.tick in [300,600]:
+			var anchor: Dictionary=segmented.checkpoints[-1]
+			assert(anchor.get("position_segment_schema")==1)
+			assert(var_to_bytes(segmented._checkpoint_state(anchor))==var_to_bytes(segmented.checkpoint().state))
+	var archive: Dictionary=segmented.export_data()
+	assert(Codec.digest(archive)==Codec.digest(periodic.export_data()))
+	var fork=Replay.new()
+	assert(fork.load_live_session(segmented),fork.error)
+	assert(Codec.digest(fork.export_data())==Codec.digest(archive))
+	var imported=Replay.new()
+	assert(imported.load_data(archive),imported.error)
+	for target in [299,301,599,601,121,600]:
+		for viewer in [fork,imported]:
+			assert(viewer.seek(target),viewer.error)
+			assert(Codec.sporting_hash(viewer.race,viewer.policy)==segmented.hashes[target-1])
+		assert(Codec.digest(Codec.fields(fork.race.telemetry))==Codec.digest(Codec.fields(imported.race.telemetry)))
+	# Construct a writable corrupt copy explicitly, not an alias to the recorder.
+	var latest: Dictionary=segmented.checkpoints[-1].duplicate()
+	var chunks: Array=latest.position_chunks.duplicate()
+	var bad_chunk: Dictionary=chunks[0].duplicate()
+	bad_chunk.sha256="invalid"
+	chunks[0]=bad_chunk
+	latest.position_chunks=chunks
+	assert(segmented._checkpoint_state(latest).is_empty())
+	# A replaced historical row invalidates the identity guard and falls back.
+	var old_checkpoint: Dictionary=segmented.checkpoints[-1]
+	var old_digest: String=Codec.digest(segmented._checkpoint_state(old_checkpoint))
+	var row: Dictionary=segmented.race.telemetry.position_history[0].duplicate(true)
+	row["wear_percent"]=-123.0
+	segmented.race.telemetry.position_history[0]=row
+	var fallback: Dictionary=segmented._pack_periodic_checkpoint()
+	assert(not fallback.has("position_segment_schema"))
+	assert(var_to_bytes(segmented._checkpoint_state(fallback))==var_to_bytes(segmented.checkpoint().state))
+	assert(Codec.digest(segmented._checkpoint_state(old_checkpoint))==old_digest)
+	print("POSITION_SEGMENT_STORAGE_047_PASS")
 	var output:Dictionary={"pass":true,"ticks":200,"speeds":[1,2,5,10,16,32],"wall_s":(Time.get_ticks_usec()-start)/1000000.0,"checkpoint_bytes":var_to_bytes(cp).size(),"replay_bytes":var_to_bytes(s.export_data()).size()}
 	FileAccess.open("res://qa/replay_0660/unit.json",FileAccess.WRITE).store_string(JSON.stringify(output))
 	print("REPLAY_UNIT_PASS ",output)

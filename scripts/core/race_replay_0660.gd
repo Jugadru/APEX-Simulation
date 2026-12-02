@@ -91,6 +91,10 @@ var legacy_start20: bool = false
 var legacy_competitive_start: bool = false
 var recorded_simulation_revision: String = SIMULATION_REVISION
 var policy: Dictionary = {"modes": {}, "fingerprints": {}, "staff": {}}
+# Explicit per-recorder opt-in; no global flag and no public archive change.
+const PositionSegments047 = preload("res://scripts/core/race_position_segments_047.gd")
+var experimental_position_segments: bool = false
+var _position_segments = PositionSegments047.new()
 var checkpoints: Array = []
 var hot_seek_checkpoints: Array = []
 # 0665: checkpoint coverage keeps the initial and latest anchors.
@@ -145,6 +149,7 @@ func attach(engine, modes: Dictionary = {}, staff: Dictionary = {}, record_archi
 	race.command_session = weakref(self)
 	policy = {"modes": modes.duplicate(true), "fingerprints": {}, "staff": staff.duplicate(true),
 		"strategy_staff":engine.strategy_staff_profile.duplicate(true)}
+	_position_segments.reset()
 	checkpoints = [checkpoint()] if recording_enabled else []
 	hashes.clear()
 	hot_seek_checkpoints.clear()
@@ -175,7 +180,22 @@ func _pack_live_checkpoint() -> Dictionary:
 	return {"tick": tick, "cursor": cursor, "state_bytes": raw.size(),
 		"packed_state": compressed, "policy": policy.duplicate(true)}
 
+func _pack_periodic_checkpoint() -> Dictionary:
+	if experimental_position_segments:
+		var state: Dictionary={"schema":Codec.SCHEMA,"engine":Codec.fields(race,Codec.EXCLUDED,false),"rng":{"seed":race.rng.seed,"state":race.rng.state}}
+		for child in Codec.CHILDREN:
+			state[child]=Codec.fields(race.get(child),[],false)
+		var segmented: Dictionary=_position_segments.pack(state,tick,cursor,policy)
+		if not segmented.is_empty():
+			return segmented
+	# Invalid prefix, unsupported values or budget exhaustion: old independent
+	# checkpoints remain self-contained; no segment references are invalidated.
+	_position_segments.reset()
+	return _pack_live_checkpoint()
+
 func _checkpoint_state(cp: Dictionary) -> Dictionary:
+	if cp.has("position_segment_schema"):
+		return PositionSegments047.decode(cp)
 	if cp.has("state"):
 		return cp.state
 	if not cp.has_all(["state_bytes", "packed_state"]) or not cp.packed_state is PackedByteArray:
@@ -360,7 +380,7 @@ func step_tick() -> bool:
 		hashes.append(value)
 		end_tick = tick
 		if tick % CHECKPOINT_TICKS == 0:
-			checkpoints.append(_pack_live_checkpoint())
+			checkpoints.append(_pack_periodic_checkpoint())
 			if checkpoints.size() > MAX_CHECKPOINTS:
 				# Keep both race start and the most recent checkpoint.
 				# Among interior anchors, remove the one whose loss adds
