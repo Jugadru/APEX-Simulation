@@ -14,6 +14,8 @@ on:
       - 'scripts/experimental/race_multi_car_battles_037.gd'
       - 'scripts/experimental/race_sporting_gate_039.gd'
       - 'scripts/experimental/race_footprint_contract_039.gd'
+      - 'scripts/experimental/race_continuous_footprint_039.gd'
+      - 'tests/continuous_footprint_039_test.gd'
       - 'scripts/car_model_3d.gd'
       - 'tests/car_model_smoke_test.gd'
       - 'scripts/race_engine.gd'
@@ -98,6 +100,13 @@ jobs:
           bash tools/apex_ci_isolated_test.sh car_model_smoke_test.gd 2>&1 | tee metric-research-logs/footprint.log
           grep -Fq 'APEX CAR MODEL TEST OK' metric-research-logs/footprint.log
           ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|Assertion failed)' metric-research-logs/footprint.log
+      - name: Certify continuous unequal vehicle footprints (laboratory only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh continuous_footprint_039_test.gd 2>&1 | tee metric-research-logs/continuous-footprint.log
+          grep -Fx METRIC_CONTINUOUS_FOOTPRINT_PASS metric-research-logs/continuous-footprint.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|CONTINUOUS_FOOTPRINT_FAIL)' metric-research-logs/continuous-footprint.log
       - name: Verify complete metric coverage and aggregate reports
         shell: bash
         run: |
