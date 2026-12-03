@@ -20,6 +20,8 @@ on:
       - 'tests/curved_footprint_039_test.gd'
       - 'scripts/experimental/race_timed_footprint_039.gd'
       - 'tests/timed_footprint_039_test.gd'
+      - 'scripts/experimental/race_physical_trajectory_039.gd'
+      - 'tests/physical_trajectory_039_test.gd'
       - 'scripts/car_model_3d.gd'
       - 'tests/car_model_smoke_test.gd'
       - 'scripts/race_engine.gd'
@@ -125,6 +127,13 @@ jobs:
           bash tools/apex_ci_isolated_test.sh timed_footprint_039_test.gd 2>&1 | tee metric-research-logs/timed-footprint.log
           grep -Fx METRIC_TIMED_FOOTPRINT_PASS metric-research-logs/timed-footprint.log
           ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|TIMED_FOOTPRINT_FAIL)' metric-research-logs/timed-footprint.log
+      - name: Audit physical trajectory and heading contract (laboratory only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh physical_trajectory_039_test.gd 2>&1 | tee metric-research-logs/physical-trajectory.log
+          grep -Fx METRIC_PHYSICAL_TRAJECTORY_PASS metric-research-logs/physical-trajectory.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|PHYSICAL_TRAJECTORY_FAIL)' metric-research-logs/physical-trajectory.log
       - name: Verify complete metric coverage and aggregate reports
         shell: bash
         run: |
