@@ -18,7 +18,7 @@ func car(id: String,y: float,body: Dictionary) -> Dictionary:
 	return {"id":id,"body":body,"segments":[{"start_ms":0,"end_ms":1000,"curve":curve(y),"source_edge_index":0}],"limits":{"unit":"laboratory_si","provenance":"synthetic","min_speed_mps":1.0,"max_speed_mps":50.0,"max_accel_mps2":30.0,"max_yaw_rate_radps":1.5,"max_yaw_accel_radps2":4.0,"max_slip_rad":0.3}}
 func _run() -> void:
 	var csv: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,10,12\n30,0,10,12\n30,30,10,12\n0,30,10,12\n"
-	var ref: Dictionary=R.reference(csv,120.0,"synthetic square")
+	var ref: Dictionary=R.load_metric_reference(csv,120.0,"synthetic square")
 	var small: Dictionary=F.laboratory_body(5.0,2.0,"small synthetic")
 	var large: Dictionary=F.laboratory_body(6.5,2.5,"large synthetic")
 	check(not ref.is_empty(),"metric reference imported")
@@ -60,7 +60,7 @@ func _run() -> void:
 	check(not directory.is_empty() and manifest.tracks.size()==15,"pinned sources required")
 	for row in manifest.tracks:
 		var source_ref: String=str(manifest.source)+"@"+str(manifest.commit)+"/tracks/"+str(row.file)
-		var actual: Dictionary=R.reference(FileAccess.get_file_as_string(directory.path_join(str(row.file))),float(row.declared_m),source_ref)
+		var actual: Dictionary=R.load_metric_reference(FileAccess.get_file_as_string(directory.path_join(str(row.file))),float(row.declared_m),source_ref)
 		check(not actual.is_empty(),"reference import "+str(row.code))
 		if actual.is_empty():
 			continue

@@ -1,5 +1,5 @@
 extends RefCounted
-## Stage39 REV6: source-native planar capsule containment, research only.
+## Stage39 REV6.1: source-native planar capsule containment, research only.
 ## Source widths are estimates; capsule is a defined laboratory model,
 ## NOT a surveyed road polygon or proof of actual track boundaries.
 const M=preload("res://scripts/experimental/race_metric_geometry.gd")
@@ -9,7 +9,7 @@ const C=preload("res://scripts/experimental/race_continuous_footprint_039.gd")
 const T=preload("res://scripts/experimental/race_timed_footprint_039.gd")
 const P=preload("res://scripts/experimental/race_physical_trajectory_039.gd")
 
-static func reference(csv: String,declared_m: float,provenance: String) -> Dictionary:
+static func load_metric_reference(csv: String,declared_m: float,provenance: String) -> Dictionary:
 	var source: Dictionary=M.import_metric_csv(csv,declared_m,provenance)
 	if source.is_empty():
 		return {}
