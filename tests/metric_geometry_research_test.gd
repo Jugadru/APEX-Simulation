@@ -8,6 +8,7 @@ const Defense035 = preload("res://scripts/experimental/race_defensive_intelligen
 const Abort036 = preload("res://scripts/experimental/race_safe_abort_036.gd")
 const Multi037 = preload("res://scripts/experimental/race_multi_car_battles_037.gd")
 const Gate039 = preload("res://scripts/experimental/race_sporting_gate_039.gd")
+const Footprint039 = preload("res://scripts/experimental/race_footprint_contract_039.gd")
 const PhysicalWake = preload("res://scripts/experimental/race_physical_wake_031.gd")
 const WakePower = preload("res://scripts/core/race_powertrain_070.gd")
 const WakeTyre = preload("res://scripts/core/race_tyre_grip_071.gd")
@@ -2431,6 +2432,24 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	_emit_lateral_report("METRIC_PHASE_RESPONSE_REPORT",{"count":phase_reports.size(),"attempts":phase_attempts,"accepted":phase_accepted,"width_rejected":phase_width_rejected,"unresolved":phase_unresolved,"selected_dry":phase_selected_dry,"selected_reduced_grip":phase_selected_wet,"tracks":phase_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_LATERAL_CANDIDATE_REPORT",{"count":reports.size(),"attempts":attempts,"accepted":accepted,"width_rejected":rejected,"unresolved":unresolved,"selected_dry":selected_dry,"selected_reduced_grip":selected_wet,"tracks":reports,"quality":"finite candidate search in estimated source tube; no sporting authorization","sporting_ready":false})
 
+func footprint_contract_fixture() -> void:
+	var a: Dictionary={"x":0.0,"y":0.0,"tx":1.0,"ty":0.0}
+	var b: Dictionary={"x":6.0,"y":0.0,"tx":1.0,"ty":0.0}
+	var reference: Dictionary=Footprint039.laboratory_body(5.0,2.0,"existing fixed Stage22 laboratory body")
+	var longer: Dictionary=Footprint039.laboratory_body(6.5,2.5,"synthetic unequal body")
+	var frozen: PackedByteArray=var_to_bytes([a,b,reference,longer])
+	check(absf(Footprint039.margin(a,b,reference,reference)-M.oriented_margin(a,b))<0.000001,"generalized support preserves old 5x2 instantaneous result")
+	check(absf(Footprint039.margin(a,b,reference,longer)+0.25)<0.000001,"larger car vetoes previously separated pair")
+	check(Footprint039.margin(a,b,reference,longer)==Footprint039.margin(b,a,longer,reference),"unequal footprint symmetry")
+	var rotated: Dictionary={"x":0.0,"y":4.0,"tx":0.0,"ty":1.0}
+	check(absf(Footprint039.margin(a,rotated,reference,longer)+0.75)<0.000001,"rotated long body support uses correct axis")
+	var visual: Dictionary={"unit":"presentation_world_unit","length_m":5.0,"width_m":2.0,"provenance":"unscaled visual","sporting_ready":false}
+	check(Footprint039.margin(a,b,visual,reference)==-INF,"presentation units cannot enter metric body certificate")
+	check(Footprint039.laboratory_body(5.0,2.0,"").is_empty(),"footprint requires provenance")
+	check(Footprint039.laboratory_body(INF,2.0,"synthetic").is_empty(),"nonfinite dimensions rejected")
+	check(var_to_bytes([a,b,reference,longer])==frozen,"footprint comparison immutable")
+	print("METRIC_FOOTPRINT_CONTRACT_FIXTURE ",JSON.stringify({"equal_body_regression":true,"unequal_body_veto":true,"visual_unit_rejected":true,"motion_authorized":false,"sporting_ready":false}))
+
 func sporting_gate_fixture() -> void:
 	var forward: Dictionary={"source_start_fraction":0.25,"reversed":false}
 	var reverse: Dictionary={"source_start_fraction":0.25,"reversed":true}
@@ -2529,6 +2548,7 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	footprint_contract_fixture()
 	sporting_gate_fixture()
 	multi_car_fixture()
 	safe_abort_fixture()
