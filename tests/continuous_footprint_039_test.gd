@@ -33,7 +33,7 @@ func _run() -> void:
 	var parallel: Dictionary=move(pose(-4.0,4.0),pose(4.0,4.0))
 	check(bool(C.certify(along,parallel,small,large).certified),"parallel unequal bodies separated for full interval")
 	var rotation_a: Dictionary=move(pose(0.0,0.0,-30.0),pose(2.0,0.0,35.0))
-	var rotation_b: Dictionary=move(pose(0.0,9.0,30.0),pose(2.0,9.0,-35.0))
+	var rotation_b: Dictionary=move(pose(0.0,6.0,30.0),pose(2.0,6.0,-35.0))
 	check(bool(C.certify(rotation_a,rotation_b,small,large).certified),"opposing turns certify full interval")
 	check(not bool(C.certify(rotation_a,rotation_b,small,large,0.5,0).certified),"insufficient subdivision fails closed")
 	var invalid_visual: Dictionary={"unit":"presentation_world_unit","length_m":5.0,"width_m":2.0,"provenance":"visual","sporting_ready":false}
