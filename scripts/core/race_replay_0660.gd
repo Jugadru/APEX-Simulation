@@ -99,6 +99,8 @@ const PositionSegments047 = preload("res://scripts/core/race_position_segments_0
 var experimental_position_segments: bool = false
 # Per-viewer diagnostic opt-in, never serialized or inherited from a recorder.
 var experimental_hot_seek_encoding: bool = false
+# Per-session opt-in; cache is local to a single export, never serialized.
+var experimental_export_decode_reuse: bool = false
 var _position_segments = PositionSegments047.new()
 var checkpoints: Array = []
 var hot_seek_checkpoints: Array = []
@@ -229,8 +231,9 @@ func _checkpoint_state(cp: Dictionary) -> Dictionary:
 
 func _export_checkpoints() -> Array:
 	var result: Array = []
+	var reuse: Variant = PositionSegments047.new_export_decode_cache() if experimental_export_decode_reuse else null
 	for cp in checkpoints:
-		var state: Dictionary = _checkpoint_state(cp)
+		var state: Dictionary = PositionSegments047.decode(cp,reuse) if reuse!=null and cp.has("position_segment_schema") else _checkpoint_state(cp)
 		if state.is_empty():
 			return []
 		result.append({"tick": int(cp.tick), "cursor": int(cp.cursor),

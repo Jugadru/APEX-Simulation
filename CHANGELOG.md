@@ -1,5 +1,9 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Experimental — 047 export segment decode reuse (not released)
+
+- Optional operation-local cache of verified segment raw bytes during replay export only; maximum 8 MiB raw plus compressed payload and 128 entries. Cache hit requires identical compressed bytes and raw size, all checkpoint bounds remain enforced, fresh typed rows are decoded for every reference. Zero/exhausted budget falls back to normal verification. Default-off; no archive format, seek, physics or retention changes. Native tests pending; rollback by leaving the flag false.
+
 ## Experimental — 047 hot seek encoding (not released)
 
 - Opt-in per playback controller: synchronous borrowed checkpoint encoding for the hot seek cache only. Existing cache budgets, audit, archive, sporting rules and default path unchanged. Tests exercise exact compressed state, eviction, reuse, and legacy/canonical replay compatibility. Native validation pending; rollback by leaving the flag false.

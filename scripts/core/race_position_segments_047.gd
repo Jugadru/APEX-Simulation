@@ -4,6 +4,8 @@ const MAX_ROWS := 20000
 const MAX_CHUNKS := 128
 const MAX_RAW := 128 * 1024 * 1024
 const MAX_PACKED := 32 * 1024 * 1024
+# Additional raw + compressed payload retained only during one export.
+const MAX_EXPORT_REUSE_BYTES := 8 * 1024 * 1024
 const CODEC := FileAccess.COMPRESSION_ZSTD
 const SCALARS := [TYPE_NIL,TYPE_BOOL,TYPE_INT,TYPE_FLOAT,TYPE_STRING,TYPE_STRING_NAME]
 var _rows: Array[Dictionary] = []
@@ -66,7 +68,33 @@ func pack(state: Dictionary, tick: int, cursor: int, policy: Dictionary) -> Dict
 	chunks.make_read_only()
 	return {"tick":tick,"cursor":cursor,"state_bytes":raw.size(),"packed_state":packed,"policy":policy.duplicate(true),"position_segment_schema":1,"position_count":values.size(),"position_chunks":chunks,"state_sha256":digest(raw)}
 
-static func decode(cp: Dictionary) -> Dictionary:
+static func new_export_decode_cache(budget: int = MAX_EXPORT_REUSE_BYTES) -> Dictionary:
+	return {"entries":{},"bytes":0,"budget":clampi(budget,0,MAX_EXPORT_REUSE_BYTES),"hits":0,"misses":0}
+
+# Reuse only already verified bytes for an exactly equal compressed payload.
+# Decode fresh typed rows on every reference: exported states never alias.
+static func _segment_raw(chunk: Dictionary, reuse: Variant) -> PackedByteArray:
+	var size: int=chunk.raw_size
+	var sha: Variant=chunk.get("sha256")
+	if reuse!=null:
+		if typeof(sha)!=TYPE_STRING:
+			return PackedByteArray()
+		var entry: Dictionary=reuse.entries.get(sha,{})
+		if not entry.is_empty() and entry.raw.size()==size and entry.packed==chunk.packed:
+			reuse.hits+=1
+			return entry.raw
+		reuse.misses+=1
+	var raw: PackedByteArray=chunk.packed.decompress(size,CODEC)
+	if raw.size()!=size or digest(raw)!=sha:
+		return PackedByteArray()
+	if reuse!=null and not reuse.entries.has(sha):
+		var cost: int=raw.size()+chunk.packed.size()
+		if reuse.entries.size()<MAX_CHUNKS and cost<=int(reuse.budget)-int(reuse.bytes):
+			reuse.entries[sha]={"raw":raw,"packed":chunk.packed}
+			reuse.bytes+=cost
+	return raw
+
+static func decode(cp: Dictionary, reuse: Variant = null) -> Dictionary:
 	if cp.get("position_segment_schema")!=1:
 		return {}
 	var chunks: Variant=cp.get("position_chunks")
@@ -101,8 +129,8 @@ static func decode(cp: Dictionary) -> Dictionary:
 			return {}
 		n+=size
 		packed_total+=chunk.packed.size()
-		var segment_raw: PackedByteArray=chunk.packed.decompress(size,CODEC)
-		if segment_raw.size()!=size or digest(segment_raw)!=chunk.get("sha256"):
+		var segment_raw: PackedByteArray=_segment_raw(chunk,reuse)
+		if segment_raw.size()!=size:
 			return {}
 		var decoded: Variant=bytes_to_var(segment_raw)
 		if not decoded is Array or not decoded.is_typed() or decoded.get_typed_builtin()!=TYPE_DICTIONARY or decoded.size()!=rows:

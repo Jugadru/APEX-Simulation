@@ -199,6 +199,36 @@ func run()->void:
 			assert(var_to_bytes(segmented._checkpoint_state(anchor))==var_to_bytes(segmented.checkpoint().state))
 	var archive: Dictionary=segmented.export_data()
 	assert(Codec.digest(archive)==Codec.digest(periodic.export_data()))
+	assert(not segmented.experimental_export_decode_reuse)
+	segmented.experimental_export_decode_reuse=true
+	var reused_archive: Dictionary=segmented.export_data()
+	assert(var_to_bytes(reused_archive)==var_to_bytes(archive),"export exact bytes")
+	var helper=Replay.PositionSegments047
+	var decode_cache: Dictionary=helper.new_export_decode_cache()
+	var first_state: Dictionary=helper.decode(segmented.checkpoints[1],decode_cache)
+	var second_state: Dictionary=helper.decode(segmented.checkpoints[2],decode_cache)
+	assert(not first_state.is_empty() and not second_state.is_empty())
+	assert(decode_cache.hits>=1 and decode_cache.bytes<=helper.MAX_EXPORT_REUSE_BYTES)
+	assert(var_to_bytes(second_state)==var_to_bytes(segmented._checkpoint_state(segmented.checkpoints[2])))
+	var second_bytes: PackedByteArray=var_to_bytes(second_state)
+	first_state.telemetry.position_history[0]["wear_percent"]=-777.0
+	assert(var_to_bytes(second_state)==second_bytes,"decoded rows detached")
+	assert(var_to_bytes(helper.decode(segmented.checkpoints[2],decode_cache))==second_bytes,"cache raw bytes detached")
+	var no_cache: Dictionary=helper.new_export_decode_cache(0)
+	assert(var_to_bytes(helper.decode(segmented.checkpoints[2],no_cache))==second_bytes)
+	assert(no_cache.bytes==0 and no_cache.hits==0 and no_cache.entries.is_empty())
+	var tampered: Dictionary=segmented.checkpoints[2].duplicate()
+	var tampered_chunks: Array=tampered.position_chunks.duplicate()
+	var tampered_chunk: Dictionary=tampered_chunks[0].duplicate()
+	var tampered_raw: PackedByteArray=tampered_chunk.packed.decompress(tampered_chunk.raw_size,helper.CODEC)
+	tampered_raw[0]=tampered_raw[0]^1
+	tampered_chunk.packed=tampered_raw.compress(helper.CODEC)
+	tampered_chunks[0]=tampered_chunk
+	tampered.position_chunks=tampered_chunks
+	assert(helper.decode(tampered,decode_cache).is_empty(),"same claimed SHA cannot bypass packed-byte check")
+	reused_archive.checkpoints[1].state.telemetry.position_history[0]["wear_percent"]=-456.0
+	assert(var_to_bytes(segmented.export_data())==var_to_bytes(archive),"export mutation cannot reach other exports")
+	print("SEGMENT_DECODE_REUSE_047_PASS")
 	var fork=Replay.new()
 	assert(fork.load_live_session(segmented),fork.error)
 	assert(Codec.digest(fork.export_data())==Codec.digest(archive))

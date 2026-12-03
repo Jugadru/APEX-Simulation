@@ -246,6 +246,13 @@ func run() -> void:
 					fail("combined checkpoint representation")
 					return
 			var archive: Dictionary=session.export_data()
+			if session.experimental_export_decode_reuse:
+				fail("export decode reuse default")
+				return
+			session.experimental_export_decode_reuse=true
+			if var_to_bytes(session.export_data())!=var_to_bytes(archive):
+				fail("canonical export reuse bytes")
+				return
 			if archive.get("format")!=session.GEOMETRY_ARCHIVE_FORMAT_047 or archive.get("geometry_profile_sha256")!="19973693316d3a3f131efcb3ca57cd46ec6b68d9dfb616a3245572c45c969429":
 				fail("canonical archive identity")
 				return
