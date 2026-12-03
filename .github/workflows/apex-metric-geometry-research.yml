@@ -332,6 +332,11 @@ jobs:
               assert wake[key] == outside[key], ("wake changed baseline",key)
           for key,value in {"accepted":9,"geometric_vetoes":6,"predictions":36,"interval_certified":12,"safety_vetoes":24,"wake_opportunities":2,"sampled_exposure_predictions":1,"baseline_projected_clearances":0,"completed_due_to_wake":0,"unresolved":0}.items():
               assert wake[key] == value, ("stage 29 regression",key)
+          multi = combined["METRIC_MULTI_CAR_REPORT"]
+          assert multi["attempts"] == 15 and multi["certified"] == 2 and multi["not_certified"] == 13 and multi["unresolved"] == 0
+          assert {t["code"] for t in multi["tracks"] if t["plan"]["status"] == "roster_certified"} == {"CHN","GER"}
+          assert {t["code"] for t in multi["tracks"] if t["plan"]["status"] == "roster_veto"} == {"USA"}
+          assert sum(t["plan"]["status"] == "abort_prerequisite_veto" for t in multi["tracks"]) == 12
           abort = combined["METRIC_SAFE_ABORT_REPORT"]
           assert abort["attempts"] == 15 and abort["certified"] == 3 and abort["not_certified"] == 12 and abort["unresolved"] == 0
           assert {t["code"] for t in abort["tracks"] if t["plan"]["status"] == "abort_certified"} == {"CHN","GER","USA"}
