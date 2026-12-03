@@ -24,6 +24,8 @@ on:
       - 'tests/physical_trajectory_039_test.gd'
       - 'scripts/experimental/race_metric_circuit_039.gd'
       - 'tests/metric_circuit_039_test.gd'
+      - 'scripts/experimental/race_asset_calibration_039.gd'
+      - 'tests/asset_calibration_039_test.gd'
       - 'scripts/car_model_3d.gd'
       - 'tests/car_model_smoke_test.gd'
       - 'scripts/race_engine.gd'
@@ -50,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p metric-research-logs
-          for script in scripts/experimental/race_metric_circuit_039.gd tests/metric_circuit_039_test.gd; do
+          for script in scripts/experimental/race_metric_circuit_039.gd tests/metric_circuit_039_test.gd scripts/experimental/race_asset_calibration_039.gd tests/asset_calibration_039_test.gd; do
             godot --headless --path . --check-only --script "res://$script" 2>&1 | tee -a metric-research-logs/circuit-parse.log
           done
           ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' metric-research-logs/circuit-parse.log
@@ -152,6 +154,13 @@ jobs:
           bash tools/apex_ci_isolated_test.sh metric_circuit_039_test.gd 2>&1 | tee metric-research-logs/metric-circuit.log
           grep -Fx METRIC_CIRCUIT_PASS metric-research-logs/metric-circuit.log
           ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|METRIC_CIRCUIT_FAIL)' metric-research-logs/metric-circuit.log
+      - name: Audit procedural asset envelope and scale hypotheses
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh asset_calibration_039_test.gd 2>&1 | tee metric-research-logs/asset-calibration.log
+          grep -Fx METRIC_ASSET_CALIBRATION_PASS metric-research-logs/asset-calibration.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|ASSET_CALIBRATION_FAIL)' metric-research-logs/asset-calibration.log
       - name: Verify complete metric coverage and aggregate reports
         shell: bash
         run: |
@@ -165,6 +174,18 @@ jobs:
           assert base.count("METRIC_RESEARCH_SHARD_PASS base") == 1
           for marker in ("METRIC_EXTERNAL_SOURCE_REPORT", "METRIC_BRA_IDENTITY_REPORT", "METRIC_HISTORICAL_CALENDAR_REPORT", "METRIC_HISTORICAL_OUTLINE_REPORT", "METRIC_CROSS_SOURCE_REPORT", "METRIC_STATION_REPORT", "METRIC_SPEED_REPORT", "METRIC_FIXED_SUPPORT_REPORT", "METRIC_CUBIC_REPORT", "METRIC_C2_REPORT", "METRIC_CUBIC_SPEED_REPORT", "METRIC_CUBIC_PRECISION_REPORT", "METRIC_GEOMETRY_REPORT"):
               assert sum(line.startswith(marker + " ") for line in base) == 1, marker
+          assets = [json.loads(line.split(" ",1)[1]) for line in (root / "asset-calibration.log").read_text().splitlines() if line.startswith("METRIC_ASSET_CALIBRATION_REPORT ")]
+          assert len(assets) == 1
+          asset = assets[0]
+          assert asset["checks"] == 65 and asset["failures"] == 0 and asset["sample_count"] == 960
+          assert asset["edges"] == 15906 and [t["code"] for t in asset["tracks"]] == expected
+          assert asset["edges"] == sum(t["edges"] for t in asset["tracks"])
+          assert asset["small_vetoes"] == sum(t["small_vetoes"] for t in asset["tracks"])
+          assert asset["large_vetoes"] == sum(t["large_vetoes"] for t in asset["tracks"])
+          assert not any(asset[k] for k in ("metric_calibrated","sporting_ready","motion_authorized"))
+          assert asset["measurement"]["mesh_count"] == 98
+          assert all(t["small_vetoes"] <= t["large_vetoes"] <= t["edges"] for t in asset["tracks"])
+          print("METRIC_ASSET_CALIBRATION_SUMMARY",json.dumps({k:asset[k] for k in ("checks","sample_count","edges","small_vetoes","large_vetoes","metric_calibrated")}))
           circuit = [json.loads(line.split(" ",1)[1]) for line in (root / "metric-circuit.log").read_text().splitlines() if line.startswith("METRIC_CIRCUIT_REPORT ")]
           assert len(circuit) == 1
           c = circuit[0]
