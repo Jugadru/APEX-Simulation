@@ -11,6 +11,7 @@ on:
       - 'scripts/experimental/race_maneuver_choice_034.gd'
       - 'scripts/experimental/race_defensive_intelligence_035.gd'
       - 'scripts/experimental/race_safe_abort_036.gd'
+      - 'scripts/experimental/race_multi_car_battles_037.gd'
       - 'scripts/race_engine.gd'
       - 'tests/metric_geometry_research_test.gd'
       - 'data/research/metric_source_manifest.json'
@@ -108,6 +109,7 @@ jobs:
               "METRIC_MANEUVER_CHOICE_REPORT": (3, "completed", "not_selected_or_vetoed"),
               "METRIC_DEFENSIVE_INTELLIGENCE_REPORT": (1, "matched", "not_matched_or_vetoed"),
               "METRIC_SAFE_ABORT_REPORT": (1, "certified", "not_certified"),
+              "METRIC_MULTI_CAR_REPORT": (1, "certified", "not_certified"),
               "METRIC_DEFENSIVE_PAIR_REPORT": (3, "accepted", "geometric_vetoes"),
               "METRIC_PREDICTIVE_DUEL_REPORT": (None, "interval_certified", "safety_vetoes"),
               "METRIC_SWITCHBACK_RESEARCH_REPORT": (1, "accepted", "width_rejected"),
@@ -209,6 +211,26 @@ jobs:
                                   assert p["slipstream"]["completed_due_to_wake"] is False
                               else:
                                   assert "slipstream" not in p
+                  if name == "METRIC_MULTI_CAR_REPORT":
+                      plans = [t["plan"] for t in report["tracks"]]
+                      assert all(p["motion_authorized"] is False and p["sporting_ready"] is False and p["same_bystander"] is True for p in plans)
+                      assert sum(p["status"] == "roster_certified" for p in plans) == report["certified"]
+                      for p in plans:
+                          if p["abort"]["status"] != "abort_certified":
+                              assert p["status"] == "abort_prerequisite_veto" and not p["baseline"] and not p["response"]
+                              continue
+                          for arm in (p["baseline"],p["response"]):
+                              assert arm["car_count"] == 3 and arm["expected_pairs"] == 3
+                              assert [(q["a_id"],q["b_id"]) for q in arm["pairs"]] == [(1,2),(1,3),(2,3)]
+                              assert arm["unresolved_pairs"] == 0 and arm["safe_pairs"] + arm["veto_pairs"] == 3
+                              for q in arm["pairs"]:
+                                  if q["status"] == "interval_certified":
+                                      assert q["prediction"]["accepted"] is True and q["prediction"]["minimum_margin_lower_m"] > 0
+                                  else:
+                                      assert q["status"] == "safety_veto" and q["prediction"]["accepted"] is False
+                          assert p["baseline"]["pairs"][1] == p["response"]["pairs"][1]
+                          assert p["status"] == p["response"]["status"]
+                          assert p["recommend_abort_in_model"] == (p["status"] == "roster_certified")
                   if name == "METRIC_SAFE_ABORT_REPORT":
                       plans = [t["plan"] for t in report["tracks"]]
                       assert all(p["motion_authorized"] is False and p["sporting_ready"] is False and p["same_defender"] is True for p in plans)
@@ -310,6 +332,11 @@ jobs:
               assert wake[key] == outside[key], ("wake changed baseline",key)
           for key,value in {"accepted":9,"geometric_vetoes":6,"predictions":36,"interval_certified":12,"safety_vetoes":24,"wake_opportunities":2,"sampled_exposure_predictions":1,"baseline_projected_clearances":0,"completed_due_to_wake":0,"unresolved":0}.items():
               assert wake[key] == value, ("stage 29 regression",key)
+          abort = combined["METRIC_SAFE_ABORT_REPORT"]
+          assert abort["attempts"] == 15 and abort["certified"] == 3 and abort["not_certified"] == 12 and abort["unresolved"] == 0
+          assert {t["code"] for t in abort["tracks"] if t["plan"]["status"] == "abort_certified"} == {"CHN","GER","USA"}
+          assert sum(t["plan"]["status"] == "initial_mismatch" for t in abort["tracks"]) == 6
+          assert sum(t["plan"]["status"] == "geometric_veto" for t in abort["tracks"]) == 6
           defense = combined["METRIC_DEFENSIVE_INTELLIGENCE_REPORT"]
           for key,value in {"attempts":15,"matched":7,"worsened":7,"improved":0,"equal":0,"unresolved":0,"not_matched_or_vetoed":8}.items():
               assert defense[key] == value, ("stage 35 regression",key)

@@ -6,6 +6,7 @@ const Judgement = preload("res://scripts/experimental/race_driver_judgement_033.
 const ManeuverChoice = preload("res://scripts/experimental/race_maneuver_choice_034.gd")
 const Defense035 = preload("res://scripts/experimental/race_defensive_intelligence_035.gd")
 const Abort036 = preload("res://scripts/experimental/race_safe_abort_036.gd")
+const Multi037 = preload("res://scripts/experimental/race_multi_car_battles_037.gd")
 const PhysicalWake = preload("res://scripts/experimental/race_physical_wake_031.gd")
 const WakePower = preload("res://scripts/core/race_powertrain_070.gd")
 const WakeTyre = preload("res://scripts/core/race_tyre_grip_071.gd")
@@ -1251,6 +1252,47 @@ func choice_control_prediction(kind: String,clearance: float) -> Dictionary:
 		result[kind+"_witness"]={kind+"_overlap":true,"other_overlap":false,"completed":true,"sporting_ready":false}
 	return result
 
+func multi_car_fixture() -> void:
+	var points: Array[Vector2]=[]
+	var widths: Array=[]
+	var lap: float=0.0
+	for i in range(180):
+		var angle: float=TAU*float(i)/180.0
+		points.append(Vector2(cos(angle),sin(angle))*100.0)
+	for i in range(points.size()):
+		widths.append({"s":lap,"left":8.0,"right":8.0})
+		lap+=points[i].distance_to(points[(i+1)%points.size()])
+	var loop: Dictionary=M.station_loop(points,M.width_profile(lap,widths,"synthetic roster"))
+	var curve: Dictionary=M.lateral_candidate(loop,"center",0.0)
+	var audit: Dictionary=M.evaluate_candidate_curve(loop,curve)
+	check(bool(audit.get("accepted",false)) and bool(audit.get("resolution_ready",false)),"multi-car physical clock audit")
+	var clock: Dictionary=M.timed_candidate(loop,curve,"dry")
+	check(not clock.is_empty(),"multi-car real timed clock")
+	if clock.is_empty(): return
+	var roster: Array=[{"id":1,"station_m":lap-15.0,"clock":clock},{"id":2,"station_m":lap+10.0,"clock":clock},{"id":3,"station_m":lap+35.0,"clock":clock}]
+	var frozen: PackedByteArray=var_to_bytes(roster)
+	var good: Dictionary=Multi037.certify(roster,[1,2,3],2.0)
+	check(str(good.status)=="roster_certified" and int(good.get("safe_pairs",0))==3,"all three pairs certified across seam")
+	var reordered: Array=roster.duplicate()
+	reordered.reverse()
+	check(var_to_bytes(good)==var_to_bytes(Multi037.certify(reordered,[3,1,2],2.0)),"roster order independence")
+	var bad: Array=roster.duplicate(true)
+	bad[2].station_m=lap+13.0
+	var blocked: Dictionary=Multi037.certify(bad,[1,2,3],2.0)
+	check(str(blocked.status)=="roster_veto" and int(blocked.get("safe_pairs",0))==2 and int(blocked.get("veto_pairs",0))==1,"third car vetoes safe primary pair")
+	check(blocked.get("pairs",[]).size()==3,"all pairs examined even after veto")
+	var missing: Dictionary=Multi037.certify(roster,[1,2,3,4],2.0)
+	check(str(missing.status)=="unresolved","missing expected car fails closed")
+	var duplicate: Array=roster.duplicate(true)
+	duplicate[2].id=2
+	check(str(Multi037.certify(duplicate,[1,2,3],2.0).status)=="unresolved","duplicate id rejected")
+	var four: Array=roster.duplicate()
+	four.append({"id":4,"station_m":lap+60.0,"clock":clock})
+	var four_result: Dictionary=Multi037.certify(four,[1,2,3,4],2.0)
+	check(str(four_result.status)=="roster_certified" and int(four_result.get("safe_pairs",0))==6,"four cars all six pairs")
+	check(not bool(good.motion_authorized) and not bool(good.sporting_ready) and var_to_bytes(roster)==frozen,"roster passive immutable")
+	print("METRIC_MULTI_CAR_FIXTURE ",JSON.stringify({"three_safe_pairs":good.get("safe_pairs",0),"third_car_vetoes":blocked.get("veto_pairs",0),"four_safe_pairs":four_result.get("safe_pairs",0),"motion_authorized":false,"sporting_ready":false}))
+
 func safe_abort_fixture() -> void:
 	check(Abort036.return_weight(0.0)==1.0 and Abort036.return_weight(40.0)==0.0 and absf(Abort036.return_weight(20.0)-0.5)<0.000000001,"abort quintic taper endpoints")
 	var points: Array[Vector2]=[]
@@ -1800,6 +1842,11 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var defense_accepted: int=0
 	var defense_vetoes: int=0
 	var defense_unresolved: int=0
+	var multi_reports: Array=[]
+	var multi_attempts: int=0
+	var multi_certified: int=0
+	var multi_vetoes: int=0
+	var multi_unresolved: int=0
 	var abort_reports: Array=[]
 	var abort_attempts: int=0
 	var abort_certified: int=0
@@ -2017,6 +2064,15 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 			_: abort_unresolved+=1
 		check(not bool(abort_plan.motion_authorized) and not bool(abort_plan.sporting_ready) and bool(abort_plan.same_defender),"abort research only "+code)
 		abort_reports.append({"code":code,"plan":abort_plan})
+		var multi_plan: Dictionary=Multi037.plan(loop,incumbent,float(abort_context.get("target_station_m",INF)),abort_side,15.0,decision_condition)
+		check(multi_plan.abort==abort_plan,"multi-car preserves stage36 result "+code)
+		multi_attempts+=1
+		match str(multi_plan.status):
+			"roster_certified": multi_certified+=1
+			"roster_veto","abort_prerequisite_veto": multi_vetoes+=1
+			_: multi_unresolved+=1
+		check(not bool(multi_plan.motion_authorized) and not bool(multi_plan.sporting_ready) and bool(multi_plan.same_bystander),"multi-car research only "+code)
+		multi_reports.append({"code":code,"plan":multi_plan})
 		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"adaptive matrix source immutable "+code)
 		# Fixed deterministic target: peak supported absolute curvature.
 		# No search for the easiest or widest region after seeing results.
@@ -2354,6 +2410,9 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	_emit_lateral_report("METRIC_SWITCHBACK_RESEARCH_REPORT",{"count":switch_reports.size(),"attempts":switch_attempts,"accepted":switch_accepted,"width_rejected":switch_vetoes,"unresolved":switch_unresolved,"predictions":switch_predictions,"interval_certified":switch_safe,"safety_vetoes":switch_safety_vetoes,"cross_behind_witnesses":switch_crossings,"completed_projected":switch_completed,"tracks":switch_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_PREDICTIVE_DUEL_REPORT",{"count":prediction_reports.size(),"attempts":prediction_attempts,"interval_certified":prediction_safe,"safety_vetoes":prediction_vetoes,"unresolved":prediction_unresolved,"projected_clearances":prediction_clearances,"tracks":prediction_reports,"approximate_arc_length_clock":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_DEFENSIVE_PAIR_REPORT",{"count":defense_reports.size(),"attempts":defense_attempts,"accepted":defense_accepted,"geometric_vetoes":defense_vetoes,"unresolved":defense_unresolved,"tracks":defense_reports,"same_station_only":true,"sporting_ready":false})
+	check(multi_reports.size()==count and multi_attempts==count,"complete multi-car matrix")
+	check(multi_unresolved==0 and multi_certified+multi_vetoes==multi_attempts,"multi-car complete accounting")
+	_emit_lateral_report("METRIC_MULTI_CAR_REPORT",{"count":multi_reports.size(),"attempts":multi_attempts,"certified":multi_certified,"not_certified":multi_vetoes,"unresolved":multi_unresolved,"tracks":multi_reports,"sporting_ready":false})
 	check(abort_reports.size()==count and abort_attempts==count,"complete abort matrix")
 	check(abort_unresolved==0 and abort_certified+abort_vetoes==abort_attempts,"abort complete accounting")
 	_emit_lateral_report("METRIC_SAFE_ABORT_REPORT",{"count":abort_reports.size(),"attempts":abort_attempts,"certified":abort_certified,"not_certified":abort_vetoes,"unresolved":abort_unresolved,"tracks":abort_reports,"sporting_ready":false})
@@ -2439,6 +2498,7 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	multi_car_fixture()
 	safe_abort_fixture()
 	defensive_intelligence_fixture()
 	maneuver_choice_fixture()
