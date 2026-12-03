@@ -64,7 +64,13 @@ func run()->void:
 	assert(float(s._checkpoint_state(s.checkpoints[0]).engine.cars[0].wear)!=-123.0)
 	s.checkpoints.pop_back()
 	var r=Replay.new();assert(r.load_data(s.export_data()),r.error)
+	assert(not r.experimental_hot_seek_encoding)
+	r.experimental_hot_seek_encoding=true
 	assert(r.seek(200),r.error)
+	assert(r.hot_seek_checkpoints.size()==1)
+	var hot_legacy: Dictionary=r.hot_seek_checkpoints[0].duplicate()
+	hot_legacy.erase("audit")
+	assert(var_to_bytes(hot_legacy)==var_to_bytes(r._packed_checkpoint(r.checkpoint())),"legacy imported hot encoding bytes")
 	assert(Codec.sporting_hash(r.race,r.policy)==s.hashes[-1])
 	assert(Codec.digest(Codec.fields(r.race.telemetry))==Codec.digest(Codec.fields(s.race.telemetry)))
 	assert(r.seek(0));assert(r.seek(77));assert(r.seek(200))
@@ -198,11 +204,26 @@ func run()->void:
 	assert(Codec.digest(fork.export_data())==Codec.digest(archive))
 	var imported=Replay.new()
 	assert(imported.load_data(archive),imported.error)
+	assert(not fork.experimental_hot_seek_encoding and not imported.experimental_hot_seek_encoding)
+	fork.experimental_hot_seek_encoding=true
 	for target in [299,301,599,601,121,600]:
 		for viewer in [fork,imported]:
 			assert(viewer.seek(target),viewer.error)
 			assert(Codec.sporting_hash(viewer.race,viewer.policy)==segmented.hashes[target-1])
 		assert(Codec.digest(Codec.fields(fork.race.telemetry))==Codec.digest(Codec.fields(imported.race.telemetry)))
+		assert(Codec.digest(fork.hot_seek_checkpoints)==Codec.digest(imported.hot_seek_checkpoints),"exact hot cache including audit")
+		assert(fork.hot_seek_checkpoints.size()<=Replay.MAX_HOT_SEEK_CHECKPOINTS)
+		var hot_bytes: int=0
+		for hot_cp in fork.hot_seek_checkpoints: hot_bytes+=hot_cp.packed_state.size()
+		assert(hot_bytes<=Replay.MAX_HOT_SEEK_BYTES)
+	assert(fork.hot_seek_checkpoints.size()==4,"exercise hot cache eviction")
+	assert(int(fork.hot_seek_checkpoints[0].tick)==301 and int(fork.hot_seek_checkpoints[-1].tick)==121)
+	for viewer in [fork,imported]: assert(viewer.seek(121),viewer.error)
+	assert(Codec.digest(fork.hot_seek_checkpoints)==Codec.digest(imported.hot_seek_checkpoints),"hot restore and reuse")
+	assert(Codec.sporting_hash(fork.race,fork.policy)==segmented.hashes[120])
+	assert(Codec.digest(fork.export_data())==Codec.digest(archive))
+	assert(Codec.digest(segmented.export_data())==Codec.digest(archive))
+	print("HOT_SEEK_ENCODING_047_PASS")
 	# Construct a writable corrupt copy explicitly, not an alias to the recorder.
 	var latest: Dictionary=segmented.checkpoints[-1].duplicate()
 	var chunks: Array=latest.position_chunks.duplicate()

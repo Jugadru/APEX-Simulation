@@ -97,6 +97,8 @@ var policy: Dictionary = {"modes": {}, "fingerprints": {}, "staff": {}}
 # Explicit per-recorder opt-in; no global flag and no public archive change.
 const PositionSegments047 = preload("res://scripts/core/race_position_segments_047.gd")
 var experimental_position_segments: bool = false
+# Per-viewer diagnostic opt-in, never serialized or inherited from a recorder.
+var experimental_hot_seek_encoding: bool = false
 var _position_segments = PositionSegments047.new()
 var checkpoints: Array = []
 var hot_seek_checkpoints: Array = []
@@ -462,7 +464,8 @@ func _remember_hot_seek() -> void:
 			hot_seek_checkpoints.remove_at(i)
 			hot_seek_checkpoints.append(previous)
 			return
-	var packed: Dictionary = _packed_checkpoint(checkpoint())
+	# Same detached bytes; synchronous borrowed encoding retains no live references.
+	var packed: Dictionary = _pack_live_checkpoint() if experimental_hot_seek_encoding else _packed_checkpoint(checkpoint())
 	# Enforce a hard aggregate compressed-byte budget; do not cache raw states.
 	if not packed.has("packed_state") or not packed.packed_state is PackedByteArray:
 		return

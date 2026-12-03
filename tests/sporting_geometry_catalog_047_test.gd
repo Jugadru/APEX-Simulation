@@ -293,10 +293,20 @@ func run() -> void:
 			if not replay.load_file(path):
 				fail("candidate replay import")
 				return
+			if replay.experimental_hot_seek_encoding:
+				fail("hot seek encoding default")
+				return
+			replay.experimental_hot_seek_encoding=true
 			for target in [299,301,599,601,121,640]:
 				if not replay.seek(target) or replay.tick!=target or Codec.sporting_hash(replay.race,replay.policy)!=session.hashes[target-1] or Codec.digest(replay.race.racing_line_profile)!="19973693316d3a3f131efcb3ca57cd46ec6b68d9dfb616a3245572c45c969429":
 					fail("candidate replay seek "+str(target))
 					return
+				if target not in anchors:
+					var actual_hot: Dictionary=replay.hot_seek_checkpoints[-1].duplicate()
+					actual_hot.erase("audit")
+					if var_to_bytes(actual_hot)!=var_to_bytes(replay._packed_checkpoint(replay.checkpoint())):
+						fail("canonical hot seek encoding bytes")
+						return
 			print("SPORTING_GEOMETRY_047_PASS ",JSON.stringify({"profiles":20,"official_prefix":144,"ticks":session.tick,"checkpoints":anchors,"seeks":6,"experimental_only":true,"mixed_session_restore":true,"negative_archive_controls":3,"combined_segment_storage":true}))
 			quit(0)
 			return
