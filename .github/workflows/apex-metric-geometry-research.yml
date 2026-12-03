@@ -12,6 +12,7 @@ on:
       - 'scripts/experimental/race_defensive_intelligence_035.gd'
       - 'scripts/experimental/race_safe_abort_036.gd'
       - 'scripts/experimental/race_multi_car_battles_037.gd'
+      - 'scripts/experimental/race_sporting_gate_039.gd'
       - 'scripts/race_engine.gd'
       - 'tests/metric_geometry_research_test.gd'
       - 'data/research/metric_source_manifest.json'
@@ -100,6 +101,28 @@ jobs:
           assert base.count("METRIC_RESEARCH_SHARD_PASS base") == 1
           for marker in ("METRIC_EXTERNAL_SOURCE_REPORT", "METRIC_BRA_IDENTITY_REPORT", "METRIC_HISTORICAL_CALENDAR_REPORT", "METRIC_HISTORICAL_OUTLINE_REPORT", "METRIC_CROSS_SOURCE_REPORT", "METRIC_STATION_REPORT", "METRIC_SPEED_REPORT", "METRIC_FIXED_SUPPORT_REPORT", "METRIC_CUBIC_REPORT", "METRIC_C2_REPORT", "METRIC_CUBIC_SPEED_REPORT", "METRIC_CUBIC_PRECISION_REPORT", "METRIC_GEOMETRY_REPORT"):
               assert sum(line.startswith(marker + " ") for line in base) == 1, marker
+          gate_rows = [json.loads(line.split(" ",1)[1]) for line in base if line.startswith("METRIC_SPORTING_GATE_REPORT ")]
+          assert len(gate_rows) == 1
+          gate = gate_rows[0]
+          assert gate["count"] == gate["blocked"] == 20 and gate["reference_count"] == 15
+          assert not gate["sporting_ready"] and not gate["motion_authorized"]
+          season = json.loads(pathlib.Path("data/season_2012.json").read_text())
+          assert [t["code"] for t in gate["tracks"]] == [t["code"] for t in season["tracks"]]
+          assert {t["code"] for t in gate["tracks"] if not t["has_metric_reference"]} == {"MON","EUR","SIN","KOR","IND"}
+          for t in gate["tracks"]:
+              assert t["status"] == "blocked" and not t["sporting_ready"] and not t["motion_authorized"]
+              assert not any(t[k] for k in ("runtime_lane_metric_calibrated","runtime_metric_pose_verified","asset_footprints_verified","elevation_topology_verified","historical_layout_verified","timing_line_verified","direction_verified","local_widths_verified"))
+              assert abs(t["runtime_longitudinal_threshold_progress_m"] - t["runtime_longitudinal_threshold_units"]*t["declared_length_m"]/t["runtime_length_units"]) < 1e-6
+              assert t["runtime_longitudinal_threshold_units"] == 6.4 and t["laboratory_longitudinal_threshold_m"] == 5.5
+              assert "no_closed_loop_metric_actuation" in t["blockers"]
+              if t["has_metric_reference"]:
+                  q=t["registration"]
+                  assert q["fine_samples"] == 256 and 0<=q["sampled_rms_residual_m"]<=q["sampled_max_residual_m"]
+                  assert abs(abs(q["hypothetical_one_lap_m"]-q["hypothetical_start_m"])-q["source_length_m"]) < 1e-6
+                  assert "registration_is_hypothesis_only" in t["blockers"]
+              else:
+                  assert "registration" not in t and "missing_metric_reference" in t["blockers"]
+          print("METRIC_SPORTING_GATE_SUMMARY", json.dumps({"blocked":20,"reference_count":15,"sporting_ready":False,"stage40_authorized":False}))
           specs = {
               "METRIC_LATERAL_CANDIDATE_REPORT": (5, "accepted", "width_rejected"),
               "METRIC_PHASE_RESPONSE_REPORT": (4, "accepted", "width_rejected"),
