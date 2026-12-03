@@ -1,5 +1,5 @@
 extends SceneTree
-## Stage39 REV2 — fixed synthetic lab fixtures, no runtime sporting activation.
+## Stage39 REV2.1 — fixed synthetic lab fixtures, no runtime sporting activation.
 const C = preload("res://scripts/experimental/race_continuous_footprint_039.gd")
 const F = preload("res://scripts/experimental/race_footprint_contract_039.gd")
 var failures: Array[String]=[]
@@ -42,6 +42,23 @@ func _run() -> void:
 	check(str(C.certify(static_a,static_b,small,large,0.5,21).status)=="invalid","invalid depth rejected")
 	check(var_to_bytes([small,large,static_a,static_b])==frozen,"inputs never mutated")
 	check(not bool(far.motion_authorized) and not bool(far.sporting_ready),"laboratory proof never authorizes sporting")
-	print("METRIC_CONTINUOUS_FOOTPRINT_REPORT ",JSON.stringify({"checks":12,"failures":failures.size(),"stationary_intervals":far.intervals,"parallel_intervals":C.certify(along,parallel,small,large).intervals,"rotation_intervals":C.certify(rotation_a,rotation_b,small,large).intervals,"motion_authorized":false,"sporting_ready":false}))
+	var swing: Dictionary=move(pose(0.0,0.0,30.0),pose(0.0,0.0,150.0))
+	var rival: Dictionary=move(pose(0.0,4.5),pose(0.0,4.5))
+	check(F.margin(swing.start,rival.start,large,small)>0.0 and F.margin(swing.finish,rival.finish,large,small)>0.0,"rotation fixture has clear endpoints")
+	check(F.margin(pose(0.0,0.0,90.0),rival.start,large,small)<0.0,"rotation fixture has unsafe midpoint")
+	check(not bool(C.certify(swing,rival,large,small).certified),"rotation-only intermediate veto")
+	var shifted_a: Dictionary=move(pose(100000.0,-200000.0,-30.0),pose(100002.0,-200000.0,35.0))
+	var shifted_b: Dictionary=move(pose(100000.0,-199994.0,30.0),pose(100002.0,-199994.0,-35.0))
+	check(C.certify(shifted_a,shifted_b,small,large)==C.certify(rotation_a,rotation_b,small,large),"common translation invariant in float64")
+	var common_a: Dictionary=move(pose(0.0,0.0),pose(900000.0,0.0))
+	var common_b: Dictionary=move(pose(0.0,4.0),pose(900000.0,4.0))
+	check(C.certify(common_a,common_b,small,large)==C.certify(along,parallel,small,large),"common velocity cancels")
+	var boundary: Dictionary=move(pose(0.0,2.75),pose(0.0,2.75))
+	check(not bool(C.certify(static_a,boundary,small,large,0.5,3).certified),"exact reserved boundary not positive")
+	var half_turn: Dictionary=move(pose(0.0,0.0),pose(0.0,0.0,180.0))
+	check(str(C.certify(half_turn,static_b,small,large).status)=="invalid","ambiguous half-turn rejected")
+	var huge: Dictionary=move(pose(1000001.0,0.0),pose(1000001.0,0.0))
+	check(str(C.certify(huge,static_b,small,large).status)=="invalid","out of laboratory numerical domain rejected")
+	print("METRIC_CONTINUOUS_FOOTPRINT_REPORT ",JSON.stringify({"checks":20,"failures":failures.size(),"stationary_intervals":far.intervals,"parallel_intervals":C.certify(along,parallel,small,large).intervals,"rotation_intervals":C.certify(rotation_a,rotation_b,small,large).intervals,"motion_authorized":false,"sporting_ready":false}))
 	if failures.is_empty(): print("METRIC_CONTINUOUS_FOOTPRINT_PASS")
 	quit(0 if failures.is_empty() else 1)
