@@ -18,6 +18,8 @@ on:
       - 'tests/continuous_footprint_039_test.gd'
       - 'scripts/experimental/race_curved_footprint_039.gd'
       - 'tests/curved_footprint_039_test.gd'
+      - 'scripts/experimental/race_timed_footprint_039.gd'
+      - 'tests/timed_footprint_039_test.gd'
       - 'scripts/car_model_3d.gd'
       - 'tests/car_model_smoke_test.gd'
       - 'scripts/race_engine.gd'
@@ -116,6 +118,13 @@ jobs:
           bash tools/apex_ci_isolated_test.sh curved_footprint_039_test.gd 2>&1 | tee metric-research-logs/curved-footprint.log
           grep -Fx METRIC_CURVED_FOOTPRINT_PASS metric-research-logs/curved-footprint.log
           ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|CURVED_FOOTPRINT_FAIL)' metric-research-logs/curved-footprint.log
+      - name: Audit complete timed unequal laboratory roster
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh timed_footprint_039_test.gd 2>&1 | tee metric-research-logs/timed-footprint.log
+          grep -Fx METRIC_TIMED_FOOTPRINT_PASS metric-research-logs/timed-footprint.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|TIMED_FOOTPRINT_FAIL)' metric-research-logs/timed-footprint.log
       - name: Verify complete metric coverage and aggregate reports
         shell: bash
         run: |
