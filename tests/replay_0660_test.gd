@@ -64,7 +64,13 @@ func run()->void:
 	assert(float(s._checkpoint_state(s.checkpoints[0]).engine.cars[0].wear)!=-123.0)
 	s.checkpoints.pop_back()
 	var r=Replay.new();assert(r.load_data(s.export_data()),r.error)
+	assert(not r.experimental_hot_seek_encoding)
+	r.experimental_hot_seek_encoding=true
 	assert(r.seek(200),r.error)
+	assert(r.hot_seek_checkpoints.size()==1)
+	var hot_legacy: Dictionary=r.hot_seek_checkpoints[0].duplicate()
+	hot_legacy.erase("audit")
+	assert(var_to_bytes(hot_legacy)==var_to_bytes(r._packed_checkpoint(r.checkpoint())),"legacy imported hot encoding bytes")
 	assert(Codec.sporting_hash(r.race,r.policy)==s.hashes[-1])
 	assert(Codec.digest(Codec.fields(r.race.telemetry))==Codec.digest(Codec.fields(s.race.telemetry)))
 	assert(r.seek(0));assert(r.seek(77));assert(r.seek(200))
@@ -155,6 +161,88 @@ func run()->void:
 	transition.accumulator=0.6
 	transition.rebase_interactive_speed(16.0,1.0)
 	assert(is_zero_approx(transition.accumulator),"exact step boundary")
+	# Actual periodic recording path, including wet FAST fixture or Silverstone.
+	# Compare compressed bytes and legacy schema before and after live mutation.
+	var periodic=make_session()
+	var frozen: Dictionary = {}
+	var frozen_bytes := PackedByteArray()
+	for i in range(601):
+		assert(periodic.step_tick(),periodic.error)
+		if periodic.tick in [300,600]:
+			var detached: Dictionary = periodic.checkpoint()
+			var legacy: Dictionary = periodic._packed_checkpoint(detached)
+			var actual: Dictionary = periodic.checkpoints[-1]
+			assert(actual.has("packed_state") and legacy.has("packed_state"))
+			assert(var_to_bytes(actual)==var_to_bytes(legacy),"exact periodic packed checkpoint bytes")
+			assert(Codec.encode_checkpoint(periodic.race)==var_to_bytes(detached.state),"exact synchronous encoding")
+			if periodic.tick==300:
+				frozen=actual.duplicate(true)
+				frozen_bytes=var_to_bytes(actual)
+	assert(var_to_bytes(periodic.checkpoints[1])==frozen_bytes and var_to_bytes(frozen)==frozen_bytes,"checkpoint immutable across live ticks")
+	assert(periodic.checkpoints.size()==3)
+	var periodic_replay=Replay.new()
+	assert(periodic_replay.load_data(periodic.export_data()),periodic_replay.error)
+	for target in [299,301,599,601,121,600]:
+		assert(periodic_replay.seek(target),periodic_replay.error)
+		assert(Codec.sporting_hash(periodic_replay.race,periodic_replay.policy)==periodic.hashes[target-1],"periodic replay sporting hash")
+	print("CHECKPOINT_ENCODING_047_PASS")
+	# Opt-in segmented storage: compare against the already executed wet control.
+	var segmented=make_session()
+	assert(not segmented.experimental_position_segments)
+	segmented.experimental_position_segments=true
+	for i in range(601):
+		assert(segmented.step_tick(),segmented.error)
+		assert(segmented.hashes[-1]==periodic.hashes[i])
+		if segmented.tick in [300,600]:
+			var anchor: Dictionary=segmented.checkpoints[-1]
+			assert(anchor.get("position_segment_schema")==1)
+			assert(var_to_bytes(segmented._checkpoint_state(anchor))==var_to_bytes(segmented.checkpoint().state))
+	var archive: Dictionary=segmented.export_data()
+	assert(Codec.digest(archive)==Codec.digest(periodic.export_data()))
+	var fork=Replay.new()
+	assert(fork.load_live_session(segmented),fork.error)
+	assert(Codec.digest(fork.export_data())==Codec.digest(archive))
+	var imported=Replay.new()
+	assert(imported.load_data(archive),imported.error)
+	assert(not fork.experimental_hot_seek_encoding and not imported.experimental_hot_seek_encoding)
+	fork.experimental_hot_seek_encoding=true
+	for target in [299,301,599,601,121,600]:
+		for viewer in [fork,imported]:
+			assert(viewer.seek(target),viewer.error)
+			assert(Codec.sporting_hash(viewer.race,viewer.policy)==segmented.hashes[target-1])
+		assert(Codec.digest(Codec.fields(fork.race.telemetry))==Codec.digest(Codec.fields(imported.race.telemetry)))
+		assert(Codec.digest(fork.hot_seek_checkpoints)==Codec.digest(imported.hot_seek_checkpoints),"exact hot cache including audit")
+		assert(fork.hot_seek_checkpoints.size()<=Replay.MAX_HOT_SEEK_CHECKPOINTS)
+		var hot_bytes: int=0
+		for hot_cp in fork.hot_seek_checkpoints: hot_bytes+=hot_cp.packed_state.size()
+		assert(hot_bytes<=Replay.MAX_HOT_SEEK_BYTES)
+	assert(fork.hot_seek_checkpoints.size()==4,"exercise hot cache eviction")
+	assert(int(fork.hot_seek_checkpoints[0].tick)==301 and int(fork.hot_seek_checkpoints[-1].tick)==121)
+	for viewer in [fork,imported]: assert(viewer.seek(121),viewer.error)
+	assert(Codec.digest(fork.hot_seek_checkpoints)==Codec.digest(imported.hot_seek_checkpoints),"hot restore and reuse")
+	assert(Codec.sporting_hash(fork.race,fork.policy)==segmented.hashes[120])
+	assert(Codec.digest(fork.export_data())==Codec.digest(archive))
+	assert(Codec.digest(segmented.export_data())==Codec.digest(archive))
+	print("HOT_SEEK_ENCODING_047_PASS")
+	# Construct a writable corrupt copy explicitly, not an alias to the recorder.
+	var latest: Dictionary=segmented.checkpoints[-1].duplicate()
+	var chunks: Array=latest.position_chunks.duplicate()
+	var bad_chunk: Dictionary=chunks[0].duplicate()
+	bad_chunk.sha256="invalid"
+	chunks[0]=bad_chunk
+	latest.position_chunks=chunks
+	assert(segmented._checkpoint_state(latest).is_empty())
+	# A replaced historical row invalidates the identity guard and falls back.
+	var old_checkpoint: Dictionary=segmented.checkpoints[-1]
+	var old_digest: String=Codec.digest(segmented._checkpoint_state(old_checkpoint))
+	var row: Dictionary=segmented.race.telemetry.position_history[0].duplicate(true)
+	row["wear_percent"]=-123.0
+	segmented.race.telemetry.position_history[0]=row
+	var fallback: Dictionary=segmented._pack_periodic_checkpoint()
+	assert(not fallback.has("position_segment_schema"))
+	assert(var_to_bytes(segmented._checkpoint_state(fallback))==var_to_bytes(segmented.checkpoint().state))
+	assert(Codec.digest(segmented._checkpoint_state(old_checkpoint))==old_digest)
+	print("POSITION_SEGMENT_STORAGE_047_PASS")
 	var output:Dictionary={"pass":true,"ticks":200,"speeds":[1,2,5,10,16,32],"wall_s":(Time.get_ticks_usec()-start)/1000000.0,"checkpoint_bytes":var_to_bytes(cp).size(),"replay_bytes":var_to_bytes(s.export_data()).size()}
 	FileAccess.open("res://qa/replay_0660/unit.json",FileAccess.WRITE).store_string(JSON.stringify(output))
 	print("REPLAY_UNIT_PASS ",output)
