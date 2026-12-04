@@ -47,6 +47,8 @@ on:
       - 'data/research/metric_source_manifest.json'
       - 'tools/research_historical_outlines.py'
       - 'tools/audit_stage39_closure.py'
+      - 'tools/audit_metric_recovery_039a.py'
+      - 'data/research/metric_recovery_candidates_039a.json'
       - '.github/workflows/apex-metric-geometry-research.yml'
   workflow_dispatch:
 permissions:
@@ -687,3 +689,21 @@ jobs:
           path: |
             metric-geometry.log
             metric-research-logs/
+
+  metric-source-discovery-039a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Screen pinned historical geographic candidates without admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p recovery-039a
+          python3 tools/audit_metric_recovery_039a.py --candidates data/research/metric_recovery_candidates_039a.json --canonical data/research/metric_source_manifest.json --output recovery-039a/report.json | tee recovery-039a/report.log
+          grep -Fx 'METRIC_RECOVERY_039A_AUDIT_PASS (screening only; no admission)' recovery-039a/report.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: metric-source-discovery-039a
+          path: recovery-039a/
