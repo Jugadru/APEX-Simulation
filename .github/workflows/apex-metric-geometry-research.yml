@@ -36,6 +36,8 @@ on:
       - 'tests/station_registration_039_test.gd'
       - 'scripts/experimental/race_circuit_topology_039.gd'
       - 'tests/circuit_topology_039_test.gd'
+      - 'scripts/experimental/race_lateral_calibration_039.gd'
+      - 'tests/lateral_calibration_039_test.gd'
       - 'scripts/car_model_3d.gd'
       - 'tests/car_model_smoke_test.gd'
       - 'scripts/race_engine.gd'
@@ -62,7 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p metric-research-logs
-          for script in scripts/experimental/race_metric_circuit_039.gd tests/metric_circuit_039_test.gd scripts/experimental/race_asset_calibration_039.gd tests/asset_calibration_039_test.gd scripts/experimental/race_integrated_traffic_039.gd tests/integrated_traffic_039_test.gd scripts/experimental/race_circuit_migration_039.gd tests/circuit_migration_039_test.gd scripts/experimental/race_historical_recovery_039.gd tests/historical_recovery_039_test.gd scripts/experimental/race_station_registration_039.gd tests/station_registration_039_test.gd scripts/experimental/race_circuit_topology_039.gd tests/circuit_topology_039_test.gd; do
+          for script in scripts/experimental/race_metric_circuit_039.gd tests/metric_circuit_039_test.gd scripts/experimental/race_asset_calibration_039.gd tests/asset_calibration_039_test.gd scripts/experimental/race_integrated_traffic_039.gd tests/integrated_traffic_039_test.gd scripts/experimental/race_circuit_migration_039.gd tests/circuit_migration_039_test.gd scripts/experimental/race_historical_recovery_039.gd tests/historical_recovery_039_test.gd scripts/experimental/race_station_registration_039.gd tests/station_registration_039_test.gd scripts/experimental/race_circuit_topology_039.gd tests/circuit_topology_039_test.gd scripts/experimental/race_lateral_calibration_039.gd tests/lateral_calibration_039_test.gd; do
             godot --headless --path . --check-only --script "res://$script" 2>&1 | tee -a metric-research-logs/circuit-parse.log
           done
           ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' metric-research-logs/circuit-parse.log
@@ -125,6 +127,13 @@ jobs:
           bash tools/apex_ci_isolated_test.sh circuit_topology_039_test.gd 2>&1 | tee metric-research-logs/circuit-topology.log
           grep -Fx METRIC_CIRCUIT_TOPOLOGY_PASS metric-research-logs/circuit-topology.log
           ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|CIRCUIT_TOPOLOGY_FAIL)' metric-research-logs/circuit-topology.log
+      - name: Audit synthetic lateral scale intervals on pinned source widths
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh lateral_calibration_039_test.gd 2>&1 | tee metric-research-logs/lateral-calibration.log
+          grep -Fx METRIC_LATERAL_CALIBRATION_PASS metric-research-logs/lateral-calibration.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|LATERAL_CALIBRATION_FAIL)' metric-research-logs/lateral-calibration.log
       - name: Metric geometry base and isolated lateral shards
         shell: bash
         run: |
@@ -219,6 +228,22 @@ jobs:
           assert base.count("METRIC_RESEARCH_SHARD_PASS base") == 1
           for marker in ("METRIC_EXTERNAL_SOURCE_REPORT", "METRIC_BRA_IDENTITY_REPORT", "METRIC_HISTORICAL_CALENDAR_REPORT", "METRIC_HISTORICAL_OUTLINE_REPORT", "METRIC_CROSS_SOURCE_REPORT", "METRIC_STATION_REPORT", "METRIC_SPEED_REPORT", "METRIC_FIXED_SUPPORT_REPORT", "METRIC_CUBIC_REPORT", "METRIC_C2_REPORT", "METRIC_CUBIC_SPEED_REPORT", "METRIC_CUBIC_PRECISION_REPORT", "METRIC_GEOMETRY_REPORT"):
               assert sum(line.startswith(marker + " ") for line in base) == 1, marker
+          lateral = [json.loads(line.split(" ",1)[1]) for line in (root / "lateral-calibration.log").read_text().splitlines() if line.startswith("METRIC_LATERAL_CALIBRATION_REPORT ")]
+          assert len(lateral) == 1
+          lc = lateral[0]
+          assert lc["checks"] == 95 and lc["failures"] == 0 and lc["cases"] == 92160
+          assert [q["code"] for q in lc["tracks"]] == expected
+          assert lc["missing"] == ["MON","EUR","SIN","KOR","IND"]
+          assert not any(lc[k] for k in ("metric_calibrated","sporting_ready","motion_authorized"))
+          assert lc["cases"] == sum(q["cases"] for q in lc["tracks"])
+          assert lc["vetoes"] == sum(q["vetoes"] for q in lc["tracks"])
+          for q in lc["tracks"]:
+              assert q["cases"] == 6144 and q["vetoes"] == sum(q["by_hypothesis"].values())
+              assert not q["metric_calibrated"] and not q["sporting_ready"]
+              assert set(q["by_hypothesis"]) == {f"{p}/{s}/{b}" for p in (-1,1) for s in (0,1) for b in ("small","large")}
+              assert all(0 <= v <= 768 for v in q["by_hypothesis"].values())
+              assert all(q["by_hypothesis"][f"{p}/{s}/small"] <= q["by_hypothesis"][f"{p}/{s}/large"] for p in (-1,1) for s in (0,1))
+          print("METRIC_LATERAL_CALIBRATION_SUMMARY",json.dumps(lc))
           topology = [json.loads(line.split(" ",1)[1]) for line in (root / "circuit-topology.log").read_text().splitlines() if line.startswith("METRIC_CIRCUIT_TOPOLOGY_REPORT ")]
           assert len(topology) == 1
           tp = topology[0]
