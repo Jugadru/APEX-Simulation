@@ -101,6 +101,12 @@ var experimental_position_segments: bool = false
 var experimental_hot_seek_encoding: bool = false
 # Per-session opt-in; cache is local to a single export, never serialized.
 var experimental_export_decode_reuse: bool = false
+# Separate viewer-local, lazy prefix cache. Never changes normal anchor selection.
+const MAX_SEEK_PREFIX_ENTRIES := 2
+const MAX_SEEK_PREFIX_BYTES := 4 * 1024 * 1024
+var experimental_seek_prefix_cache: bool = false
+var _seek_prefix_entries: Array = []
+var seek_prefix_hits: int = 0
 var _position_segments = PositionSegments047.new()
 var checkpoints: Array = []
 var hot_seek_checkpoints: Array = []
@@ -161,6 +167,8 @@ func attach(engine, modes: Dictionary = {}, staff: Dictionary = {}, record_archi
 	checkpoints = [checkpoint()] if recording_enabled else []
 	hashes.clear()
 	hot_seek_checkpoints.clear()
+	_seek_prefix_entries.clear()
+	seek_prefix_hits = 0
 	racecraft_audit.reset(race, 0)
 
 # Tick-zero opt-in only. The existing initial state excludes the derived
@@ -483,6 +491,41 @@ func _remember_hot_seek() -> void:
 		var evicted: Dictionary = hot_seek_checkpoints.pop_front()
 		total_bytes -= evicted.packed_state.size()
 
+# A prefix is valid only for the permanent reset origin selected by the
+# unmodified seek algorithm. Do not replace existing hot/current paths.
+func _seek_prefix_enabled() -> bool:
+	return experimental_seek_prefix_cache and racecraft_audit_enabled and recorded_simulation_revision == BRAKING_INTELLIGENCE_SIMULATION_REVISION
+
+func _lookup_seek_prefix(origin: int, target: int) -> Dictionary:
+	for i in range(_seek_prefix_entries.size()-1,-1,-1):
+		var entry: Dictionary = _seek_prefix_entries[i]
+		if int(entry.origin)!=origin or int(entry.tick)>target: continue
+		var raw: PackedByteArray = entry.bytes
+		if PositionSegments047.digest(raw)!=entry.sha256:
+			_seek_prefix_entries.remove_at(i)
+			continue
+		var cp: Variant = bytes_to_var(raw)
+		if not cp is Dictionary or int(cp.get("tick",-1))!=int(entry.tick) or not cp.has_all(["audit","packed_state","policy","cursor","state_bytes"]):
+			_seek_prefix_entries.remove_at(i)
+			continue
+		if int(cp.audit.start_tick)!=origin or int(cp.audit.last_tick)!=int(entry.tick):
+			_seek_prefix_entries.remove_at(i)
+			continue
+		return cp
+	return {}
+
+func _store_seek_prefix(origin: int, at_tick: int, raw: PackedByteArray) -> void:
+	if raw.is_empty() or raw.size()>MAX_SEEK_PREFIX_BYTES: return
+	for i in range(_seek_prefix_entries.size()-1,-1,-1):
+		if int(_seek_prefix_entries[i].origin)==origin:
+			_seek_prefix_entries.remove_at(i)
+	_seek_prefix_entries.append({"origin":origin,"tick":at_tick,"bytes":raw,"sha256":PositionSegments047.digest(raw)})
+	var total: int=0
+	for entry in _seek_prefix_entries: total+=entry.bytes.size()
+	while _seek_prefix_entries.size()>MAX_SEEK_PREFIX_ENTRIES or total>MAX_SEEK_PREFIX_BYTES:
+		var old: Dictionary=_seek_prefix_entries.pop_front()
+		total-=old.bytes.size()
+
 func seek(target: int) -> bool:
 	if not playback or target < 0 or target > end_tick: return false
 	var chosen: Dictionary = checkpoints[0]
@@ -498,6 +541,21 @@ func seek(target: int) -> bool:
 	# avoiding a restore/replay of hundreds of ticks. A failed replay never
 	# qualifies as a hot source. No shortcut skips per-tick sporting hashes.
 	var use_current: bool = race != null and first_divergence < 0 and tick <= target and tick >= int(chosen.tick)
+	var prefix_origin: int=-1
+	var prefix_tick: int=-1
+	var staged_prefix: PackedByteArray=PackedByteArray()
+	var prefix_hit: bool=false
+	if not _seek_prefix_enabled():
+		_seek_prefix_entries.clear()
+	elif not use_current and not hot and first_divergence<0:
+		prefix_origin=int(chosen.tick)
+		var prefix: Dictionary=_lookup_seek_prefix(prefix_origin,target)
+		if not prefix.is_empty():
+			chosen=prefix
+			hot=true
+			prefix_hit=true
+		elif target-prefix_origin>CHECKPOINT_TICKS:
+			prefix_tick=prefix_origin+CHECKPOINT_TICKS
 	if not use_current:
 		var restored = Codec.restore(_checkpoint_state(chosen),_catalog_profile_sha256)
 		if restored == null:
@@ -546,8 +604,19 @@ func seek(target: int) -> bool:
 			racecraft_audit.reset(race, tick)
 	while tick < target:
 		if not step_tick(): return false
+		if tick==prefix_tick and racecraft_audit.start_tick==prefix_origin and racecraft_audit.last_tick==tick:
+			var cp: Dictionary=_pack_live_checkpoint()
+			if cp.has("packed_state"):
+				cp["audit"]=_hot_audit_snapshot()
+				var raw: PackedByteArray=var_to_bytes(cp)
+				if raw.size()<=MAX_SEEK_PREFIX_BYTES:
+					staged_prefix=raw
 	race.running = false
 	_remember_hot_seek()
+	# Only retain a prefix from a fully successful seek.
+	if not staged_prefix.is_empty():
+		_store_seek_prefix(prefix_origin,prefix_tick,staged_prefix)
+	if prefix_hit: seek_prefix_hits+=1
 	return true
 
 func export_data() -> Dictionary:
@@ -582,6 +651,8 @@ func load_live_session(recorded) -> bool:
 	# Copy commands and policies, including packed byte arrays. Never share
 	# writable containers with the live recorder or alter its state/clock.
 	hot_seek_checkpoints.clear()
+	_seek_prefix_entries.clear()
+	seek_prefix_hits = 0
 	# Force source transition to restore from its own tick-zero checkpoint.
 	# Without invalidation, a reused Replay controller at tick 0 could
 	# accidentally reuse the previous recording's engine state.
@@ -666,6 +737,8 @@ func load_data(data: Dictionary) -> bool:
 		if consumed!=cp.cursor:return fail("Cursor de checkpoint inválido.")
 	if data.checkpoints[0].tick!=0 or data.checkpoints[0].cursor!=0: return fail("Checkpoint inicial ausente.")
 	hot_seek_checkpoints.clear()
+	_seek_prefix_entries.clear()
+	seek_prefix_hits = 0
 	race = null
 	tick = 0
 	cursor = 0

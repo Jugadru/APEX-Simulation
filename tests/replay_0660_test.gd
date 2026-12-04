@@ -254,6 +254,38 @@ func run()->void:
 	assert(Codec.digest(fork.export_data())==Codec.digest(archive))
 	assert(Codec.digest(segmented.export_data())==Codec.digest(archive))
 	print("HOT_SEEK_ENCODING_047_PASS")
+	# Simulate the actual retention gap without changing the recorder/archive.
+	# Both viewers have identical permanent anchors and normal hot cache policy.
+	var prefix_control=Replay.new()
+	var prefix_candidate=Replay.new()
+	assert(not prefix_candidate.experimental_seek_prefix_cache)
+	prefix_candidate.experimental_seek_prefix_cache=true
+	for viewer in [prefix_control,prefix_candidate]:
+		assert(viewer.load_live_session(segmented),viewer.error)
+		viewer.experimental_hot_seek_encoding=true
+		assert(int(viewer.checkpoints[1].tick)==300)
+		viewer.checkpoints.remove_at(1)
+	var reduced: PackedByteArray=var_to_bytes(prefix_control.export_data())
+	for target in [601,599,450,121,451]:
+		for viewer in [prefix_control,prefix_candidate]:
+			assert(viewer.seek(target),viewer.error)
+			assert(Codec.sporting_hash(viewer.race,viewer.policy)==segmented.hashes[target-1])
+		assert(var_to_bytes(Codec.capture(prefix_control.race))==var_to_bytes(Codec.capture(prefix_candidate.race)),"prefix full state")
+		assert(var_to_bytes(prefix_control._hot_audit_snapshot())==var_to_bytes(prefix_candidate._hot_audit_snapshot()),"prefix complete audit")
+		assert(Codec.digest(prefix_control.hot_seek_checkpoints)==Codec.digest(prefix_candidate.hot_seek_checkpoints),"unchanged normal hot cache")
+		assert(var_to_bytes(prefix_candidate.export_data())==reduced,"prefix never exported")
+		if target==599:
+			assert(prefix_candidate._seek_prefix_entries.size()==1 and prefix_candidate.seek_prefix_hits==0)
+		if target==450:
+			assert(prefix_candidate.seek_prefix_hits==1,"actual prefix reuse")
+		assert(prefix_candidate._seek_prefix_entries.size()<=Replay.MAX_SEEK_PREFIX_ENTRIES)
+		var prefix_bytes: int=0
+		for entry in prefix_candidate._seek_prefix_entries: prefix_bytes+=entry.bytes.size()
+		assert(prefix_bytes<=Replay.MAX_SEEK_PREFIX_BYTES)
+	assert(prefix_candidate.load_live_session(segmented),prefix_candidate.error)
+	assert(prefix_candidate._seek_prefix_entries.is_empty() and prefix_candidate.seek_prefix_hits==0,"source transition clears prefix")
+	assert(var_to_bytes(segmented.export_data())==var_to_bytes(archive),"recorder untouched")
+	print("AUDIT_SEEK_PREFIX_047_PASS")
 	# Construct a writable corrupt copy explicitly, not an alias to the recorder.
 	var latest: Dictionary=segmented.checkpoints[-1].duplicate()
 	var chunks: Array=latest.position_chunks.duplicate()
