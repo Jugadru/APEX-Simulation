@@ -26,6 +26,8 @@ on:
       - 'tests/metric_circuit_039_test.gd'
       - 'scripts/experimental/race_asset_calibration_039.gd'
       - 'tests/asset_calibration_039_test.gd'
+      - 'scripts/experimental/race_integrated_traffic_039.gd'
+      - 'tests/integrated_traffic_039_test.gd'
       - 'scripts/car_model_3d.gd'
       - 'tests/car_model_smoke_test.gd'
       - 'scripts/race_engine.gd'
@@ -52,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p metric-research-logs
-          for script in scripts/experimental/race_metric_circuit_039.gd tests/metric_circuit_039_test.gd scripts/experimental/race_asset_calibration_039.gd tests/asset_calibration_039_test.gd; do
+          for script in scripts/experimental/race_metric_circuit_039.gd tests/metric_circuit_039_test.gd scripts/experimental/race_asset_calibration_039.gd tests/asset_calibration_039_test.gd scripts/experimental/race_integrated_traffic_039.gd tests/integrated_traffic_039_test.gd; do
             godot --headless --path . --check-only --script "res://$script" 2>&1 | tee -a metric-research-logs/circuit-parse.log
           done
           ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' metric-research-logs/circuit-parse.log
@@ -161,6 +163,13 @@ jobs:
           bash tools/apex_ci_isolated_test.sh asset_calibration_039_test.gd 2>&1 | tee metric-research-logs/asset-calibration.log
           grep -Fx METRIC_ASSET_CALIBRATION_PASS metric-research-logs/asset-calibration.log
           ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|ASSET_CALIBRATION_FAIL)' metric-research-logs/asset-calibration.log
+      - name: Audit integrated laboratory traffic on pinned source chords
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh integrated_traffic_039_test.gd 2>&1 | tee metric-research-logs/integrated-traffic.log
+          grep -Fx METRIC_INTEGRATED_TRAFFIC_PASS metric-research-logs/integrated-traffic.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|INTEGRATED_TRAFFIC_FAIL)' metric-research-logs/integrated-traffic.log
       - name: Verify complete metric coverage and aggregate reports
         shell: bash
         run: |
@@ -174,6 +183,23 @@ jobs:
           assert base.count("METRIC_RESEARCH_SHARD_PASS base") == 1
           for marker in ("METRIC_EXTERNAL_SOURCE_REPORT", "METRIC_BRA_IDENTITY_REPORT", "METRIC_HISTORICAL_CALENDAR_REPORT", "METRIC_HISTORICAL_OUTLINE_REPORT", "METRIC_CROSS_SOURCE_REPORT", "METRIC_STATION_REPORT", "METRIC_SPEED_REPORT", "METRIC_FIXED_SUPPORT_REPORT", "METRIC_CUBIC_REPORT", "METRIC_C2_REPORT", "METRIC_CUBIC_SPEED_REPORT", "METRIC_CUBIC_PRECISION_REPORT", "METRIC_GEOMETRY_REPORT"):
               assert sum(line.startswith(marker + " ") for line in base) == 1, marker
+          traffic = [json.loads(line.split(" ",1)[1]) for line in (root / "integrated-traffic.log").read_text().splitlines() if line.startswith("METRIC_INTEGRATED_TRAFFIC_REPORT ")]
+          assert len(traffic) == 1
+          tr = traffic[0]
+          assert tr["checks"] == 78 and tr["failures"] == 0 and tr["scenarios"] == 1440 and tr["grid_pairs"] == 276
+          assert [t["code"] for t in tr["tracks"]] == expected
+          assert not any(tr[k] for k in ("metric_calibrated","sporting_ready","motion_authorized"))
+          assert sum(tr["totals"].values()) == 1440 and tr["totals"]["unresolved"] == tr["totals"]["kinematic_veto"] == 0
+          for t in tr["tracks"]:
+              assert len(t["indices"]) == len(set(t["indices"])) == 16
+              assert sum(t["counts"].values()) == 96
+              assert set(t["by_case"]) == {"small_pair","large_pair","mixed_pair","small_triple","third_intrusion","outside_corridor"}
+              assert all(sum(v.values()) == 16 for v in t["by_case"].values())
+              assert all(t["by_case"][k]["pair_veto"] == 16 for k in ("large_pair","mixed_pair","third_intrusion"))
+              assert t["by_case"]["outside_corridor"]["corridor_veto"] == 16
+              assert all(t["counts"][k] == sum(v[k] for v in t["by_case"].values()) for k in tr["totals"])
+          assert all(tr["totals"][k] == sum(t["counts"][k] for t in tr["tracks"]) for k in tr["totals"])
+          print("METRIC_INTEGRATED_TRAFFIC_SUMMARY",json.dumps({k:tr[k] for k in ("checks","scenarios","grid_pairs","totals","sporting_ready")}))
           assets = [json.loads(line.split(" ",1)[1]) for line in (root / "asset-calibration.log").read_text().splitlines() if line.startswith("METRIC_ASSET_CALIBRATION_REPORT ")]
           assert len(assets) == 1
           asset = assets[0]
