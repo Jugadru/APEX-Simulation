@@ -322,6 +322,46 @@ Scheduler por eventos/dias/sessões, filas de prioridade, índices por ID, dirty
 
 Preservar AGENTS.md: FAST + APEX Test Lab + regressões direcionadas; FULL e stress pesado apenas por solicitação explícita. Testar IDs, contratos, contabilidade, capacidade, componentes, grid, migração, determinismo, notícias e conteúdo. career_0667_20_season_data_stress.gd cobre campeonatos administrativos isolados, não carreira contínua nem 400 GPs completos. Registrar SHA, seeds, nível esportivo, tempo, memória e PASS/FAIL/NOT_RUN/INCONCLUSIVE/BLOCKED. Nenhuma implementação ou benchmark nesta revisão documental.
 
+## APEX Hybrid Simulation Engine — auditoria e trilha experimental (03/12/2026)
+
+Auditoria estática de main: árvores Git APEX-Simulation 0c282db61ce011596bde132d030dcaea9b89547a, Hyper d1c853c07a1c8b55c9c204c144bbc846a083d12e, Engineering Lab b4e2aa8ef50ee37fb7d7e97f9722e1dfbe6f0aa4 (identificadores de árvore, não commits). Nenhuma execução nova, promoção ou alteração de motor. Evidências históricas não são benchmark atual.
+
+### Evidência e riscos
+
+- Core 2: scripts/core/race_replay_0660.gd (blob auditado via main), STEP=0.20, comandos ordenados por tick/sequence antes de race.step(STEP), hash por tick no caminho de gravação/verificação; replay valida STEP e runtime. scripts/race_engine.gd L696–706 aceita até 4s por chamada, subdivide em até 0.20s, admite residual: auditar todos os chamadores e não confundir chamadas diretas com sessão fixa de 5 Hz. L708–754 clima, snapshot congelado e cópia superficial; preservar contrato de não mutação de membros aninhados. main.gd L765–827 interpola ticks adjacentes, orçamento interativo 12ms e limite 16 ticks; backlog limitado reduz aceleração efetiva, não salta ticks esportivos. Auditar contadores ligados a 0.2s, RNG, ordem de comandos, pit e eventos antes de alterar frequência.
+- race_space_0655.gd L104–108,197–207: laços aninhados/iterativos candidatos a perfil; L272–300 já evita ordenação redundante e cacheia limites por tick. Não reimplementar otimizações existentes.
+- qa/profiler_0657/benchmarks_summary.json: histórico v0.6.5.7, i5-7500, 24 carros, 3 voltas, seed 6557, headless. Medianas base seco 6.398326s e chuva 7.120829s; hashes iguais dentro de cada clima entre base/off/on. Repetição 0 profiler ON: overtaking 2668.673/3111.570ms, snapshot 1533.159/1567.719ms, pace/thermal/DRS/KERS 1101.081/1180.370ms (seco/chuva). Escopos inclusivos podem sobrepor; não somar como tempo exclusivo. Priorizar novo perfil de racecraft, snapshot, hash/replay, alocações e fronteira nativa.
+- Hyper: game/experimental/apex2/simulation_kernel.gd STEP_MS=200, clock_ms=tick*STEP_MS, progresso inteiro com resto, IDs ordenados, comandos antes de movimento. Integrador v1 explicitamente cinemático, não física competitiva. hyper/kernel.gd herda passo, estratégia por intervalo padrão 50 ticks (10s), cursor meteorológico; hyper2/kernel.gd amostra erros por seed/car/tick/canal e ordena tráfego. indexed_queue.gd já indexa comandos; avaliar reaproveitamento, não duplicar. Investigar contato/TOI e substeps existentes antes de prototipar. Inteiros não provam determinismo integral (há operações float).
+- Engineering Lab: simulation_foundation.py valida tick_ms 1–1000, até 10000 ticks e workload limitado; simulation_runner.py integra carros longitudinais sintéticos independentes e compara replay racional; simulation_events.py cursor causal por tick, não DES que salta tempo; simulation_competition.py limita comparação a 240 ticks. Não equivalem ao motor oficial.
+- Native Core: docs/APEX_0723_NATIVE_CORE_BENCHMARK.md registra head histórico dfa5f01: scalar micro Linux/Windows 0.868x/0.869x; batch24 5.290x/4.431x; batch240 5.920x/4.837x. Macro Linux scalar sem divergência nos sete cenários, redução negativa 0.19–1.01%; Windows macro NOT_RUN. Batch não integrado/medido no motor. Manter gates existentes: micro >=2x incluindo fronteira, macro mediana >=10% redução, P99 <=1.05x, RSS <=1.10x, equivalência exata. Não promover scalar.
+
+### Trilha H — destinos existentes, sem novas versões numeradas
+
+| ID | Escopo incremental | Destino/dependência |
+|---|---|---|
+| H01 | Inventário de chamadores, relógios, timers, RNG, replay e contratos | Native Core research v0.7.2.1 como referência histórica; MU-01/02; não reabrir versão |
+| H02 | Perfil atualizado por fase, alocação, hash e CPU; baseline 5Hz | Native Core benchmark v0.7.2.3 como referência; FAST/Test Lab |
+| H03 | Contrato de relógio inteiro por tick e ordem de fases; adaptador legado | MU-02/03; H01; preservar STEP e formato legado |
+| H04 | Multi-Rate experimental: manter física 5Hz, testar cadências de IA lenta e invalidação por evento | Hyper isolado; H02/03 |
+| H05 | Inteligência esportiva acionada por eventos (chuva, pit, bandeiras, ordens) | H04; preservar reação no tick correto e regras de 2012 |
+| H06 | Índice espacial circular, vizinhos e broad phase com desempate por ID | H02; race_space existente; comparar com busca exaustiva |
+| H07 | SoA/buffers tipados e reutilização de snapshots | H02/06; preservar fronteira de save/replay |
+| H08 | Substeps determinísticos 2/4/8 dentro de 200ms, TOI e convergência | Hyper/Engineering Lab; H03/06; auditar contact_toi e kernels existentes |
+| H09 | C++ em lote somente para gargalo medido | Native Core v0.7.2.2–4 como contratos existentes, H07; fallback GDScript |
+| H10 | Jobs independentes com snapshot imutável, redução ordenada e RNG por canal | H07/09; sem paralelizar mutação compartilhada |
+| H11 | DES administrativo, fila por (tempo, prioridade, sequência, ID), cancelamento idempotente | MU-03/04; um scheduler, não criar outro |
+| H12 | L0 agregado/L1 sessão/L2 volta/L3 oficial | MU-09; calibrar estatisticamente níveis reduzidos, fixar nível antes da sessão |
+| H13 | Benchmark híbrido e validação de convergência | H04–12 conforme dependências; evidência por candidato |
+| H14 | Integração seletiva e rollback | H13; autorização explícita e gates Native Core/AGENTS.md |
+
+H01/H02 podem iniciar como auditoria sem interromper homologações. H11/H12 são trabalho compartilhado MU, não entregas duplicadas. H09 não cria uma segunda iniciativa Native Core. Hyper permanece independente e nenhuma promoção é automática.
+
+### Protocolo experimental
+
+Comparar baseline 5Hz com 10/20/40Hz internos (2/4/8 substeps), sem multiplicar comandos, RNG, desgaste, combustível ou eventos por número de substeps. Frequências de IA candidatas 1/2.5/5Hz, reação imediata a eventos no tick autoritativo. Usar tempos físicos em vez de contadores implicitamente dependentes de frequência somente em revisão experimental. Substeps sincronizados para carros interagentes; detecção de cruzamento/TOI, conservação, convergência contra referência refinada. Não usar FPS ou wall-clock para escolher passo esportivo. Preservar RNG legado; novos canais determinísticos apenas em revisão explícita. Ordem: comandos, ambiente, snapshot, propostas, resolução conjunta, commit, eventos/hash; confirmar ordem real antes de refatorar.
+
+Matriz proposta: Monza/Silverstone/Spa/Singapura/Mônaco, seco/chuva/transição, múltiplas seeds, largada, disputas, retardatários, BOX V21, double stack, replay seek, save/load, 1x/4x/16x/32x/64x e headless. Medir mediana/P95/P99 por tick, CPU, RSS, alocações, velocidade efetiva, custo de hash, primeira divergência e eventos ordenados. Otimizações semanticamente equivalentes exigem hash exato; mudanças físicas exigem nova revisão, replay legado intacto, convergência e critérios esportivos pré-fixados, não igualdade artificial com física antiga. Não confundir 64x solicitado com atingido. FAST + Test Lab + regressões direcionadas; FULL e stress pesado apenas por solicitação explícita. Nenhum benchmark novo executado: NOT_RUN. Gargalos atuais ainda não medidos; candidatos não homologados.
+
 ## Protocolo de entrega e validação aplicável a cada versão
 
 1. Conferir a main, AGENTS.md, o código real e a implementação anterior; o
