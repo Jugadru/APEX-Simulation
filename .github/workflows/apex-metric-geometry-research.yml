@@ -46,6 +46,7 @@ on:
       - 'tests/metric_geometry_research_test.gd'
       - 'data/research/metric_source_manifest.json'
       - 'tools/research_historical_outlines.py'
+      - 'tools/audit_stage39_closure.py'
       - '.github/workflows/apex-metric-geometry-research.yml'
   workflow_dispatch:
 permissions:
@@ -673,6 +674,12 @@ jobs:
           print("METRIC_GEOMETRY_RESEARCH_PASS")
           PY
           grep -Fx METRIC_GEOMETRY_RESEARCH_PASS metric-geometry.log
+      - name: Audit Stage39 research closure without sporting authorization
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/audit_stage39_closure.py --logs metric-research-logs --manifest data/research/metric_source_manifest.json --season data/season_2012.json --output metric-research-logs/stage39-closure.json | tee metric-research-logs/stage39-closure.log
+          grep -Fx METRIC_STAGE39_CLOSURE_AUDIT_PASS metric-research-logs/stage39-closure.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
