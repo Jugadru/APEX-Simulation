@@ -43,6 +43,20 @@ func _run() -> void:
 	forged.timing_line_verified=true
 	check(not is_finite(S.station(forged,0.0)),"no claimed verification")
 	var edges: Dictionary=M.width_profile(100.0,[{"s":0.0,"left":4.0,"right":7.0},{"s":50.0,"left":4.0,"right":7.0}],"synthetic")
+	# Reproduce a negative sub-ULP remainder using a nonconstant width
+	# profile. Expected seam value comes from the first input knot, not
+	# from another invocation of the implementation under test.
+	var seam_lap: float=5000.0
+	var seam_edges: Dictionary=M.width_profile(seam_lap,[{"s":0.0,"left":4.0,"right":7.0},{"s":2500.0,"left":8.0,"right":3.0}],"synthetic varying seam")
+	check(M.periodic_station(-0.0000000000001,seam_lap)==0.0,"rounded upper endpoint canonicalized")
+	check(M.periodic_station(seam_lap,seam_lap)==0.0 and M.periodic_station(-2.0*seam_lap,seam_lap)==0.0,"exact positive and negative cycles")
+	check(M.periodic_station(-25.0,seam_lap)==4975.0,"ordinary negative remainder unchanged")
+	check(M.periodic_station(seam_lap-0.000001,seam_lap)==seam_lap-0.000001 and M.periodic_station(0.000001,seam_lap)==0.000001,"interior coordinates not snapped")
+	check(not is_finite(M.periodic_station(1.0,0.0)) and not is_finite(M.periodic_station(INF,seam_lap)) and not is_finite(M.periodic_station(1.0,INF)),"invalid periods and coordinates vetoed")
+	check(M.edges_at(seam_edges,-0.0000000000001)==Vector2(4.0,7.0) and M.edges_at(seam_edges,seam_lap)==Vector2(4.0,7.0),"independent exact seam width")
+	check(M.edges_at(seam_edges,1250.0)==Vector2(6.0,5.0) and M.edges_at(seam_edges,-1250.0)==Vector2(6.0,5.0),"nonconstant interior interpolation unchanged")
+	var seam_loop: Dictionary=M.station_loop([Vector2(0.0,0.0),Vector2(1250.0,0.0),Vector2(1250.0,1250.0),Vector2(0.0,1250.0)])
+	check(M.station_point(seam_loop,-0.0000000000001)==Vector2.ZERO and M.station_point(seam_loop,seam_lap)==Vector2.ZERO,"closed station point shares canonical origin")
 	var source: Dictionary={"length_m":100.0,"edges":edges}
 	check(S.oriented_widths(f,source,0.0)==Vector2(4.0,7.0) and S.oriented_widths(rev,source,0.0)==Vector2(7.0,4.0),"direction swaps asymmetric widths")
 	check(not S.oriented_widths(f,{"length_m":99.0,"edges":edges},0.0).is_finite(),"wrong source lap veto")
@@ -77,17 +91,29 @@ func _run() -> void:
 		var max_error: float=0.0
 		var max_inverse: float=0.0
 		var width_ok: bool=true
+		var canonical_ok: bool=true
+		var legacy_endpoint_hits: int=0
 		for i in range(-256,513):
 			var p: float=float(i)/256.0
 			var s: float=S.station(reg,p)
 			max_error=maxf(max_error,absf(s-G.hypothetical_station(p,float(src.length_m),fit.best)))
 			max_inverse=maxf(max_inverse,absf(S.progress_at(reg,s)-p))
+			var legacy_wrapped: float=fposmod(s,float(src.length_m))
+			if legacy_wrapped==float(src.length_m):
+				legacy_endpoint_hits+=1
+			var wrapped: float=M.periodic_station(s,float(src.length_m))
+			canonical_ok=canonical_ok and is_finite(wrapped) and wrapped>=0.0 and wrapped<float(src.length_m)
 			var raw_width: Vector2=M.edges_at(src.edges,s)
 			var expected: Vector2=Vector2(raw_width.y,raw_width.x) if reg.direction==-1 else raw_width
-			width_ok=width_ok and S.oriented_widths(reg,src,p).distance_to(expected)<0.000001
+			var actual: Vector2=S.oriented_widths(reg,src,p)
+			width_ok=width_ok and raw_width.is_finite() and actual.is_finite() and actual.distance_to(expected)<0.000001
 		check(max_error<0.000001 and max_inverse<0.000000001,"legacy fit consistency and inverse "+code)
 		check(width_ok and S.crossing_count(reg,0.99,1.01)==1,"oriented widths and seam "+code)
-		reports.append({"code":code,"origin_hypothesis_m":reg.origin_m,"direction_hypothesis":reg.direction,"max_station_error_m":max_error,"max_inverse_error":max_inverse,"samples":769,"timing_line_verified":false,"direction_verified":false,"sporting_ready":false})
+		check(canonical_ok,"all 769 cyclic coordinates inside half-open interval "+code)
+		var first: Dictionary=src.edges.knots[0]
+		var seam_width: Vector2=Vector2(float(first.left),float(first.right))
+		check(M.edges_at(src.edges,-0.0000000000001)==seam_width and M.edges_at(src.edges,float(src.length_m))==seam_width,"independent source seam width "+code)
+		reports.append({"code":code,"origin_hypothesis_m":reg.origin_m,"direction_hypothesis":reg.direction,"max_station_error_m":max_error,"max_inverse_error":max_inverse,"samples":769,"legacy_endpoint_hits":legacy_endpoint_hits,"canonical_ok":canonical_ok,"timing_line_verified":false,"direction_verified":false,"sporting_ready":false})
 	check(reports.size()==15 and manifest.missing==["MON","EUR","SIN","KOR","IND"],"all sources accounted without fabricated timing")
 	print("METRIC_STATION_REGISTRATION_REPORT ",JSON.stringify({"checks":checks,"failures":failures.size(),"tracks":reports,"missing":manifest.missing,"timing_line_verified":false,"direction_verified":false,"sporting_ready":false,"motion_authorized":false}))
 	if failures.is_empty(): print("METRIC_STATION_REGISTRATION_PASS")

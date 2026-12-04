@@ -97,11 +97,23 @@ static func width_profile(lap_m: float, samples: Array, source: String) -> Dicti
 		last=x
 	return {"lap_m":lap_m,"knots":knots,"source":source}
 
+# Canonical coordinate for CLOSED spatial lookup only. A negative
+# remainder just below zero can round to lap when fposmod adds lap.
+# The two endpoints are equivalent on a closed loop, but the lookup
+# domain is strictly [0,lap). Do not apply an epsilon or snap interior
+# points. Do not use this alone with unwrapped clock cycle counters.
+static func periodic_station(s: float,lap: float) -> float:
+	if not is_finite(s) or not is_finite(lap) or lap<=0.0: return INF
+	var x: float=fposmod(s,lap)
+	if x==lap: return 0.0
+	return x if is_finite(x) and x>=0.0 and x<lap else INF
+
 # Internal consumers accept only profiles constructed by width_profile().
 static func edges_at(profile: Dictionary, s: float) -> Vector2:
 	if profile.is_empty() or not is_finite(s): return Vector2(-INF,-INF)
 	var lap: float=float(profile.lap_m)
-	var x: float=fposmod(s,lap)
+	var x: float=periodic_station(s,lap)
+	if not is_finite(x): return Vector2(-INF,-INF)
 	var knots: Array=profile.knots
 	for i in range(knots.size()):
 		var a: Dictionary=knots[i]
@@ -511,7 +523,8 @@ static func station_loop(points: Array, edges: Dictionary={}) -> Dictionary:
 static func station_point(loop: Dictionary, s: float) -> Vector2:
 	if loop.is_empty() or not is_finite(s): return Vector2(INF,INF)
 	var lap: float=float(loop.length_m)
-	var x: float=fposmod(s,lap)
+	var x: float=periodic_station(s,lap)
+	if not is_finite(x): return Vector2(INF,INF)
 	var stations: PackedFloat64Array=loop.stations_m
 	var points: Array=loop.points_m
 	var lo: int=0

@@ -109,6 +109,13 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/apex-outline-venv"
           "$RUNNER_TEMP/apex-outline-venv/bin/pip" install 'svgpathtools==1.6.1'
           "$RUNNER_TEMP/apex-outline-venv/bin/python" tools/research_historical_outlines.py --directory "$APEX_METRIC_SOURCE_DIR" --manifest data/research/metric_source_manifest.json --season data/season_2012.json
+      - name: Audit periodic station and timing-origin hypotheses
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh station_registration_039_test.gd 2>&1 | tee metric-research-logs/station-registration.log
+          grep -Fx METRIC_STATION_REGISTRATION_PASS metric-research-logs/station-registration.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|STATION_REGISTRATION_FAIL)' metric-research-logs/station-registration.log
       - name: Metric geometry base and isolated lateral shards
         shell: bash
         run: |
@@ -190,13 +197,6 @@ jobs:
           bash tools/apex_ci_isolated_test.sh historical_recovery_039_test.gd 2>&1 | tee metric-research-logs/historical-recovery.log
           grep -Fx METRIC_HISTORICAL_RECOVERY_PASS metric-research-logs/historical-recovery.log
           ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|HISTORICAL_RECOVERY_FAIL)' metric-research-logs/historical-recovery.log
-      - name: Audit periodic station and timing-origin hypotheses
-        shell: bash
-        run: |
-          set -euo pipefail
-          bash tools/apex_ci_isolated_test.sh station_registration_039_test.gd 2>&1 | tee metric-research-logs/station-registration.log
-          grep -Fx METRIC_STATION_REGISTRATION_PASS metric-research-logs/station-registration.log
-          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|STATION_REGISTRATION_FAIL)' metric-research-logs/station-registration.log
       - name: Verify complete metric coverage and aggregate reports
         shell: bash
         run: |
@@ -213,12 +213,13 @@ jobs:
           registrations = [json.loads(line.split(" ",1)[1]) for line in (root / "station-registration.log").read_text().splitlines() if line.startswith("METRIC_STATION_REGISTRATION_REPORT ")]
           assert len(registrations) == 1
           sr = registrations[0]
-          assert sr["checks"] == 100 and sr["failures"] == 0
+          assert sr["checks"] == 138 and sr["failures"] == 0
           assert [q["code"] for q in sr["tracks"]] == expected
           assert sr["missing"] == ["MON","EUR","SIN","KOR","IND"]
           assert not any(sr[k] for k in ("timing_line_verified","direction_verified","sporting_ready","motion_authorized"))
           for q in sr["tracks"]:
               assert q["samples"] == 769 and q["direction_hypothesis"] in (-1,1)
+              assert q["canonical_ok"] is True and 0 <= q["legacy_endpoint_hits"] <= q["samples"]
               assert 0 <= q["max_station_error_m"] < 1e-6 and 0 <= q["max_inverse_error"] < 1e-9
               assert not any(q[k] for k in ("timing_line_verified","direction_verified","sporting_ready"))
           print("METRIC_STATION_REGISTRATION_SUMMARY",json.dumps(sr))
