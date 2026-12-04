@@ -28,6 +28,8 @@ on:
       - 'tests/asset_calibration_039_test.gd'
       - 'scripts/experimental/race_integrated_traffic_039.gd'
       - 'tests/integrated_traffic_039_test.gd'
+      - 'scripts/experimental/race_circuit_migration_039.gd'
+      - 'tests/circuit_migration_039_test.gd'
       - 'scripts/car_model_3d.gd'
       - 'tests/car_model_smoke_test.gd'
       - 'scripts/race_engine.gd'
@@ -54,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p metric-research-logs
-          for script in scripts/experimental/race_metric_circuit_039.gd tests/metric_circuit_039_test.gd scripts/experimental/race_asset_calibration_039.gd tests/asset_calibration_039_test.gd scripts/experimental/race_integrated_traffic_039.gd tests/integrated_traffic_039_test.gd; do
+          for script in scripts/experimental/race_metric_circuit_039.gd tests/metric_circuit_039_test.gd scripts/experimental/race_asset_calibration_039.gd tests/asset_calibration_039_test.gd scripts/experimental/race_integrated_traffic_039.gd tests/integrated_traffic_039_test.gd scripts/experimental/race_circuit_migration_039.gd tests/circuit_migration_039_test.gd; do
             godot --headless --path . --check-only --script "res://$script" 2>&1 | tee -a metric-research-logs/circuit-parse.log
           done
           ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' metric-research-logs/circuit-parse.log
@@ -170,6 +172,13 @@ jobs:
           bash tools/apex_ci_isolated_test.sh integrated_traffic_039_test.gd 2>&1 | tee metric-research-logs/integrated-traffic.log
           grep -Fx METRIC_INTEGRATED_TRAFFIC_PASS metric-research-logs/integrated-traffic.log
           ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|INTEGRATED_TRAFFIC_FAIL)' metric-research-logs/integrated-traffic.log
+      - name: Audit isolated Brazil circuit identity migration candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh circuit_migration_039_test.gd 2>&1 | tee metric-research-logs/circuit-migration.log
+          grep -Fx METRIC_CIRCUIT_MIGRATION_PASS metric-research-logs/circuit-migration.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|CIRCUIT_MIGRATION_FAIL)' metric-research-logs/circuit-migration.log
       - name: Verify complete metric coverage and aggregate reports
         shell: bash
         run: |
@@ -183,6 +192,17 @@ jobs:
           assert base.count("METRIC_RESEARCH_SHARD_PASS base") == 1
           for marker in ("METRIC_EXTERNAL_SOURCE_REPORT", "METRIC_BRA_IDENTITY_REPORT", "METRIC_HISTORICAL_CALENDAR_REPORT", "METRIC_HISTORICAL_OUTLINE_REPORT", "METRIC_CROSS_SOURCE_REPORT", "METRIC_STATION_REPORT", "METRIC_SPEED_REPORT", "METRIC_FIXED_SUPPORT_REPORT", "METRIC_CUBIC_REPORT", "METRIC_C2_REPORT", "METRIC_CUBIC_SPEED_REPORT", "METRIC_CUBIC_PRECISION_REPORT", "METRIC_GEOMETRY_REPORT"):
               assert sum(line.startswith(marker + " ") for line in base) == 1, marker
+          migration = [json.loads(line.split(" ",1)[1]) for line in (root / "circuit-migration.log").read_text().splitlines() if line.startswith("METRIC_CIRCUIT_MIGRATION_REPORT ")]
+          assert len(migration) == 1
+          mig = migration[0]
+          assert mig["checks"] == 24 and mig["failures"] == 0 and mig["legacy_id"] == "br-1977"
+          assert [q["count"] for q in mig["candidates"]] == [64,128,256]
+          assert not mig["sporting_ready"] and not mig["motion_authorized"]
+          for q in mig["candidates"]:
+              assert q["source_id"] == "br-1940" and 0 <= q["rms_m"] < mig["legacy_rms_m"]*.5
+              assert q["rms_m"] <= q["max_m"] < mig["legacy_max_m"]
+              assert not q["sporting_ready"] and not q["motion_authorized"]
+          print("METRIC_CIRCUIT_MIGRATION_SUMMARY",json.dumps(mig))
           traffic = [json.loads(line.split(" ",1)[1]) for line in (root / "integrated-traffic.log").read_text().splitlines() if line.startswith("METRIC_INTEGRATED_TRAFFIC_REPORT ")]
           assert len(traffic) == 1
           tr = traffic[0]
