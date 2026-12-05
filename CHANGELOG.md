@@ -1,5 +1,9 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Experimental — 047 adaptive cache retention (not released)
+
+- Default-off segmented LRU for compact tables only: eight contexts unchanged, at most four protected by repeated use, demotion by recency and eviction from probation. No timing-dependent decisions, new sporting state, arithmetic or search changes. Evict before allocating a new table. Native tests cover stable, scan-pressure and phase-change traces, exact plan bytes, bounded metadata, rollback and an additional adaptive-enabled dry Monza 640-tick parity run. Prior PR #226 CI 47524710855 PASS (223 checks): compact median 95817 vs 131657 us, numeric payload 214272 bytes, dry Monza 640 pairs of hashes equal and 11462 -> 6248 new states. No eviction in that prior race fixture, so retention is a pressure experiment, not an established real-race gain. Physical and full-distance gates pending.
+
 ## Experimental — 047 compact strategy state (not released)
 
 - Separate default-off compact cross-lap memo with binary64 costs and int32 successor slots, preserving full search, exact arithmetic and epsilon/iteration order. Reconstruct only winning sequence; old dictionary recurrence remains reference/fallback. Eight contexts, 128 laps, theoretical dense payload ceiling 594432 bytes excluding all other overhead and caches. Same 23-plan, three-pair exact output and state-count comparison; LRU, mutation, oversized fallback and rollback tests; same-host dry Monza 640-tick A/B with four replay seeks. Candidate native validation and physical/full-distance gates pending. Prior PR #225 FAST 47522314007 PASS (160 checks), median 266856 to 117289 us and 9543 to 4041 states on paired instrumented headless fixture; no FPS claim.

@@ -357,8 +357,10 @@ func _probe_cross_lap_047(race, nominated: Array) -> void:
 	check(Stint._cross_memos_047.is_empty() and Stint._cross_order_047.is_empty(),"cross rollback")
 	print("STRATEGY_CROSS_LAP_047_OBSERVED ",JSON.stringify({"cases":cases.size(),"control_us":control_times,"cross_us":cross_times,"control_counters":control_counts,"cross_counters":cross_counts,"note":"paired instrumented headless plan fixture; not physical FPS"}))
 	_probe_compact_047(cases)
+	_probe_retention_047(cases[0])
 
 func _reset_strategy_experiments_047() -> void:
+	Stint.experimental_adaptive_retention_047 = false
 	Stint.experimental_compact_state_047 = false
 	Stint.experimental_cross_lap_047 = false
 	Stint.experimental_exact_prefix_cache_047 = false
@@ -438,16 +440,79 @@ func _probe_compact_047(cases: Array) -> void:
 	check(Stint._compact_memos_047.is_empty() and Stint._compact_order_047.is_empty(),"compact rollback")
 	print("STRATEGY_COMPACT_047_OBSERVED ",JSON.stringify({"cases":cases.size(),"control_us":control_times,"compact_us":candidate_times,"control_states":control_states,"compact_states":candidate_states,"peak_dense_payload_bytes":max_payload,"note":"instrumented headless fixture; payload excludes object overhead and other caches"}))
 
+func _probe_retention_047(row: Dictionary) -> void:
+	check(not Stint.experimental_adaptive_retention_047,"retention defaults off")
+	# Three traces: stable working set, recurring hot contexts interleaved
+	# with one-off contexts, and a phase change replacing the hot set.
+	var traces: Array = [
+		[0,1,2,3,0,1,2,3,0,1,2,3],
+		[0,1,2,3,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0,1,2,3,16,17,18,19,20,21,22,23,0,1,2,3],
+		[0,1,2,3,0,1,2,3,4,5,6,7,4,5,6,7,8,9,10,11,12,13,14,15,4,5,6,7]
+	]
+	var car: Dictionary = row.car.duplicate(true)
+	car["laps_done"] = 4
+	car["wear"] = 0.0
+	var input_bytes: PackedByteArray = var_to_bytes([car,row])
+	var results: Array = []
+	for trace_id in range(traces.size()):
+		var reference := PackedByteArray()
+		var observations: Array = []
+		for enabled in [false,true]:
+			_reset_strategy_experiments_047()
+			Stint.experimental_cross_lap_047 = true
+			Stint.experimental_compact_state_047 = true
+			Stint.experimental_adaptive_retention_047 = enabled
+			Perf.set_enabled(true)
+			var plans: Array = []
+			var bounded: bool = true
+			var start: int = Time.get_ticks_usec()
+			for identity in traces[trace_id]:
+				plans.append(Stint.optimize(car,24,row.names,row.specs,12.0+float(identity)))
+				bounded = bounded and Stint._compact_memos_047.size()<=Stint.MAX_CROSS_CONTEXTS_047 and Stint._compact_order_047.size()==Stint._compact_memos_047.size() and Stint._compact_protected_047.size()<=Stint.MAX_PROTECTED_CONTEXTS_047
+				for key in Stint._compact_protected_047:
+					bounded = bounded and Stint._compact_memos_047.has(key)
+			var elapsed: int = Time.get_ticks_usec()-start
+			var counters: Dictionary = Perf.counters.duplicate()
+			Perf.set_enabled(false)
+			check(bounded,"retention bounded at every lookup "+str(trace_id))
+			check(bool(plans[0].get("valid",false)),"retention trace searches valid plan")
+			if enabled:
+				check(var_to_bytes(plans)==reference,"retention exact plans "+str(trace_id))
+			else:
+				reference = var_to_bytes(plans)
+				check(Stint._compact_protected_047.is_empty(),"LRU has no protected metadata")
+			observations.append({"adaptive":enabled,"us":elapsed,"counters":counters})
+		var lru: Dictionary = observations[0].counters
+		var adaptive: Dictionary = observations[1].counters
+		if trace_id==0:
+			check(int(lru.get(&"strategy.memo_new_states",0))==int(adaptive.get(&"strategy.memo_new_states",0)),"stable trace retains equal work")
+		if trace_id==1:
+			check(int(adaptive.get(&"strategy.memo_new_states",0))<int(lru.get(&"strategy.memo_new_states",0)) and int(adaptive.get(&"strategy.retention_protected_skip",0))>0,"scan resistance avoids recomputation")
+		if trace_id==2:
+			check(int(adaptive.get(&"strategy.retention_demotion",0))>0,"phase change demotes old contexts")
+		results.append({"trace":trace_id,"queries":traces[trace_id].size(),"observations":observations})
+	check(var_to_bytes([car,row])==input_bytes,"retention preserves inputs")
+	Stint.experimental_adaptive_retention_047 = false
+	var original: Dictionary = Stint.optimize(car,24,row.names,row.specs,12.0)
+	check(Stint._compact_protected_047.is_empty(),"live switch back to LRU clears metadata")
+	Stint.clear_compact_cache_047()
+	check(var_to_bytes(original)==var_to_bytes(Stint.optimize(car,24,row.names,row.specs,12.0)),"retention live rollback exact")
+	_reset_strategy_experiments_047()
+	check(Stint._compact_protected_047.is_empty() and Stint._compact_memos_047.is_empty(),"retention reset")
+	print("STRATEGY_RETENTION_047_OBSERVED ",JSON.stringify(results))
+
 func _probe_enabled_race_047(teams: Array, track: Dictionary) -> void:
 	# Actual dry Monza replay kernel, same-host A/B, not the external physical
 	# fixture or an official full-distance equivalence claim.
 	var reference := PackedByteArray()
 	var observations: Array = []
-	for enabled in [false,true]:
+	for mode in [0,1,2]:
 		_reset_strategy_experiments_047()
+		var enabled: bool = mode>0
 		Stint.experimental_exact_prefix_cache_047 = enabled
 		Stint.experimental_cross_lap_047 = enabled
 		Stint.experimental_compact_state_047 = enabled
+		Stint.experimental_adaptive_retention_047 = mode==2
 		Perf.set_enabled(true)
 		var engine = Race.new(teams.duplicate(true),"Ferrari",660,{},track.duplicate(true),{})
 		engine.configure_weather("Seco")
@@ -477,7 +542,7 @@ func _probe_enabled_race_047(teams: Array, track: Dictionary) -> void:
 				for target in [446,502,121,640]:
 					var sought: bool = viewer.seek(target)
 					check(sought and Codec.sporting_hash(viewer.race,viewer.policy)==session.hashes[target-1],"compact dry seek "+str(target))
-		observations.append({"enabled":enabled,"ticks":session.tick,"counters":counters})
+		observations.append({"enabled":enabled,"adaptive":mode==2,"ticks":session.tick,"counters":counters})
 	_reset_strategy_experiments_047()
 	print("STRATEGY_ENABLED_RACE_047_OBSERVED ",JSON.stringify(observations))
 

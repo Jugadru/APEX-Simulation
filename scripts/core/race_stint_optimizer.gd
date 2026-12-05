@@ -78,14 +78,49 @@ static var experimental_compact_state_047: bool = false
 static var _compact_memos_047: Dictionary = {}
 static var _compact_order_047: Array[String] = []
 
+# Experimental segmented LRU. A second access promotes a context, while
+# the least recently reused protected context returns to probation when
+# protection is full. Never expands the existing eight-table budget.
+const MAX_PROTECTED_CONTEXTS_047: int = 4
+static var experimental_adaptive_retention_047: bool = false
+static var _compact_protected_047: Array[String] = []
+
 static func clear_compact_cache_047() -> void:
 	_compact_memos_047.clear()
 	_compact_order_047.clear()
+	_compact_protected_047.clear()
+
+static func _compact_promote_047(key: String) -> void:
+	var already_protected: bool = _compact_protected_047.has(key)
+	_compact_protected_047.erase(key)
+	_compact_protected_047.append(key)
+	if not already_protected and Perf.enabled:
+		Perf.count(&"strategy.retention_promotion")
+	while _compact_protected_047.size() > MAX_PROTECTED_CONTEXTS_047:
+		_compact_protected_047.pop_front()
+		if Perf.enabled: Perf.count(&"strategy.retention_demotion")
+
+static func _compact_victim_047() -> String:
+	var victim: String = _compact_order_047[0]
+	if experimental_adaptive_retention_047:
+		for key in _compact_order_047:
+			if not _compact_protected_047.has(key):
+				victim = key
+				break
+		if victim != _compact_order_047[0] and Perf.enabled:
+			Perf.count(&"strategy.retention_protected_skip")
+	_compact_protected_047.erase(victim)
+	_compact_order_047.erase(victim)
+	return victim
 
 static func _compact_memo_047(key: String, laps: int) -> CompactMemo047:
+	if not experimental_adaptive_retention_047 and not _compact_protected_047.is_empty():
+		_compact_protected_047.clear()
 	if _compact_memos_047.has(key):
 		_compact_order_047.erase(key)
 		_compact_order_047.append(key)
+		if experimental_adaptive_retention_047:
+			_compact_promote_047(key)
 		if Perf.enabled:
 			Perf.count(&"strategy.memo_hit")
 			Perf.count(&"strategy.cross_hit")
@@ -93,14 +128,15 @@ static func _compact_memo_047(key: String, laps: int) -> CompactMemo047:
 	if Perf.enabled:
 		Perf.count(&"strategy.memo_miss")
 		Perf.count(&"strategy.cross_miss")
-	var table := CompactMemo047.new((laps+1)*2*4*(MAX_STOPS+1))
-	_compact_memos_047[key] = table
-	_compact_order_047.append(key)
-	while _compact_order_047.size() > MAX_CROSS_CONTEXTS_047:
-		_compact_memos_047.erase(_compact_order_047.pop_front())
+	# Evict before allocating the ninth table; no temporary extra table.
+	while _compact_order_047.size() >= MAX_CROSS_CONTEXTS_047:
+		_compact_memos_047.erase(_compact_victim_047())
 		if Perf.enabled:
 			Perf.count(&"strategy.memo_eviction")
 			Perf.count(&"strategy.cross_eviction")
+	var table := CompactMemo047.new((laps+1)*2*4*(MAX_STOPS+1))
+	_compact_memos_047[key] = table
+	_compact_order_047.append(key)
 	return table
 
 static func _compact_key_047(position: int, tyre_idx: int, mask: int, stops_done: int) -> int:
