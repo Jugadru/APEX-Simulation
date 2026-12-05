@@ -4,6 +4,7 @@ extends RefCounted
 ## Decision is advisory; manual schedules are never overwritten.
 const Strategy = preload("res://scripts/core/race_strategy.gd")
 const Rules = preload("res://scripts/core/race_rules.gd")
+const Perf = preload("res://scripts/debug/apex_perf_trace_0657.gd")
 const MAX_STOPS: int = 5
 const MAX_USABLE_WEAR: float = 96.0
 const BIG_COST: float = 1.0e12
@@ -14,6 +15,52 @@ const MAX_SHARED_CONTEXTS: int = 28
 static var _shared_tail_memos: Dictionary = {}
 static var _shared_tail_order: Array[String] = []
 
+# Experimental, process-local, disabled by default. At most 64 curves of
+# 129 numeric entries. Never caches current tyre wear or sporting state.
+const MAX_PREFIX_CONTEXTS_047: int = 64
+const MAX_PREFIX_LAPS_047: int = 128
+static var experimental_exact_prefix_cache_047: bool = false
+static var _prefix_cache_047: Dictionary = {}
+static var _prefix_order_047: Array[String] = []
+
+static func clear_prefix_cache_047() -> void:
+	_prefix_cache_047.clear()
+	_prefix_order_047.clear()
+
+# Separate bounded experimental tables. Absolute position is safe only
+# with the same finish lap, ordered compounds, exact fresh-tyre parameters,
+# required mask and effective pit loss. First-stint wear remains uncached.
+const MAX_CROSS_CONTEXTS_047: int = 8
+const MAX_CROSS_LAPS_047: int = 128
+static var experimental_cross_lap_047: bool = false
+static var _cross_memos_047: Dictionary = {}
+static var _cross_order_047: Array[String] = []
+
+static func clear_cross_cache_047() -> void:
+	_cross_memos_047.clear()
+	_cross_order_047.clear()
+
+static func _cross_memo_047(key: String) -> Dictionary:
+	if _cross_memos_047.has(key):
+		_cross_order_047.erase(key)
+		_cross_order_047.append(key)
+		if Perf.enabled:
+			Perf.count(&"strategy.memo_hit")
+			Perf.count(&"strategy.cross_hit")
+		return _cross_memos_047[key]
+	if Perf.enabled:
+		Perf.count(&"strategy.memo_miss")
+		Perf.count(&"strategy.cross_miss")
+	var table: Dictionary = {}
+	_cross_memos_047[key] = table
+	_cross_order_047.append(key)
+	while _cross_order_047.size() > MAX_CROSS_CONTEXTS_047:
+		_cross_memos_047.erase(_cross_order_047.pop_front())
+		if Perf.enabled:
+			Perf.count(&"strategy.memo_eviction")
+			Perf.count(&"strategy.cross_eviction")
+	return table
+
 static func _shared_memo(ctx: Dictionary) -> Dictionary:
 	# byte-exact identity; no rounded floats and no approximate weather keys.
 	# The first-stint prefix (which DOES depend on current wear) is deliberately
@@ -21,15 +68,18 @@ static func _shared_memo(ctx: Dictionary) -> Dictionary:
 	var key: String = var_to_bytes([ctx["names"], ctx["prefixes"],
 		ctx["required_mask"],ctx["start_lap"],ctx["remaining"],ctx["pit_loss"]]).hex_encode()
 	if _shared_tail_memos.has(key):
+		if Perf.enabled: Perf.count(&"strategy.memo_hit")
 		_shared_tail_order.erase(key)
 		_shared_tail_order.append(key)
 		return _shared_tail_memos[key]
+	if Perf.enabled: Perf.count(&"strategy.memo_miss")
 	var table: Dictionary = {}
 	_shared_tail_memos[key] = table
 	_shared_tail_order.append(key)
 	while _shared_tail_order.size() > MAX_SHARED_CONTEXTS:
 		var gone: String = _shared_tail_order.pop_front()
 		_shared_tail_memos.erase(gone)
+		if Perf.enabled: Perf.count(&"strategy.memo_eviction")
 	return table
 
 static func _penalty(wear: float, cliff: float) -> float:
@@ -46,6 +96,35 @@ static func _prefix(name: String, spec: Dictionary, initial_wear: float, remaini
 		total += float(spec.get("delta", 0.0)) + _penalty(wear, float(spec.get("cliff", 75.0)))
 		result.append(total)
 	return result
+
+# Zero-wear prefix depends only on these exact numeric inputs.
+# A longer curve is an exact prefix superset; operation order is unchanged.
+# Always return a detached slice.
+static func _fresh_prefix_047(name: String, spec: Dictionary, remaining: int, rate: float) -> Array:
+	if not experimental_exact_prefix_cache_047 or remaining < 0 or remaining > MAX_PREFIX_LAPS_047:
+		return _prefix(name, spec, 0.0, remaining, rate)
+	var delta: float = float(spec.get("delta", 0.0))
+	var cliff: float = float(spec.get("cliff", 75.0))
+	if not is_finite(delta) or not is_finite(cliff) or not is_finite(rate):
+		return _prefix(name, spec, 0.0, remaining, rate)
+	var key: String = var_to_bytes([delta, cliff, rate]).hex_encode()
+	var cached: Array = _prefix_cache_047.get(key, [])
+	if cached.size() > remaining:
+		_prefix_order_047.erase(key)
+		_prefix_order_047.append(key)
+		if Perf.enabled: Perf.count(&"strategy.prefix_hit")
+		return cached.slice(0, remaining + 1)
+	if Perf.enabled: Perf.count(&"strategy.prefix_miss")
+	var fresh: Array = _prefix(name, spec, 0.0, remaining, rate)
+	if _prefix_cache_047.has(key):
+		_prefix_order_047.erase(key)
+	_prefix_cache_047[key] = fresh
+	_prefix_order_047.append(key)
+	while _prefix_order_047.size() > MAX_PREFIX_CONTEXTS_047:
+		var gone: String = _prefix_order_047.pop_front()
+		_prefix_cache_047.erase(gone)
+		if Perf.enabled: Perf.count(&"strategy.prefix_eviction")
+	return fresh.slice(0, remaining + 1)
 
 static func _tail(position: int, tyre_idx: int, mask: int, stops_done: int,
 		ctx: Dictionary, memo: Dictionary) -> Dictionary:
@@ -100,14 +179,23 @@ static func optimize(car: Dictionary, race_laps: int, nominated: Array,
 	var remaining: int = race_laps - start_lap
 	if remaining <= 0:
 		return {"valid": false}
+	var started := Perf.begin() if Perf.enabled else 0
+	var phase_started := Perf.begin() if Perf.enabled else 0
 	var pace: Dictionary = Rules.PACES.get(str(car.get("pace", "Normal")), Rules.PACES["Normal"])
 	var multiplier: float = float(pace["wear"]) * maxf(0.7, float(car.get("track_wear_factor", 1.0)))
 	var prefixes: Dictionary = {}
+	var cross_ok: bool = experimental_cross_lap_047 and race_laps <= MAX_CROSS_LAPS_047 and is_finite(pit_loss)
+	var cross_params: Array = []
 	for item in names:
 		var compound: String = str(item)
 		var spec: Dictionary = specs[compound]
 		var rate: float = Strategy._wear_per_lap(compound, spec, 0.0, multiplier, 1.0)
-		prefixes[compound] = _prefix(compound, spec, 0.0, remaining, rate)
+		prefixes[compound] = _fresh_prefix_047(compound, spec, remaining, rate) if experimental_exact_prefix_cache_047 else _prefix(compound, spec, 0.0, remaining, rate)
+		if cross_ok:
+			var delta: float = float(spec.get("delta",0.0))
+			var cliff: float = float(spec.get("cliff",75.0))
+			cross_ok = is_finite(delta) and is_finite(cliff) and is_finite(rate)
+			cross_params.append([delta,cliff,rate])
 	var current_spec: Dictionary = specs[current]
 	var current_rate: float = Strategy._wear_per_lap(current, current_spec, 0.0, multiplier, 1.0)
 	var first_prefix: Array = _prefix(current, current_spec,
@@ -124,19 +212,41 @@ static func optimize(car: Dictionary, race_laps: int, nominated: Array,
 	var best: Dictionary = {"cost": BIG_COST, "stops": []}
 	if (mask & required_mask) == required_mask and float(first_prefix[remaining]) < BIG_COST:
 		best = {"cost": float(first_prefix[remaining]), "stops": []}
-	var memo: Dictionary = _shared_memo(ctx)
+	if Perf.enabled: Perf.end(&"strategy.stint_prefix",phase_started)
+	phase_started = Perf.begin() if Perf.enabled else 0
+	var memo: Dictionary
+	var tail_origin: int = 0
+	if cross_ok:
+		var cross_key: String = var_to_bytes([names,cross_params,required_mask,race_laps,maxf(1.0,pit_loss)]).hex_encode()
+		memo = _cross_memo_047(cross_key)
+		# The original recurrence is unchanged. Interpret its position as
+		# absolute lap; remaining = finish - absolute position, and recorded
+		# stops = 0 + absolute position + duration. Every reachable suffix
+		# is shorter than the freshly calculated local prefixes.
+		ctx["start_lap"] = 0
+		ctx["remaining"] = race_laps
+		tail_origin = start_lap
+	else:
+		memo = _shared_memo(ctx)
+	var old_size: int = memo.size() if Perf.enabled else 0
+	if Perf.enabled: Perf.end(&"strategy.stint_memo_lookup",phase_started)
+	phase_started = Perf.begin() if Perf.enabled else 0
 	for duration in range(1, remaining):
 		var first_cost: float = float(first_prefix[duration])
 		if first_cost >= BIG_COST:
 			break
 		for next_idx in range(names.size()):
 			var next_mask: int = mask | (1 << next_idx)
-			var tail: Dictionary = _tail(duration, next_idx, next_mask, 1, ctx, memo)
+			var tail: Dictionary = _tail(tail_origin + duration, next_idx, next_mask, 1, ctx, memo)
 			var cost: float = first_cost + maxf(1.0, pit_loss) + float(tail["cost"])
 			if cost < float(best["cost"]) - 0.00001:
 				var sequence: Array = [{"lap": start_lap + duration, "compound": str(names[next_idx])}]
 				sequence.append_array(tail["stops"])
 				best = {"cost": cost, "stops": sequence}
+	if Perf.enabled:
+		Perf.end(&"strategy.stint_search",phase_started)
+		Perf.count(&"strategy.memo_new_states",memo.size()-old_size)
+		Perf.end(&"strategy.stint_optimizer",started)
 	if float(best["cost"]) >= BIG_COST:
 		return {"valid": false}
 	var chosen: Array = best["stops"]
