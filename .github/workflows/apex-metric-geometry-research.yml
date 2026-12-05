@@ -51,6 +51,8 @@ on:
       - 'tools/audit_osm_historical_039a.py'
       - 'tools/audit_osm_recovery_039a2.py'
       - 'tools/audit_historical_reconstruction_039a3.py'
+      - 'tools/audit_cross_source_039a4.py'
+      - 'data/research/cross_source_candidates_039a4.json'
       - 'data/research/osm_historical_queries_039a.json'
       - 'data/research/metric_recovery_candidates_039a.json'
       - '.github/workflows/apex-metric-geometry-research.yml'
@@ -122,6 +124,12 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/apex-outline-venv"
           "$RUNNER_TEMP/apex-outline-venv/bin/pip" install 'svgpathtools==1.6.1'
           "$RUNNER_TEMP/apex-outline-venv/bin/python" tools/research_historical_outlines.py --directory "$APEX_METRIC_SOURCE_DIR" --manifest data/research/metric_source_manifest.json --season data/season_2012.json
+      - name: Cross-check pinned archived raceways against historical outline shapes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/audit_cross_source_039a4.py --manifest data/research/cross_source_candidates_039a4.json --queries data/research/osm_historical_queries_039a.json --prior data/research/metric_recovery_candidates_039a.json --outlines "$APEX_METRIC_SOURCE_DIR/historical_outlines.json" --output metric-research-logs/cross-source-039a4.json | tee metric-research-logs/cross-source-039a4.log
+          grep -Fx METRIC_CROSS_SOURCE_039A4_AUDIT_PASS metric-research-logs/cross-source-039a4.log
       - name: Audit periodic station and timing-origin hypotheses
         shell: bash
         run: |
