@@ -1,5 +1,9 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Experimental — 047 cross-lap dynamic programming (not released)
+
+- Default-off separate exact suffix memo: same finish lap, ordered compounds, fresh-tyre cost parameters, regulatory mask and pit loss. Reuse original recurrence using absolute lap coordinates; first stint, arithmetic, tie order and output schema unchanged. Bounded to 8 contexts and 128 race laps, legacy fallback otherwise. Three alternating pairs of 23 plan queries compare exact serialized plans, state counts, input independence, eviction and rollback. Native test and physical full-race parity pending; no FPS claim. Prefix-only prior CI 47519282353 PASS, single 12-plan observation 110790/110471 us (no demonstrated material gain).
+
 ## Experimental — 047 exact tyre prefix cache (not released)
 
 - Opt-in only, default false. Reuse zero-wear tyre cost prefixes for exactly identical delta, cliff and wear rate; longer prefixes serve shorter horizons without changing numeric operations. Current wear, suffix search, tie breaks, memo policy, sporting revision and replay formats unchanged. Maximum 64 curves of 129 numeric entries; detached returns, non-finite/oversize fallback and explicit clear. Existing FAST test extends exact prefix/plan, invalidation, eviction, isolation and rollback checks; single-pass timings diagnostic only. Native validation and physical benchmark pending.

@@ -133,6 +133,7 @@ func _run() -> void:
 	check(plan_input==var_to_bytes([plan_car,nominated,race.tyre_specs]),"stint diagnostics preserve inputs")
 	print("STRATEGY_COST_ATTRIBUTION_047_OBSERVED ",JSON.stringify({"cold":cold,"warm":warm}))
 	_probe_prefix_cache_047(race, nominated)
+	_probe_cross_lap_047(race, nominated)
 	check(race.cars.size() == 24, "real grid of 24 drivers")
 	var car: Dictionary = race.player_cars()[0]
 	var car_id: int = int(car.get("id",-1))
@@ -258,6 +259,101 @@ func _probe_prefix_cache_047(race, nominated: Array) -> void:
 	Stint._shared_tail_memos.clear()
 	Stint._shared_tail_order.clear()
 	check(Stint._prefix_cache_047.is_empty() and Stint._prefix_order_047.is_empty(),"prefix reset and rollback")
+
+func _probe_cross_lap_047(race, nominated: Array) -> void:
+	check(not Stint.experimental_cross_lap_047,"cross-lap defaults off")
+	var car: Dictionary = race.player_cars()[0].duplicate(true)
+	var specs: Dictionary = race.tyre_specs.duplicate(true)
+	var name: String = str(car.get("tire",""))
+	var cases: Array = []
+	# Repeated dry laps then reverse seeks, changed wear and regulatory masks.
+	for lap in [0,1,2,3,4,5,6,7,8,9,3,0,17,30,48,51]:
+		var row: Dictionary = car.duplicate(true)
+		row["laps_done"] = lap
+		row["wear"] = float(lap%13)*4.0
+		row["track_wear_factor"] = 1.0
+		cases.append({"car":row,"specs":specs,"names":nominated,"laps":race.lap_count,"loss":race.pit_loss})
+	for i in range(7):
+		var row: Dictionary = car.duplicate(true)
+		row["laps_done"] = 5
+		row["track_wear_factor"] = 1.0
+		var spec_copy: Dictionary = specs.duplicate(true)
+		var ordered: Array = nominated.duplicate()
+		var loss: float = race.pit_loss
+		var laps: int = race.lap_count
+		match i:
+			0: row["used_tires"] = [name,"Intermediário"]
+			1: row["used_tires"] = nominated.duplicate()
+			2: row["track_wear_factor"] = 1.125
+			3: loss += 0.01
+			4: spec_copy[name]["cliff"] = float(specs[name].get("cliff",75.0))-0.1
+			5: ordered.reverse()
+			6: laps += 1
+		cases.append({"car":row,"specs":spec_copy,"names":ordered,"laps":laps,"loss":loss})
+	var inputs: PackedByteArray = var_to_bytes(cases)
+	var reference: PackedByteArray = PackedByteArray()
+	var control_times: Array = []
+	var cross_times: Array = []
+	var control_counts: Array = []
+	var cross_counts: Array = []
+	# Alternate order across three paired observations; prefix option held
+	# constant and all tables start cold each time. Timings are diagnostic.
+	Stint.experimental_exact_prefix_cache_047 = true
+	for round_id in range(3):
+		for enabled in ([false,true] if round_id%2==0 else [true,false]):
+			Stint.experimental_cross_lap_047 = enabled
+			Stint.clear_cross_cache_047()
+			Stint.clear_prefix_cache_047()
+			Stint._shared_tail_memos.clear()
+			Stint._shared_tail_order.clear()
+			Perf.reset()
+			Perf.set_enabled(true)
+			var result: Array = []
+			var start: int = Time.get_ticks_usec()
+			for item in cases:
+				result.append(Stint.optimize(item.car,item.laps,item.names,item.specs,item.loss))
+			var elapsed: int = Time.get_ticks_usec()-start
+			var counters: Dictionary = Perf.counters.duplicate()
+			Perf.set_enabled(false)
+			Perf.reset()
+			if reference.is_empty(): reference = var_to_bytes(result)
+			check(var_to_bytes(result)==reference,"cross-lap exact entire plans including absolute stop laps")
+			check(bool(result[0].get("valid",false)),"cross-lap initial plan valid")
+			if enabled:
+				cross_times.append(elapsed)
+				cross_counts.append(counters)
+				check(int(counters.get(&"strategy.cross_hit",0))>0,"actual cross-context reuse")
+				check(Stint._cross_memos_047.size()<=Stint.MAX_CROSS_CONTEXTS_047,"cross cache bounded")
+			else:
+				control_times.append(elapsed)
+				control_counts.append(counters)
+				check(Stint._cross_memos_047.is_empty(),"disabled cross path does not populate cache")
+	check(var_to_bytes(cases)==inputs,"cross-lap preserves inputs")
+	for i in range(3):
+		check(int(cross_counts[i].get(&"strategy.memo_new_states",0))<int(control_counts[i].get(&"strategy.memo_new_states",0)),"cross-lap avoids new states in repeated horizon fixture")
+	Stint.experimental_cross_lap_047 = true
+	Stint.clear_cross_cache_047()
+	# Force distinct small contexts to exercise LRU, then compare after eviction.
+	var short_car: Dictionary = car.duplicate(true)
+	short_car["laps_done"] = 4
+	var short_ref: Dictionary = Stint.optimize(short_car,8,nominated,specs,20.0)
+	for i in range(Stint.MAX_CROSS_CONTEXTS_047+1):
+		Stint.optimize(short_car,8,nominated,specs,21.0+float(i))
+	check(Stint._cross_memos_047.size()==Stint.MAX_CROSS_CONTEXTS_047 and Stint._cross_order_047.size()==Stint.MAX_CROSS_CONTEXTS_047,"cross LRU evicts")
+	check(var_to_bytes(Stint.optimize(short_car,8,nominated,specs,20.0))==var_to_bytes(short_ref),"exact recomputation after eviction")
+	short_car["laps_done"] = 127
+	var order_before: PackedByteArray = var_to_bytes(Stint._cross_order_047)
+	var oversize: Dictionary = Stint.optimize(short_car,129,nominated,specs,20.0)
+	check(var_to_bytes(Stint._cross_order_047)==order_before,"oversize bypasses cross cache")
+	Stint.experimental_cross_lap_047 = false
+	check(var_to_bytes(oversize)==var_to_bytes(Stint.optimize(short_car,129,nominated,specs,20.0)),"oversize fallback exact")
+	Stint.experimental_exact_prefix_cache_047 = false
+	Stint.clear_cross_cache_047()
+	Stint.clear_prefix_cache_047()
+	Stint._shared_tail_memos.clear()
+	Stint._shared_tail_order.clear()
+	check(Stint._cross_memos_047.is_empty() and Stint._cross_order_047.is_empty(),"cross rollback")
+	print("STRATEGY_CROSS_LAP_047_OBSERVED ",JSON.stringify({"cases":cases.size(),"control_us":control_times,"cross_us":cross_times,"control_counters":control_counts,"cross_counters":cross_counts,"note":"paired instrumented headless plan fixture; not physical FPS"}))
 
 func _finish() -> void:
 	if failures.is_empty():
