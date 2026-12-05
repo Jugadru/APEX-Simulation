@@ -5,6 +5,7 @@ const TrackDynamics = preload("res://scripts/core/race_track_dynamics.gd")
 const Race = preload("res://scripts/race_engine.gd")
 const Replay = preload("res://scripts/core/race_replay_0660.gd")
 const Codec = preload("res://scripts/core/race_state_codec_0660.gd")
+const NativeFixture047 = preload("res://tests/strategy_native_fixture_047.gd")
 const Stint = preload("res://scripts/core/race_stint_optimizer.gd")
 const Perf = preload("res://scripts/debug/apex_perf_trace_0657.gd")
 var checks: int = 0
@@ -136,6 +137,7 @@ func _run() -> void:
 	_probe_prefix_cache_047(race, nominated)
 	_probe_cross_lap_047(race, nominated)
 	_probe_enabled_race_047(season.teams, ita)
+	await _probe_native_fixture_047()
 	check(race.cars.size() == 24, "real grid of 24 drivers")
 	var car: Dictionary = race.player_cars()[0]
 	var car_id: int = int(car.get("id",-1))
@@ -545,6 +547,25 @@ func _probe_enabled_race_047(teams: Array, track: Dictionary) -> void:
 		observations.append({"enabled":enabled,"adaptive":mode==2,"ticks":session.tick,"counters":counters})
 	_reset_strategy_experiments_047()
 	print("STRATEGY_ENABLED_RACE_047_OBSERVED ",JSON.stringify(observations))
+
+func _probe_native_fixture_047() -> void:
+	var reference: Dictionary = {}
+	for variant in ["control","adaptive"]:
+		var fixture=NativeFixture047.new()
+		root.add_child(fixture)
+		var report: Dictionary=await fixture.run(variant,false,false,144)
+		fixture.queue_free()
+		await process_frame
+		check(not report.has("error"),"native fixture smoke "+variant+" "+str(report.get("error","")))
+		if report.has("error"): return
+		check(report.hashes.size()==144 and report.official_prefix_checked==144 and report.sync_mismatches==0,"native fixture official prefix and handoff")
+		if variant=="control":
+			reference=report
+		else:
+			check(report.hashes==reference.hashes and report.initial_hash==reference.initial_hash and report.command_hash==reference.command_hash,"native fixture A/B exact official prefix")
+			check(report.compact_exercised,"native fixture positive compact exercise")
+		print("STRATEGY_NATIVE_FIXTURE_047_SMOKE ",JSON.stringify({"variant":variant,"ticks":report.observed_ticks,"official_prefix_checked":report.official_prefix_checked,"mode":report.mode}))
+	check(not Stint.experimental_adaptive_retention_047 and not Stint.experimental_compact_state_047,"native fixture options reset")
 
 func _finish() -> void:
 	if failures.is_empty():
