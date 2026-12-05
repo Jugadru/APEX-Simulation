@@ -4,6 +4,8 @@ const Knowledge = preload("res://scripts/core/race_setup_track_knowledge_066914.
 const TrackDynamics = preload("res://scripts/core/race_track_dynamics.gd")
 const Race = preload("res://scripts/race_engine.gd")
 const Replay = preload("res://scripts/core/race_replay_0660.gd")
+const Stint = preload("res://scripts/core/race_stint_optimizer.gd")
+const Perf = preload("res://scripts/debug/apex_perf_trace_0657.gd")
 var checks: int = 0
 var failures: Array[String] = []
 
@@ -107,6 +109,30 @@ func _run() -> void:
 		"note":"Headless local CPU microbenchmark only; no guarantee of measured FPS improvement."}))
 
 	var race = Race.new(season.teams,"Ferrari",6615,{},gbr,{})
+	# Isolated exact-input cold/warm probe; no sporting change or timing threshold.
+	var plan_car: Dictionary = race.player_cars()[0]
+	var nominated: Array = race.available_pit_compounds()
+	var plan_input: PackedByteArray = var_to_bytes([plan_car,nominated,race.tyre_specs])
+	Stint._shared_tail_memos.clear()
+	Stint._shared_tail_order.clear()
+	var off_plan: Dictionary = Stint.optimize(plan_car,race.lap_count,nominated,race.tyre_specs,race.pit_loss)
+	Stint._shared_tail_memos.clear()
+	Stint._shared_tail_order.clear()
+	Perf.reset()
+	Perf.set_enabled(true)
+	var cold_plan: Dictionary = Stint.optimize(plan_car,race.lap_count,nominated,race.tyre_specs,race.pit_loss)
+	var cold: Dictionary = Perf.counters.duplicate()
+	Perf.reset()
+	var warm_plan: Dictionary = Stint.optimize(plan_car,race.lap_count,nominated,race.tyre_specs,race.pit_loss)
+	var warm: Dictionary = Perf.counters.duplicate()
+	var scopes_present: bool = Perf.sections.has(&"strategy.stint_search") and Perf.sections.has(&"strategy.stint_optimizer")
+	Perf.set_enabled(false)
+	Perf.reset()
+	check(bool(off_plan.get("valid",false)) and var_to_bytes(off_plan)==var_to_bytes(cold_plan) and var_to_bytes(cold_plan)==var_to_bytes(warm_plan),"stint profiler off/cold/warm exact plan")
+	check(int(cold.get(&"strategy.memo_miss",0))==1 and int(cold.get(&"strategy.memo_new_states",0))>0 and int(warm.get(&"strategy.memo_hit",0))==1 and int(warm.get(&"strategy.memo_new_states",-1))==0 and scopes_present,"stint exact cache diagnostic counters")
+	check(plan_input==var_to_bytes([plan_car,nominated,race.tyre_specs]),"stint diagnostics preserve inputs")
+	print("STRATEGY_COST_ATTRIBUTION_047_OBSERVED ",JSON.stringify({"cold":cold,"warm":warm}))
+	_probe_prefix_cache_047(race, nominated)
 	check(race.cars.size() == 24, "real grid of 24 drivers")
 	var car: Dictionary = race.player_cars()[0]
 	var car_id: int = int(car.get("id",-1))
@@ -161,6 +187,77 @@ func _run() -> void:
 	game.queue_free()
 	await process_frame
 	_finish()
+
+func _probe_prefix_cache_047(race, nominated: Array) -> void:
+	check(not Stint.experimental_exact_prefix_cache_047, "prefix experiment defaults off")
+	Stint.clear_prefix_cache_047()
+	var car: Dictionary = race.player_cars()[0].duplicate(true)
+	var specs: Dictionary = race.tyre_specs.duplicate(true)
+	var name: String = str(car.get("tire",""))
+	var spec: Dictionary = specs[name]
+	var baseline: Array = Stint._prefix(name,spec,0.0,53,2.1)
+	Stint.experimental_exact_prefix_cache_047 = true
+	Perf.reset()
+	Perf.set_enabled(true)
+	var first: Array = Stint._fresh_prefix_047(name,spec,53,2.1)
+	var shorter: Array = Stint._fresh_prefix_047(name,spec,37,2.1)
+	check(var_to_bytes(first)==var_to_bytes(baseline) and var_to_bytes(shorter)==var_to_bytes(Stint._prefix(name,spec,0.0,37,2.1)), "prefix exact bytes across horizons")
+	first[1] = -12345.0
+	check(var_to_bytes(Stint._fresh_prefix_047(name,spec,53,2.1))==var_to_bytes(baseline),"returned prefix is detached")
+	check(var_to_bytes(Stint._fresh_prefix_047(name,spec,70,2.1))==var_to_bytes(Stint._prefix(name,spec,0.0,70,2.1)), "prefix growth exact")
+	var changed: Dictionary = spec.duplicate(true)
+	changed["delta"] = float(spec.get("delta",0.0)) + 0.001
+	check(var_to_bytes(Stint._fresh_prefix_047(name,changed,37,2.1))==var_to_bytes(Stint._prefix(name,changed,0.0,37,2.1)), "delta invalidates prefix")
+	changed = spec.duplicate(true)
+	changed["cliff"] = float(spec.get("cliff",75.0)) - 3.0
+	check(var_to_bytes(Stint._fresh_prefix_047(name,changed,37,2.1))==var_to_bytes(Stint._prefix(name,changed,0.0,37,2.1)), "cliff invalidates prefix")
+	check(var_to_bytes(Stint._fresh_prefix_047(name,spec,37,2.1001))==var_to_bytes(Stint._prefix(name,spec,0.0,37,2.1001)), "rate invalidates prefix without rounding")
+	var count_before: int = Stint._prefix_cache_047.size()
+	check(var_to_bytes(Stint._fresh_prefix_047(name,spec,129,2.1))==var_to_bytes(Stint._prefix(name,spec,0.0,129,2.1)) and Stint._prefix_cache_047.size()==count_before,"oversize falls back without storing")
+	for i in range(Stint.MAX_PREFIX_CONTEXTS_047+1):
+		var rate: float = 3.0 + float(i)*0.01
+		check(var_to_bytes(Stint._fresh_prefix_047(name,spec,15,rate))==var_to_bytes(Stint._prefix(name,spec,0.0,15,rate)), "prefix eviction sequence exact")
+	check(Stint._prefix_cache_047.size()==Stint.MAX_PREFIX_CONTEXTS_047 and Stint._prefix_order_047.size()==Stint.MAX_PREFIX_CONTEXTS_047 and int(Perf.counters.get(&"strategy.prefix_eviction",0))>0,"prefix cache bounded and evicts")
+	var counters: Dictionary = Perf.counters.duplicate()
+	check(int(counters.get(&"strategy.prefix_hit",0))>=2 and int(counters.get(&"strategy.prefix_miss",0))>0,"prefix cache actual reuse")
+	Perf.set_enabled(false)
+	Perf.reset()
+	var cases: Array = []
+	for i in range(12):
+		var row: Dictionary = car.duplicate(true)
+		row["laps_done"] = i*3
+		row["wear"] = float(i*7)
+		row["track_wear_factor"] = 1.0 if i<8 else 1.125
+		if i%3==1: row["used_tires"] = [name,"Intermediário"]
+		elif i%3==2: row["used_tires"] = nominated.duplicate()
+		cases.append(row)
+	var original_inputs: PackedByteArray = var_to_bytes([cases,nominated,specs])
+	var control: Array = []
+	Stint.experimental_exact_prefix_cache_047 = false
+	Stint._shared_tail_memos.clear()
+	Stint._shared_tail_order.clear()
+	var control_start: int = Time.get_ticks_usec()
+	for row in cases:
+		control.append(Stint.optimize(row,race.lap_count,nominated,specs,race.pit_loss))
+	var control_us: int = Time.get_ticks_usec()-control_start
+	Stint.experimental_exact_prefix_cache_047 = true
+	Stint.clear_prefix_cache_047()
+	Stint._shared_tail_memos.clear()
+	Stint._shared_tail_order.clear()
+	var candidate: Array = []
+	var candidate_start: int = Time.get_ticks_usec()
+	for row in cases:
+		candidate.append(Stint.optimize(row,race.lap_count,nominated,specs,race.pit_loss))
+	var candidate_us: int = Time.get_ticks_usec()-candidate_start
+	check(var_to_bytes(control)==var_to_bytes(candidate),"prefix cache exact whole-distance plans")
+	check(original_inputs==var_to_bytes([cases,nominated,specs]),"prefix candidate preserves all inputs")
+	check(bool(control[0].get("valid",false)),"prefix control valid initial plan")
+	print("STRATEGY_PREFIX_CACHE_047_OBSERVED ",JSON.stringify({"cases":cases.size(),"control_us":control_us,"candidate_us":candidate_us,"diagnostic_counters":counters,"note":"single headless sequence; not FPS or performance acceptance"}))
+	Stint.experimental_exact_prefix_cache_047 = false
+	Stint.clear_prefix_cache_047()
+	Stint._shared_tail_memos.clear()
+	Stint._shared_tail_order.clear()
+	check(Stint._prefix_cache_047.is_empty() and Stint._prefix_order_047.is_empty(),"prefix reset and rollback")
 
 func _finish() -> void:
 	if failures.is_empty():

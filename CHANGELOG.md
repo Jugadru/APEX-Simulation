@@ -1,5 +1,25 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Experimental — 047 exact tyre prefix cache (not released)
+
+- Opt-in only, default false. Reuse zero-wear tyre cost prefixes for exactly identical delta, cliff and wear rate; longer prefixes serve shorter horizons without changing numeric operations. Current wear, suffix search, tie breaks, memo policy, sporting revision and replay formats unchanged. Maximum 64 curves of 129 numeric entries; detached returns, non-finite/oversize fallback and explicit clear. Existing FAST test extends exact prefix/plan, invalidation, eviction, isolation and rollback checks; single-pass timings diagnostic only. Native validation and physical benchmark pending.
+
+## Experimental — 047 strategy cost attribution (not released)
+
+- Diagnostic only: subdivide existing inclusive strategy scope into forecast, director and refinement; dry stint optimizer reports prefix preparation, exact memo lookup, search, total optimizer cost and memo hit/miss/eviction/new-state counters when existing Perf is enabled. No per-recursion instrumentation, cache key or policy changes, no sporting changes or additional state. Existing performance regression checks byte-exact cold/warm/profiler-off plans, unchanged inputs and actual memo counters. Native validation pending; profiler remains disabled by default.
+
+## Experimental — 047 audit-preserving seek prefix (not released)
+
+- Optional lazy viewer-only prefix cache, restricted to revision 047 and enabled Racecraft Audit. A successful long seek from a permanent reset origin may retain its intermediate checkpoint plus complete audit snapshot at origin+300. Reuse only when the normal algorithm would restore that same permanent origin, never replacing normal hot or current state paths. Maximum two entries / 4 MiB serialized payload including audit; verified SHA on lookup, cleared on source transition. No eager warmup, no changes to archive, recorder, normal retention, physics or hashes. Initial seek can incur encoding cost; repeat workload and native audit equivalence require validation. Default-off rollback. Tests compare full state, audit snapshot, normal hot cache, archive and actual cache hit on a synthetic retention gap using the existing wet replay fixture.
+
+## Experimental — 047 export segment decode reuse (not released)
+
+- Optional operation-local cache of verified segment raw bytes during replay export only; maximum 8 MiB raw plus compressed payload and 128 entries. Cache hit requires identical compressed bytes and raw size, all checkpoint bounds remain enforced, fresh typed rows are decoded for every reference. Zero/exhausted budget falls back to normal verification. Default-off; no archive format, seek, physics or retention changes. Native tests pending; rollback by leaving the flag false.
+
+## Experimental — 047 hot seek encoding (not released)
+
+- Opt-in per playback controller: synchronous borrowed checkpoint encoding for the hot seek cache only. Existing cache budgets, audit, archive, sporting rules and default path unchanged. Tests exercise exact compressed state, eviction, reuse, and legacy/canonical replay compatibility. Native validation pending; rollback by leaving the flag false.
+
 ## v0.7.4 — desenvolvimento experimental (não publicada)
 
 - 048 Side-by-Side Dynamics integrada pela PR #207 (`9869ca5`), FAST pós-merge 46273343071 PASS; 047 continua oficial. 049 Switchback permanece na PR #208, pendente de homologação. [Contrato](docs/APEX_074_SIDE_BY_SIDE.md).
