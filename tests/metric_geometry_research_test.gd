@@ -1,5 +1,21 @@
 extends SceneTree
 const M = preload("res://scripts/experimental/race_metric_geometry.gd")
+const Opportunity = preload("res://scripts/experimental/race_opportunity_observer.gd")
+const Adaptive = preload("res://scripts/experimental/race_adaptive_lines_032.gd")
+const Judgement = preload("res://scripts/experimental/race_driver_judgement_033.gd")
+const ManeuverChoice = preload("res://scripts/experimental/race_maneuver_choice_034.gd")
+const Defense035 = preload("res://scripts/experimental/race_defensive_intelligence_035.gd")
+const Abort036 = preload("res://scripts/experimental/race_safe_abort_036.gd")
+const Multi037 = preload("res://scripts/experimental/race_multi_car_battles_037.gd")
+const Gate039 = preload("res://scripts/experimental/race_sporting_gate_039.gd")
+const Footprint039 = preload("res://scripts/experimental/race_footprint_contract_039.gd")
+const PhysicalWake = preload("res://scripts/experimental/race_physical_wake_031.gd")
+const WakePower = preload("res://scripts/core/race_powertrain_070.gd")
+const WakeTyre = preload("res://scripts/core/race_tyre_grip_071.gd")
+const WakeLong = preload("res://scripts/core/race_longitudinal_069.gd")
+const WakeReplay = preload("res://scripts/core/race_replay_0660.gd")
+const WakeVehicle = preload("res://scripts/core/race_vehicle_dynamics_072.gd")
+const RaceEngine = preload("res://scripts/race_engine.gd")
 var failures: Array[String]=[]
 func _initialize() -> void: call_deferred("run")
 func check(ok: bool, label: String) -> void:
@@ -1206,6 +1222,410 @@ func advanced_switchback_fixture() -> void:
 	check(var_to_bytes([loop,base])==frozen,"extended exit source immutable")
 	check(var_to_bytes(extended)==var_to_bytes(M.switchback_curve(loop,base,0.0,-1,true)),"extended exit deterministic")
 
+func opportunity_frame(time: float,cars: Array) -> Dictionary:
+	return {"time":time,"track":{"code":"LAB","lap_km":1.0},"profile":"lab","running":true,"finished":false,"cars":cars}
+
+func opportunity_row(result: Dictionary,id: int) -> Dictionary:
+	for row in result.get("observations",[]):
+		if int(row.car_id)==id: return row
+	return {}
+
+func judgement_car(id: int,progress: float,bold: bool) -> Dictionary:
+	return {"id":id,"progress":progress,"risk_tolerance":100.0 if bold else 0.0,"skill":100.0 if bold else 50.0,"spatial_awareness":100.0 if bold else 50.0,"wear":0.0,"driver_soul":{"version":"3.0","initiative":1.0 if bold else 0.0,"confidence":1.0 if bold else 0.0,"pressure":0.0 if bold else 1.0,"focus":1.0 if bold else 0.5}}
+
+func judgement_history(bold: bool,wet: float=0.0) -> Array:
+	var frames: Array=[]
+	for i in range(3):
+		var frame: Dictionary=opportunity_frame(30.0+float(i)*0.5,[judgement_car(1,0.90+float(i)*0.030,bold),judgement_car(2,0.917+float(i)*0.029,true)])
+		frame["weather"]={"wetness_factor":wet}
+		frames.append(frame)
+	return frames
+
+func judgement_row(result: Dictionary,id: int) -> Dictionary:
+	for row in result.get("judgements",[]):
+		if int(row.car_id)==id: return row
+	return {}
+
+func choice_control_prediction(kind: String,clearance: float) -> Dictionary:
+	var result: Dictionary={"accepted":true,"sporting_ready":false,"minimum_margin_lower_m":0.2,"initial_relative_m":-15.0,"final_relative_m":8.0,"forward_body_clearance_m":clearance,"horizon_s":8.0,"certified_intervals":80,"outcome":"projected_clearance"}
+	if kind=="switchback":
+		result["switchback"]={"cross_behind":true,"exit_overlap":true,"completed":true,"sporting_ready":false}
+	else:
+		result[kind+"_witness"]={kind+"_overlap":true,"other_overlap":false,"completed":true,"sporting_ready":false}
+	return result
+
+func multi_car_fixture() -> void:
+	var points: Array[Vector2]=[]
+	var widths: Array=[]
+	var lap: float=0.0
+	for i in range(180):
+		var angle: float=TAU*float(i)/180.0
+		points.append(Vector2(cos(angle),sin(angle))*100.0)
+	for i in range(points.size()):
+		widths.append({"s":lap,"left":8.0,"right":8.0})
+		lap+=points[i].distance_to(points[(i+1)%points.size()])
+	var loop: Dictionary=M.station_loop(points,M.width_profile(lap,widths,"synthetic roster"))
+	var curve: Dictionary=M.lateral_candidate(loop,"center",0.0)
+	var audit: Dictionary=M.evaluate_candidate_curve(loop,curve)
+	check(bool(audit.get("accepted",false)) and bool(audit.get("resolution_ready",false)),"multi-car physical clock audit")
+	var clock: Dictionary=M.timed_candidate(loop,curve,"dry")
+	check(not clock.is_empty(),"multi-car real timed clock")
+	if clock.is_empty(): return
+	var roster: Array=[{"id":1,"station_m":lap-15.0,"clock":clock},{"id":2,"station_m":lap+10.0,"clock":clock},{"id":3,"station_m":lap+35.0,"clock":clock}]
+	var frozen: PackedByteArray=var_to_bytes(roster)
+	var good: Dictionary=Multi037.certify(roster,[1,2,3],2.0)
+	check(str(good.status)=="roster_certified" and int(good.get("safe_pairs",0))==3,"all three pairs certified across seam")
+	var reordered: Array=roster.duplicate()
+	reordered.reverse()
+	check(var_to_bytes(good)==var_to_bytes(Multi037.certify(reordered,[3,1,2],2.0)),"roster order independence")
+	var bad: Array=roster.duplicate(true)
+	bad[2].station_m=lap+13.0
+	var blocked: Dictionary=Multi037.certify(bad,[1,2,3],2.0)
+	check(str(blocked.status)=="roster_veto" and int(blocked.get("safe_pairs",0))==2 and int(blocked.get("veto_pairs",0))==1,"third car vetoes safe primary pair")
+	check(blocked.get("pairs",[]).size()==3,"all pairs examined even after veto")
+	var missing: Dictionary=Multi037.certify(roster,[1,2,3,4],2.0)
+	check(str(missing.status)=="unresolved","missing expected car fails closed")
+	var duplicate: Array=roster.duplicate(true)
+	duplicate[2].id=2
+	check(str(Multi037.certify(duplicate,[1,2,3],2.0).status)=="unresolved","duplicate id rejected")
+	var four: Array=roster.duplicate()
+	four.append({"id":4,"station_m":lap+60.0,"clock":clock})
+	var four_result: Dictionary=Multi037.certify(four,[1,2,3,4],2.0)
+	check(str(four_result.status)=="roster_certified" and int(four_result.get("safe_pairs",0))==6,"four cars all six pairs")
+	check(not bool(good.motion_authorized) and not bool(good.sporting_ready) and var_to_bytes(roster)==frozen,"roster passive immutable")
+	print("METRIC_MULTI_CAR_FIXTURE ",JSON.stringify({"three_safe_pairs":good.get("safe_pairs",0),"third_car_vetoes":blocked.get("veto_pairs",0),"four_safe_pairs":four_result.get("safe_pairs",0),"motion_authorized":false,"sporting_ready":false}))
+
+func safe_abort_fixture() -> void:
+	check(Abort036.return_weight(0.0)==1.0 and Abort036.return_weight(40.0)==0.0 and absf(Abort036.return_weight(20.0)-0.5)<0.000000001,"abort quintic taper endpoints")
+	var points: Array[Vector2]=[]
+	var widths: Array=[]
+	var lap: float=0.0
+	for i in range(180):
+		var angle: float=TAU*float(i)/180.0
+		points.append(Vector2(cos(angle),sin(angle))*100.0)
+	for i in range(points.size()):
+		widths.append({"s":lap,"left":8.0,"right":8.0})
+		lap+=points[i].distance_to(points[(i+1)%points.size()])
+	var loop: Dictionary=M.station_loop(points,M.width_profile(lap,widths,"synthetic abort"))
+	var incumbent: Dictionary=M.lateral_candidate(loop,"center",0.0)
+	var start: float=lap-30.0
+	var active: Dictionary=M.offensive_candidate(loop,incumbent,lap,1)
+	var frozen: PackedByteArray=var_to_bytes([loop,incumbent,active])
+	var returning: Dictionary=Abort036.return_curve(loop,incumbent,active,start)
+	check(not returning.is_empty(),"return curve across lap seam")
+	if returning.is_empty(): return
+	var audit: Dictionary=M.evaluate_candidate_curve(loop,returning)
+	check(bool(audit.get("accepted",false)) and bool(audit.get("resolution_ready",false)),"return candidate geometric and physical audit")
+	var upstream: int=0
+	var tapered: int=0
+	for i in range(loop.stations_m.size()):
+		var distance: float=fposmod(float(loop.stations_m[i])-start,lap)
+		if distance>lap*0.5:
+			check(absf(float(returning.offsets_m[i])-float(active.offsets_m[i]))<0.000000001,"upstream knots retained")
+			if absf(float(active.offsets_m[i]))>0.001: upstream+=1
+		elif distance>=40.0:
+			check(absf(float(returning.offsets_m[i]))<0.000000001,"return knots on incumbent")
+			if absf(float(active.offsets_m[i]))>0.001: tapered+=1
+	check(upstream>0 and tapered>0,"nontrivial upstream and removed offsets")
+	var clock: Dictionary=M.timed_candidate(loop,incumbent,"dry")
+	check(not clock.is_empty(),"abort rear proof clock")
+	if clock.is_empty(): return
+	var rear: Dictionary=Abort036.rear_certificate(clock,clock,lap+25.0,lap,2.0)
+	check(bool(rear.get("certified",false)) and int(rear.get("intervals",0))==20,"positive continuous rear proof on actual clocks")
+	var overlap: Dictionary=Abort036.rear_certificate(clock,clock,lap+3.0,lap,2.0)
+	check(not bool(overlap.get("certified",true)),"overlap cannot be certified rear")
+	check(var_to_bytes([loop,incumbent,active])==frozen and var_to_bytes(returning)==var_to_bytes(Abort036.return_curve(loop,incumbent,active,start)),"abort return immutable deterministic")
+	print("METRIC_SAFE_ABORT_FIXTURE ",JSON.stringify({"rear_positive":rear.get("certified",false),"overlap_negative":not bool(overlap.get("certified",true)),"curve_audit":audit.get("accepted",false),"motion_authorized":false,"sporting_ready":false}))
+
+func defensive_intelligence_fixture() -> void:
+	var defender: Dictionary=judgement_car(2,0.95,true)
+	defender["defense_aggression"]=65.0
+	var dry: Dictionary={"wetness_factor":0.0}
+	var wet: Dictionary={"wetness_factor":1.0}
+	var frozen: PackedByteArray=var_to_bytes([defender,dry,wet])
+	var early: Dictionary=Defense035.policy(defender,15.0,dry,1)
+	check(bool(early.propose),"early defensive policy positive")
+	check(not bool(Defense035.policy(defender,11.5,dry,1).propose),"late defense prohibited at boundary")
+	check(not bool(Defense035.policy(defender,36.0,dry,1).propose),"early defense distance bounded")
+	var prior: Dictionary={"move_committed":true,"defender_id":2,"attacker_id":1}
+	check(str(Defense035.policy(defender,15.0,dry,1,prior).reason)=="hold_established_line","no second defensive move")
+	check(str(Defense035.policy(defender,15.0,dry,3,prior).reason)=="hold_established_line","rival change cannot reset move allowance")
+	var worn: Dictionary=defender.duplicate(true)
+	worn.wear=100.0
+	worn.spatial_awareness=60.0
+	check(bool(Defense035.policy(worn,15.0,dry,1).propose) and not bool(Defense035.policy(worn,15.0,wet,1).propose),"existing low grip caution veto")
+	var passive: Dictionary=defender.duplicate(true)
+	passive.defense_aggression=40.0
+	check(not bool(Defense035.policy(passive,15.0,dry,1).propose),"driver-specific defensive reluctance")
+	check(not bool(Defense035.policy(defender,15.0,dry,2).propose),"self defense rejected")
+	check(not bool(early.motion_authorized) and not bool(early.sporting_ready),"defense policy cannot authorize motion")
+	check(var_to_bytes([defender,dry,wet])==frozen and early==Defense035.policy(defender,15.0,dry,1),"defense policy deterministic immutable")
+	print("METRIC_DEFENSIVE_INTELLIGENCE_FIXTURE ",JSON.stringify({"early_proposed":early.propose,"late_proposed":false,"motion_authorized":false,"sporting_ready":false}))
+
+func maneuver_choice_fixture() -> void:
+	# Scripted unit controls for the reducer, NOT observed overtakes.
+	var arms: Array=[]
+	for kind in ["inside","outside","switchback"]:
+		arms.append({"kind":kind,"status":"completed","prediction":choice_control_prediction(kind,2.0 if kind=="inside" else 1.0)})
+	var frozen: PackedByteArray=var_to_bytes(arms)
+	var decision: Dictionary=ManeuverChoice.choose(true,arms,15.0)
+	check(str(decision.choice)=="inside" and not bool(decision.motion_authorized),"choose greatest certified clearance")
+	var reversed: Array=arms.duplicate(true)
+	reversed.reverse()
+	check(decision==ManeuverChoice.choose(true,reversed,15.0),"maneuver choice independent of input order")
+	check(str(ManeuverChoice.choose(false,arms,15.0).choice)=="wait","cautious driver can wait despite completed predictions")
+	var vetoed: Array=arms.duplicate(true)
+	vetoed[0].status="safety_veto"
+	vetoed[0].prediction={"accepted":false,"reason":"body_margin_veto"}
+	check(str(ManeuverChoice.choose(true,vetoed,15.0).choice)=="outside","safety veto outranks larger clearance")
+	var mismatch: Array=arms.duplicate(true)
+	mismatch[0].status="initial_mismatch"
+	mismatch[1].status="geometric_veto"
+	check(str(ManeuverChoice.choose(true,mismatch,15.0).choice)=="switchback","matched certified switchback considered")
+	var unknown: Array=arms.duplicate(true)
+	unknown[0].prediction.minimum_margin_lower_m=0.0
+	check(str(ManeuverChoice.choose(true,unknown,15.0).choice)=="wait","unresolved proof forces wait")
+	var no_pass: Array=arms.duplicate(true)
+	for item in no_pass:
+		item.status="safe_no_completion"
+		var key: String="switchback" if item.kind=="switchback" else str(item.kind)+"_witness"
+		item.prediction[key].completed=false
+		item.prediction.outcome="no_clearance"
+	check(str(ManeuverChoice.choose(true,no_pass,15.0).choice)=="wait","safe but incomplete maneuver is not an overtake")
+	check(var_to_bytes(arms)==frozen,"maneuver reducer immutable")
+	print("METRIC_MANEUVER_CHOICE_FIXTURE ",JSON.stringify({"scripted_controls":true,"motion_authorized":false,"sporting_ready":false}))
+
+func individual_driver_fixture() -> void:
+	var bold: Array=judgement_history(true)
+	var cautious: Array=judgement_history(false)
+	var frozen: PackedByteArray=var_to_bytes([bold,cautious])
+	var b: Dictionary=Judgement.assess(bold)
+	var c: Dictionary=Judgement.assess(cautious)
+	var br: Dictionary=judgement_row(b,1)
+	var cr: Dictionary=judgement_row(c,1)
+	check(bool(b.get("valid",false)) and bool(c.get("valid",false)) and bool(br.get("observed_opportunity",false)) and bool(cr.get("observed_opportunity",false)),"same observed opportunity for contrasting fictional profiles")
+	check(bool(br.get("planning_ready",false)) and not bool(cr.get("planning_ready",true)),"individual patience differentiates identical motion")
+	check(float(br.get("evidence_s",-1.0))==1.0 and float(cr.get("evidence_s",-1.0))==1.0,"same measured evidence despite different decisions")
+	check(not bool(b.get("motion_authorized",true)) and not bool(b.get("sporting_ready",true)),"driver judgement cannot authorize motion")
+	var wet: Dictionary=judgement_row(Judgement.assess(judgement_history(true,1.0)),1)
+	check(float(wet.policy.required_evidence_s)>float(br.policy.required_evidence_s) and float(wet.policy.required_closing_mps)>float(br.policy.required_closing_mps),"rain increases caution")
+	var stressed: Array=bold.duplicate(true)
+	stressed[-1].cars[0].driver_soul.pressure=1.0
+	stressed[-1].cars[0].driver_soul.confidence=0.0
+	var pressure: Dictionary=judgement_row(Judgement.assess(stressed),1)
+	check(float(pressure.policy.caution)>float(br.policy.caution),"existing emotion changes judgement without physics")
+	var worn: Array=bold.duplicate(true)
+	worn[-1].cars[0].wear=100.0
+	check(float(judgement_row(Judgement.assess(worn),1).policy.caution)>float(br.policy.caution),"wear increases judgement caution")
+	var close: Array=bold.duplicate(true)
+	close[-1].cars[1].progress=float(close[-1].cars[0].progress)+0.005
+	var veto: Dictionary=judgement_row(Judgement.assess(close),1)
+	check(str(veto.get("reason",""))=="observer_veto" and not bool(veto.get("planning_ready",true)),"maximum boldness cannot override proximity veto")
+	var changed: Array=bold.duplicate(true)
+	for frame in changed: frame.cars.append(judgement_car(3,float(frame.cars[1].progress)+0.01,true))
+	changed[-1].cars[2].progress=float(changed[-1].cars[0].progress)+0.010
+	var rival_veto: Dictionary=judgement_row(Judgement.assess(changed),1)
+	check(not bool(rival_veto.get("planning_ready",true)) and float(rival_veto.get("evidence_s",-1.0))==0.0,"rival switch clears evidence")
+	var invalid: Array=bold.duplicate(true)
+	invalid[-1].time=invalid[-2].time
+	check(not bool(Judgement.assess(invalid).get("valid",true)),"duplicate snapshot rejected")
+	var bad_traits: Array=bold.duplicate(true)
+	bad_traits[-1].cars[0].risk_tolerance=101.0
+	check(str(judgement_row(Judgement.assess(bad_traits),1).get("reason",""))=="invalid_driver_traits","out of range trait fails closed")
+	check(var_to_bytes([bold,cautious])==frozen and var_to_bytes(b)==var_to_bytes(Judgement.assess(bold)),"judgement deterministic immutable")
+	print("METRIC_INDIVIDUAL_DRIVER_FIXTURE ",JSON.stringify({"bold_ready":br.get("planning_ready",false),"cautious_ready":cr.get("planning_ready",true),"bold_policy":br.get("policy",{}),"cautious_policy":cr.get("policy",{}),"motion_authorized":false,"sporting_ready":false}))
+
+func adaptive_line_fixture() -> void:
+	var points: Array[Vector2]=[]
+	var wide: Array=[]
+	var narrow: Array=[]
+	var lap: float=0.0
+	for i in range(180):
+		var angle: float=TAU*float(i)/180.0
+		points.append(Vector2(cos(angle),sin(angle))*100.0)
+	for i in range(points.size()):
+		wide.append({"s":lap,"left":8.0,"right":8.0})
+		narrow.append({"s":lap,"left":3.0,"right":3.0})
+		lap+=points[i].distance_to(points[(i+1)%points.size()])
+	var loop: Dictionary=M.station_loop(points,M.width_profile(lap,wide,"synthetic wide"))
+	var blocked: Dictionary=M.station_loop(points,M.width_profile(lap,narrow,"synthetic narrow"))
+	var incumbent: Dictionary=M.lateral_candidate(loop,"center",0.0)
+	var frozen: PackedByteArray=var_to_bytes([loop,incumbent])
+	var slow: Dictionary=Adaptive.target_context(loop,lap-30.0,20.0)
+	var fast: Dictionary=Adaptive.target_context(loop,lap-30.0,60.0)
+	var moved: Dictionary=Adaptive.target_context(loop,lap+70.0,20.0)
+	check(not slow.is_empty() and not fast.is_empty() and not moved.is_empty(),"adaptive metric context")
+	if slow.is_empty() or fast.is_empty() or moved.is_empty(): return
+	check(absf(float(slow.target_distance_m)-60.0)<0.000001 and float(fast.reach_m)==180.0,"speed-dependent forward reach")
+	check(absf(float(moved.target_station_m)-float(slow.target_station_m)-100.0)<0.000001,"position-dependent target across seam")
+	check(float(fast.target_distance_m)>=60.0 and float(fast.target_distance_m)<=180.0,"target stays in forward support")
+	var observation: Dictionary={"opportunity":true,"sporting_ready":false,"center_gap_m":15.0,"closing_mps":2.0,"observed_speed_mps":20.0}
+	var proposal: Dictionary=Adaptive.plan(loop,incumbent,lap-30.0,observation,"dry")
+	check(bool(proposal.get("valid",false)) and not bool(proposal.get("motion_authorized",true)) and proposal.get("arms",[]).size()==2,"adaptive two audited sides, no motion")
+	for arm in proposal.get("arms",[]):
+		check(bool(arm.accepted) and bool(arm.resolution_ready),"wide adaptive positive control")
+	var veto: Dictionary=Adaptive.plan(blocked,incumbent,lap-30.0,observation,"wet")
+	check(veto.get("arms",[]).size()==2,"narrow adaptive two sides evaluated")
+	for arm in veto.get("arms",[]):
+		check(not bool(arm.accepted) and str(arm.reason)=="source_tube_width","narrow adaptive veto")
+	var absent: Dictionary=observation.duplicate()
+	absent["opportunity"]=false
+	check(Adaptive.plan(loop,incumbent,lap-30.0,absent,"dry").is_empty(),"no observed opportunity no adaptive proposal")
+	check(Adaptive.plan(loop,incumbent,lap-30.0,observation,"invalid").is_empty(),"invalid condition rejected")
+	check(var_to_bytes([loop,incumbent])==frozen,"adaptive immutable inputs")
+	check(var_to_bytes(proposal)==var_to_bytes(Adaptive.plan(loop,incumbent,lap-30.0,observation,"dry")),"adaptive deterministic")
+
+func physical_wake_fixture() -> void:
+	var car: Dictionary={"id":1,"longitudinal_069_mps":90.0,"tire":"Médio","wear":0.0,"pace":"Normal"}
+	var curve: Dictionary={"legacy_factor":1.0,"load":0.0,"mean":0.0,"ahead_load":0.0,"progress":0.0,"corners":[],"power_delivery_070":{"drs_active":false,"kers_power_kw":60.0}}
+	var weather: Dictionary={"grip_factor":1.0,"wetness_factor":0.0}
+	var tow: Dictionary={"source_id":2,"tow_fraction":0.014,"dirty_fraction":0.0}
+	var frozen: PackedByteArray=var_to_bytes([car,curve,weather,tow])
+	var result: Dictionary=PhysicalWake.compare(car,curve,50.0,5000.0,0.2,weather,tow)
+	check(bool(result.get("valid",false)),"physical wake valid force proposal")
+	if result.is_empty(): return
+	check(absf(float(result.drag_saved_n)-0.08*float(result.clean[WakePower.KEY].aero_drag_n))<0.000001,"tow reduces drag by existing physical coefficient")
+	check(absf(float(result.downforce_lost_n))<0.000001,"pure tow no downforce change")
+	# At 90 m/s the reference V8 is in top gear and is power-limited,
+	# unlike 80 m/s where the reference acceleration ceiling binds.
+	var clean_force: Dictionary=result.clean[WakeVehicle.KEY]
+	var wake_force: Dictionary=result.wake[WakeVehicle.KEY]
+	check(float(clean_force.target_speed_mps)>float(clean_force.proposed_speed_mps) and float(wake_force.target_speed_mps)==float(clean_force.target_speed_mps),"same target with real headroom")
+	check(float(result.delta_speed_mps)>0.0 and float(result.delta_distance_m)>0.0,"power-limited straight gains through force proposal")
+	check(float(wake_force.net_force_n)>float(clean_force.net_force_n),"positive gain follows net force")
+	check(absf(float(result.delta_speed_mps)-(float(wake_force.net_force_n)-float(clean_force.net_force_n))*0.2/float(clean_force.mass_before_kg))<0.000001,"speed delta follows F/m with no shift")
+	check(absf(float(result.delta_distance_m)-0.5*float(result.delta_speed_mps)*0.2)<0.000001,"distance delta follows integrated acceleration")
+	# Preserve the original failed case as a negative control: less
+	# resistance alone does not justify a gain when the rate cap binds.
+	var capped_car: Dictionary=car.duplicate(true)
+	capped_car[WakeLong.KEY]=80.0
+	var capped: Dictionary=PhysicalWake.compare(capped_car,curve,50.0,5000.0,0.2,weather,tow)
+	check(bool(capped.get("valid",false)) and float(capped.get("drag_saved_n",0.0))>0.0 and absf(float(capped.get("delta_speed_mps",INF)))<0.000001 and absf(float(capped.get("delta_distance_m",INF)))<0.000001,"rate-limited straight does not manufacture gain")
+	var cruise: Dictionary=PhysicalWake.compare(car,curve,5000.0/90.0,5000.0,0.2,weather,tow)
+	check(bool(cruise.get("valid",false)) and float(cruise.get("drag_saved_n",0.0))>0.0 and absf(float(cruise.get("delta_speed_mps",INF)))<0.000001,"target-limited cruise does not manufacture gain")
+	check(float(result.clean[WakePower.KEY].kers_allocated_kw)==0.0 and float(result.wake[WakePower.KEY].kers_allocated_kw)==0.0,"no experimental KERS debit or offer")
+	check(not bool(result.legacy_pace_adjustment_applied) and not bool(result.motion_authorized),"no double-counted pace or sporting motion")
+	check(var_to_bytes([car,curve,weather,tow])==frozen and var_to_bytes(result)==var_to_bytes(PhysicalWake.compare(car,curve,50.0,5000.0,0.2,weather,tow)),"force comparison deterministic immutable")
+	var clean: Dictionary=PhysicalWake.compare(car,curve,50.0,5000.0,0.2,weather,{"source_id":-1})
+	check(bool(clean.get("valid",false)) and clean.get("clean",{})==clean.get("wake",{}),"zero wake exact proposal equivalence")
+	var dirty_car: Dictionary=car.duplicate(true)
+	dirty_car[WakeLong.KEY]=55.0
+	var corner: Dictionary=curve.duplicate(true)
+	corner["load"]=0.5
+	corner["ahead_load"]=0.5
+	corner["mean"]=0.5
+	var dirty: Dictionary=PhysicalWake.compare(dirty_car,corner,80.0,5000.0,0.2,weather,{"source_id":2,"tow_fraction":0.0,"dirty_fraction":0.020})
+	check(bool(dirty.get("valid",false)),"dirty air force proposal")
+	if not dirty.is_empty():
+		check(absf(float(dirty.downforce_lost_n)-0.12*float(dirty.clean[WakeTyre.KEY].downforce_n))<0.000001,"dirty air reduces downforce by existing physical coefficient")
+		check(float(dirty.wake[WakeTyre.KEY].lateral_capacity_mps2)<float(dirty.clean[WakeTyre.KEY].lateral_capacity_mps2),"dirty air reduces lateral grip")
+		check(absf(float(dirty.drag_saved_n))<0.000001,"pure dirty air no drag reward")
+	var drs_curve: Dictionary=curve.duplicate(true)
+	drs_curve.power_delivery_070.drs_active=true
+	var drs: Dictionary=PhysicalWake.compare(car,drs_curve,50.0,5000.0,0.2,weather,tow)
+	check(bool(drs.get("valid",false)) and absf(float(drs.clean[WakePower.KEY].aero_drag_n)-0.85*float(result.clean[WakePower.KEY].aero_drag_n))<0.000001 and absf(float(drs.drag_saved_n)-0.08*float(drs.clean[WakePower.KEY].aero_drag_n))<0.000001,"DRS held equal, multiplicative drag factors")
+	check(PhysicalWake.compare(car,curve,50.0,5000.0,0.2,weather,{"source_id":1,"tow_fraction":0.014}).is_empty(),"self wake rejected")
+	check(PhysicalWake.compare(car,curve,50.0,5000.0,0.2,weather,{"source_id":2,"tow_fraction":0.02}).is_empty(),"unbounded tow rejected")
+	print("METRIC_PHYSICAL_WAKE_FIXTURE ",JSON.stringify({"drag_saved_n":result.drag_saved_n,"delta_speed_mps":result.delta_speed_mps,"delta_distance_m":result.delta_distance_m,"dirty_downforce_lost_n":dirty.get("downforce_lost_n",-1.0),"motion_authorized":false,"sporting_ready":false}))
+
+func dynamic_opportunity_fixture() -> void:
+	# Real observed relative motion, not a commanded pace advantage.
+	var previous: Dictionary=opportunity_frame(30.0,[{"id":1,"progress":0.95},{"id":2,"progress":0.98}])
+	var current: Dictionary=opportunity_frame(30.5,[{"id":1,"progress":0.98},{"id":2,"progress":1.0}])
+	var frozen: PackedByteArray=var_to_bytes([previous,current])
+	var result: Dictionary=Opportunity.observe(previous,current)
+	var row: Dictionary=opportunity_row(result,1)
+	check(bool(result.get("valid",false)) and bool(row.get("opportunity",false)) and absf(float(row.get("closing_mps",0.0))-20.0)<0.000001,"same-rival closing across lap seam")
+	check(not bool(result.get("motion_authorized",true)) and not bool(result.get("sporting_ready",true)),"observer cannot authorize motion")
+	check(var_to_bytes([previous,current])==frozen and var_to_bytes(result)==var_to_bytes(Opportunity.observe(previous,current)),"opportunity observer deterministic immutable")
+	var reversed: Dictionary=current.duplicate(true)
+	reversed.cars.reverse()
+	check(var_to_bytes(result)==var_to_bytes(Opportunity.observe(previous,reversed)),"opportunity order invariance")
+	var no_close: Dictionary=current.duplicate(true)
+	no_close.cars[1].progress=1.01
+	check(not bool(opportunity_row(Opportunity.observe(previous,no_close),1).get("opportunity",true)),"equal observed speed not attack")
+	var changed: Dictionary=current.duplicate(true)
+	var old_changed: Dictionary=previous.duplicate(true)
+	changed.cars.append({"id":3,"progress":0.995})
+	old_changed.cars.append({"id":3,"progress":0.99})
+	check(str(opportunity_row(Opportunity.observe(old_changed,changed),1).get("reason",""))=="rival_changed_or_inactive","new closest rival does not inherit closing evidence")
+	var close: Dictionary=current.duplicate(true)
+	close.cars[1].progress=0.985
+	check(str(opportunity_row(Opportunity.observe(previous,close),1).get("reason",""))=="too_close_or_overlap","close proximity veto")
+	var stale: Dictionary=current.duplicate(true)
+	stale.time=32.0
+	check(not bool(Opportunity.observe(previous,stale).get("valid",true)),"stale snapshot rejected")
+	var pit: Dictionary=current.duplicate(true)
+	pit.cars[0]["pit_left"]=2.0
+	check(opportunity_row(Opportunity.observe(previous,pit),1).is_empty(),"pit car excluded")
+	var other_track: Dictionary=current.duplicate(true)
+	other_track.track.code="OTHER"
+	check(not bool(Opportunity.observe(previous,other_track).get("valid",true)),"track identity mismatch rejected")
+	# Actual RaceEngine snapshot API: deterministic passive query, no
+	# requirements for a natural attack in this short observation.
+	var season: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
+	var track: Dictionary={}
+	for candidate in season.tracks:
+		if str(candidate.code)=="JPN":
+			track=candidate
+			break
+	check(not track.is_empty(),"opportunity live Suzuka payload")
+	if track.is_empty(): return
+	var race=RaceEngine.new(season.teams,"Ferrari",42,{},track,{})
+	race.running=true
+	for i in range(7): race.step(4.0)
+	var prior: Dictionary=race.get_state_snapshot()
+	race.step(0.2)
+	var actual: Dictionary=race.get_state_snapshot()
+	var rng_state: int=race.rng.state
+	var live: Dictionary=race.get_racecraft_opportunities(prior)
+	check(bool(live.get("valid",false)) and not bool(live.get("motion_authorized",true)),"live RaceEngine observer valid passive")
+	check(var_to_bytes(actual)==var_to_bytes(race.get_state_snapshot()) and race.rng.state==rng_state,"live observer preserves sporting snapshot and RNG")
+	check(var_to_bytes(live)==var_to_bytes(race.get_racecraft_opportunities(prior)),"live observer repeatable")
+	print("METRIC_DYNAMIC_OPPORTUNITY_FIXTURE ",JSON.stringify({"valid":live.get("valid",false),"observed_cars":live.get("observations",[]).size(),"motion_authorized":false,"sporting_ready":false}))
+	var judgement: Dictionary=race.get_racecraft_driver_judgements([prior])
+	check(bool(judgement.get("valid",false)) and judgement.get("judgements",[]).size()==live.get("observations",[]).size(),"live judgement covers every observed driver")
+	var distinct: Dictionary={}
+	var ready: int=0
+	for driver_result in judgement.get("judgements",[]):
+		check(not driver_result.policy.is_empty(),"live genuine driver profile")
+		if not driver_result.policy.is_empty(): distinct[str(driver_result.policy.caution)]=true
+		if bool(driver_result.planning_ready): ready+=1
+		check(not bool(driver_result.motion_authorized) and not bool(driver_result.sporting_ready),"live judgement passive")
+	check(distinct.size()>1,"actual roster contains distinct judgement profiles")
+	check(var_to_bytes(actual)==var_to_bytes(race.get_state_snapshot()) and race.rng.state==rng_state,"live judgement preserves state and RNG")
+	check(var_to_bytes(judgement)==var_to_bytes(race.get_racecraft_driver_judgements([prior])),"live judgement repeatable")
+	print("METRIC_INDIVIDUAL_DRIVER_LIVE ",JSON.stringify({"observed":judgement.get("judgements",[]).size(),"distinct_policies":distinct.size(),"planning_ready":ready,"motion_authorized":false,"sporting_ready":false}))
+	# Raw RaceEngine callers intentionally have no longitudinal state.
+	# Keep the Stage 30 legacy fixture untouched; use a separate genuine
+	# 045 session for the physical comparison (not synthetic car fields).
+	check(race.get_racecraft_wake_comparison(int(actual.cars[0].id),float(track.base_lap)).is_empty(),"raw engine without longitudinal state fails closed")
+	var physical_race=RaceEngine.new(season.teams,"Ferrari",42,{},track,{})
+	var session=WakeReplay.new()
+	session.attach(physical_race,{}, {},false)
+	session.recorded_simulation_revision=WakeReplay.VEHICLE_DYNAMICS_EXPERIMENTAL_SIMULATION_REVISION
+	physical_race.running=true
+	for i in range(7): physical_race.step(4.0)
+	var physical_frame: Dictionary=physical_race.get_state_snapshot()
+	var physical_rng: int=physical_race.rng.state
+	var compared: int=0
+	var sources: int=0
+	var eligible: int=0
+	for candidate in physical_frame.cars:
+		if bool(candidate.get("finished",false)) or bool(candidate.get("disqualified",false)) or float(candidate.get("pit_left",0.0))>0.0 or bool(candidate.get("pit_request",false)) or float(candidate.progress)<0.0: continue
+		eligible+=1
+		check(candidate.has(WakeLong.KEY) and candidate.has(WakeVehicle.KEY),"045 running car has genuine physical state")
+		var comparison: Dictionary=physical_race.get_racecraft_wake_comparison(int(candidate.id),float(track.base_lap))
+		check(bool(comparison.get("valid",false)),"live physical wake valid for eligible car")
+		if not bool(comparison.get("valid",false)): continue
+		compared+=1
+		if int(comparison.source_id)>=0: sources+=1
+		check(not bool(comparison.motion_authorized) and not bool(comparison.legacy_pace_adjustment_applied),"live physical wake remains proposal only")
+		check(var_to_bytes(comparison)==var_to_bytes(physical_race.get_racecraft_wake_comparison(int(candidate.id),float(track.base_lap))),"live wake repeatable")
+	check(eligible>0 and compared==eligible,"live physical wake compares every eligible running car")
+	check(var_to_bytes(physical_frame)==var_to_bytes(physical_race.get_state_snapshot()) and physical_race.rng.state==physical_rng,"live physical wake preserves state and RNG")
+	print("METRIC_PHYSICAL_WAKE_LIVE ",JSON.stringify({"compared":compared,"eligible":eligible,"selected_sources":sources,"revision":session.recorded_simulation_revision,"motion_authorized":false,"sporting_ready":false}))
+
 func slipstream_fixture() -> void:
 	var defender: Dictionary={"x":18.0,"y":0.0,"tx":1.0,"ty":0.0,"speed_mps":60.0}
 	var attacker: Dictionary={"x":0.0,"y":0.0,"tx":1.0,"ty":0.0,"speed_mps":60.0}
@@ -1424,6 +1844,36 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	var defense_accepted: int=0
 	var defense_vetoes: int=0
 	var defense_unresolved: int=0
+	var multi_reports: Array=[]
+	var multi_attempts: int=0
+	var multi_certified: int=0
+	var multi_vetoes: int=0
+	var multi_unresolved: int=0
+	var abort_reports: Array=[]
+	var abort_attempts: int=0
+	var abort_certified: int=0
+	var abort_vetoes: int=0
+	var abort_unresolved: int=0
+	var response_reports: Array=[]
+	var response_attempts: int=0
+	var response_matched: int=0
+	var response_vetoes: int=0
+	var response_unresolved: int=0
+	var response_improved: int=0
+	var response_worsened: int=0
+	var response_equal: int=0
+	var choice_reports: Array=[]
+	var choice_attempts: int=0
+	var choice_completed: int=0
+	var choice_vetoes: int=0
+	var choice_unresolved: int=0
+	var choice_selected: int=0
+	var adaptive_reports: Array=[]
+	var adaptive_attempts: int=0
+	var adaptive_accepted: int=0
+	var adaptive_vetoes: int=0
+	var adaptive_unresolved: int=0
+	var adaptive_usable_contexts: int=0
 	var attack_reports: Array=[]
 	var attack_attempts: int=0
 	var attack_accepted: int=0
@@ -1540,6 +1990,92 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 		check(not incumbent.is_empty(),"offensive incumbent reconstructed "+code)
 		if incumbent.is_empty(): continue
 		var frozen_incumbent: PackedByteArray=var_to_bytes(incumbent)
+		# Fixed predeclared inputs at two independent source stations.
+		# These observations are laboratory controls, not live race traces.
+		var adaptive_cases: Array=[]
+		for spec in [[0.17,35.0,"dry"],[0.63,65.0,"wet"]]:
+			var station: float=float(loop.length_m)*float(spec[0])
+			var observation: Dictionary={"opportunity":true,"sporting_ready":false,"center_gap_m":15.0,"closing_mps":2.0,"observed_speed_mps":float(spec[1])}
+			var plan: Dictionary=Adaptive.plan(loop,incumbent,station,observation,str(spec[2]))
+			check(bool(plan.get("valid",false)) and not bool(plan.get("motion_authorized",true)) and plan.get("arms",[]).size()==2,"adaptive complete context "+code)
+			var usable: int=0
+			for arm in plan.get("arms",[]):
+				adaptive_attempts+=1
+				if bool(arm.accepted):
+					adaptive_accepted+=1
+					if bool(arm.resolution_ready): usable+=1
+					else: adaptive_unresolved+=1
+				elif str(arm.reason) in ["source_tube_width","insufficient_projected_separation"]:
+					adaptive_vetoes+=1
+				else:
+					adaptive_unresolved+=1
+			if usable>0: adaptive_usable_contexts+=1
+			adaptive_cases.append(plan)
+		adaptive_reports.append({"code":code,"cases":adaptive_cases})
+		# One fixed predeclared laboratory context per track, alternating
+		# dry/wet by manifest order, not by success. Observation is synthetic.
+		var decision_station: float=float(loop.length_m)*0.17
+		var decision_history: Array=judgement_history(true)
+		var decision_condition: String="dry" if code in ["AUS","CHN","ESP","GBR","HUN","ITA","UAE","BRA"] else "wet"
+		for history_frame in decision_history:
+			history_frame.weather.wetness_factor=0.0 if decision_condition=="dry" else 1.0
+		var decision_plan: Dictionary=ManeuverChoice.plan(loop,incumbent,decision_station,decision_history,1,decision_condition)
+		check(not decision_plan.is_empty() and decision_plan.get("arms",[]).size()==3,"complete common-defender candidate family "+code)
+		for arm_result in decision_plan.get("arms",[]):
+			choice_attempts+=1
+			match str(arm_result.status):
+				"completed": choice_completed+=1
+				"geometric_veto","initial_mismatch","safety_veto","safe_no_completion": choice_vetoes+=1
+				_: choice_unresolved+=1
+		if str(decision_plan.get("decision",{}).get("choice","wait"))!="wait": choice_selected+=1
+		check(not bool(decision_plan.get("decision",{}).get("motion_authorized",true)),"no sporting decision "+code)
+		choice_reports.append({"code":code,"plan":decision_plan})
+		# Same predeclared Stage34 laboratory contexts, fixed defender
+		# profile. Do not pick new stations after seeing initial mismatch.
+		var response_history: Array=decision_history.duplicate(true)
+		for history_item in response_history:
+			history_item.cars[1]["defense_aggression"]=65.0
+		var frozen_response: PackedByteArray=var_to_bytes(response_history)
+		var defense_plan: Dictionary=Defense035.plan(loop,incumbent,decision_station,response_history[-2],response_history[-1],1,decision_condition)
+		response_attempts+=1
+		match str(defense_plan.get("status","unresolved")):
+			"matched_improved":
+				response_matched+=1
+				response_improved+=1
+			"matched_worsened":
+				response_matched+=1
+				response_worsened+=1
+			"matched_equal":
+				response_matched+=1
+				response_equal+=1
+			"geometric_veto","initial_mismatch","safety_veto","baseline_veto","hold_line","no_observed_threat": response_vetoes+=1
+			_: response_unresolved+=1
+		check(not bool(defense_plan.get("motion_authorized",true)) and not bool(defense_plan.get("sporting_ready",true)) and bool(defense_plan.get("same_attacker",false)),"defense research only common attacker "+code)
+		check(var_to_bytes(response_history)==frozen_response,"defense history immutable "+code)
+		response_reports.append({"code":code,"plan":defense_plan})
+		# Synthetic committed inside pulse at target-30m, not an actual
+		# Stage34 selected attack (none completed there). Fixed context.
+		var abort_context: Dictionary=decision_plan.get("context",{})
+		check(not abort_context.is_empty(),"abort context from stage34 "+code)
+		var abort_side: int=1 if float(abort_context.get("supported_curvature_per_m",0.0))>0.0 else -1
+		var abort_plan: Dictionary=Abort036.plan(loop,incumbent,float(abort_context.get("target_station_m",INF)),abort_side,15.0,decision_condition)
+		abort_attempts+=1
+		match str(abort_plan.status):
+			"abort_certified": abort_certified+=1
+			"geometric_veto","continue_projected","not_behind","initial_mismatch","safety_veto","rear_not_certified","return_not_completed": abort_vetoes+=1
+			_: abort_unresolved+=1
+		check(not bool(abort_plan.motion_authorized) and not bool(abort_plan.sporting_ready) and bool(abort_plan.same_defender),"abort research only "+code)
+		abort_reports.append({"code":code,"plan":abort_plan})
+		var multi_plan: Dictionary=Multi037.plan(loop,incumbent,float(abort_context.get("target_station_m",INF)),abort_side,15.0,decision_condition)
+		check(multi_plan.abort==abort_plan,"multi-car preserves stage36 result "+code)
+		multi_attempts+=1
+		match str(multi_plan.status):
+			"roster_certified": multi_certified+=1
+			"roster_veto","abort_prerequisite_veto": multi_vetoes+=1
+			_: multi_unresolved+=1
+		check(not bool(multi_plan.motion_authorized) and not bool(multi_plan.sporting_ready) and bool(multi_plan.same_bystander),"multi-car research only "+code)
+		multi_reports.append({"code":code,"plan":multi_plan})
+		check(var_to_bytes(loop)==frozen and var_to_bytes(incumbent)==frozen_incumbent,"adaptive matrix source immutable "+code)
 		# Fixed deterministic target: peak supported absolute curvature.
 		# No search for the easiest or widest region after seeing results.
 		var target: float=0.0
@@ -1876,10 +2412,58 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	_emit_lateral_report("METRIC_SWITCHBACK_RESEARCH_REPORT",{"count":switch_reports.size(),"attempts":switch_attempts,"accepted":switch_accepted,"width_rejected":switch_vetoes,"unresolved":switch_unresolved,"predictions":switch_predictions,"interval_certified":switch_safe,"safety_vetoes":switch_safety_vetoes,"cross_behind_witnesses":switch_crossings,"completed_projected":switch_completed,"tracks":switch_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_PREDICTIVE_DUEL_REPORT",{"count":prediction_reports.size(),"attempts":prediction_attempts,"interval_certified":prediction_safe,"safety_vetoes":prediction_vetoes,"unresolved":prediction_unresolved,"projected_clearances":prediction_clearances,"tracks":prediction_reports,"approximate_arc_length_clock":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_DEFENSIVE_PAIR_REPORT",{"count":defense_reports.size(),"attempts":defense_attempts,"accepted":defense_accepted,"geometric_vetoes":defense_vetoes,"unresolved":defense_unresolved,"tracks":defense_reports,"same_station_only":true,"sporting_ready":false})
+	check(multi_reports.size()==count and multi_attempts==count,"complete multi-car matrix")
+	check(multi_unresolved==0 and multi_certified+multi_vetoes==multi_attempts,"multi-car complete accounting")
+	_emit_lateral_report("METRIC_MULTI_CAR_REPORT",{"count":multi_reports.size(),"attempts":multi_attempts,"certified":multi_certified,"not_certified":multi_vetoes,"unresolved":multi_unresolved,"tracks":multi_reports,"sporting_ready":false})
+	check(abort_reports.size()==count and abort_attempts==count,"complete abort matrix")
+	check(abort_unresolved==0 and abort_certified+abort_vetoes==abort_attempts,"abort complete accounting")
+	_emit_lateral_report("METRIC_SAFE_ABORT_REPORT",{"count":abort_reports.size(),"attempts":abort_attempts,"certified":abort_certified,"not_certified":abort_vetoes,"unresolved":abort_unresolved,"tracks":abort_reports,"sporting_ready":false})
+	check(response_reports.size()==count and response_attempts==count,"complete defense response matrix")
+	check(response_unresolved==0 and response_matched+response_vetoes==response_attempts and response_matched==response_improved+response_worsened+response_equal,"defense response complete accounting")
+	_emit_lateral_report("METRIC_DEFENSIVE_INTELLIGENCE_REPORT",{"count":response_reports.size(),"attempts":response_attempts,"matched":response_matched,"not_matched_or_vetoed":response_vetoes,"unresolved":response_unresolved,"improved":response_improved,"worsened":response_worsened,"equal":response_equal,"tracks":response_reports,"sporting_ready":false})
+	check(choice_reports.size()==count and choice_attempts==count*3,"complete maneuver choice matrix")
+	check(choice_unresolved==0 and choice_completed+choice_vetoes==choice_attempts,"maneuver choice no unexplained results")
+	_emit_lateral_report("METRIC_MANEUVER_CHOICE_REPORT",{"count":choice_reports.size(),"attempts":choice_attempts,"completed":choice_completed,"not_selected_or_vetoed":choice_vetoes,"unresolved":choice_unresolved,"selected":choice_selected,"tracks":choice_reports,"sporting_ready":false})
+	check(adaptive_reports.size()==count and adaptive_attempts==count*4,"complete adaptive matrix")
+	check(adaptive_unresolved==0 and adaptive_accepted+adaptive_vetoes==adaptive_attempts,"adaptive no unexplained results")
+	_emit_lateral_report("METRIC_ADAPTIVE_LINES_REPORT",{"count":adaptive_reports.size(),"attempts":adaptive_attempts,"accepted":adaptive_accepted,"geometric_vetoes":adaptive_vetoes,"unresolved":adaptive_unresolved,"usable_contexts":adaptive_usable_contexts,"tracks":adaptive_reports,"same_station_only":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_OFFENSIVE_CORRIDOR_REPORT",{"count":attack_reports.size(),"attempts":attack_attempts,"accepted":attack_accepted,"geometric_vetoes":attack_vetoes,"unresolved":attack_unresolved,"tracks":attack_reports,"same_station_only":true,"sporting_ready":false})
 	_emit_lateral_report("METRIC_EXIT_RESPONSE_REPORT",{"count":exit_reports.size(),"attempts":exit_attempts,"accepted":exit_accepted,"width_rejected":exit_width_rejected,"unresolved":exit_unresolved,"selected_dry":exit_selected_dry,"selected_reduced_grip":exit_selected_wet,"tracks":exit_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_PHASE_RESPONSE_REPORT",{"count":phase_reports.size(),"attempts":phase_attempts,"accepted":phase_accepted,"width_rejected":phase_width_rejected,"unresolved":phase_unresolved,"selected_dry":phase_selected_dry,"selected_reduced_grip":phase_selected_wet,"tracks":phase_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_LATERAL_CANDIDATE_REPORT",{"count":reports.size(),"attempts":attempts,"accepted":accepted,"width_rejected":rejected,"unresolved":unresolved,"selected_dry":selected_dry,"selected_reduced_grip":selected_wet,"tracks":reports,"quality":"finite candidate search in estimated source tube; no sporting authorization","sporting_ready":false})
+
+func footprint_contract_fixture() -> void:
+	var a: Dictionary={"x":0.0,"y":0.0,"tx":1.0,"ty":0.0}
+	var b: Dictionary={"x":6.0,"y":0.0,"tx":1.0,"ty":0.0}
+	var reference: Dictionary=Footprint039.laboratory_body(5.0,2.0,"existing fixed Stage22 laboratory body")
+	var longer: Dictionary=Footprint039.laboratory_body(6.5,2.5,"synthetic unequal body")
+	var frozen: PackedByteArray=var_to_bytes([a,b,reference,longer])
+	check(absf(Footprint039.margin(a,b,reference,reference)-M.oriented_margin(a,b))<0.000001,"generalized support preserves old 5x2 instantaneous result")
+	check(absf(Footprint039.margin(a,b,reference,longer)+0.25)<0.000001,"larger car vetoes previously separated pair")
+	check(Footprint039.margin(a,b,reference,longer)==Footprint039.margin(b,a,longer,reference),"unequal footprint symmetry")
+	var rotated: Dictionary={"x":0.0,"y":4.0,"tx":0.0,"ty":1.0}
+	check(absf(Footprint039.margin(a,rotated,reference,longer)+0.75)<0.000001,"rotated long body support uses correct axis")
+	var visual: Dictionary={"unit":"presentation_world_unit","length_m":5.0,"width_m":2.0,"provenance":"unscaled visual","sporting_ready":false}
+	check(Footprint039.margin(a,b,visual,reference)==-INF,"presentation units cannot enter metric body certificate")
+	check(Footprint039.laboratory_body(5.0,2.0,"").is_empty(),"footprint requires provenance")
+	check(Footprint039.laboratory_body(INF,2.0,"synthetic").is_empty(),"nonfinite dimensions rejected")
+	check(var_to_bytes([a,b,reference,longer])==frozen,"footprint comparison immutable")
+	print("METRIC_FOOTPRINT_CONTRACT_FIXTURE ",JSON.stringify({"equal_body_regression":true,"unequal_body_veto":true,"visual_unit_rejected":true,"motion_authorized":false,"sporting_ready":false}))
+
+func sporting_gate_fixture() -> void:
+	var forward: Dictionary={"source_start_fraction":0.25,"reversed":false}
+	var reverse: Dictionary={"source_start_fraction":0.25,"reversed":true}
+	check(absf(Gate039.hypothetical_station(1.1,1000.0,forward)-1350.0)<0.000001,"hypothetical unwrapped forward station")
+	check(absf(Gate039.hypothetical_station(1.1,1000.0,reverse)+850.0)<0.000001,"hypothetical reversed station")
+	check(is_inf(Gate039.hypothetical_station(0.0,1000.0,{"source_start_fraction":1.0,"reversed":false})),"invalid registration phase rejected")
+	check(is_inf(Gate039.hypothetical_station(INF,1000.0,forward)),"invalid registration progress rejected")
+	var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
+	var track: Dictionary=data.tracks[0]
+	var frozen: PackedByteArray=var_to_bytes(track)
+	var missing: Dictionary=Gate039.audit(track)
+	check(str(missing.status)=="blocked" and missing.blockers.has("missing_metric_reference"),"missing reference cannot authorize sporting geometry")
+	check(not bool(missing.motion_authorized) and not bool(missing.sporting_ready),"sporting gate fail closed")
+	check(var_to_bytes(track)==frozen and missing==Gate039.audit(track),"gate immutable deterministic")
 
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
@@ -1915,6 +2499,7 @@ func external_geometry_fixture() -> void:
 		lateral_reference_audit(directory,manifest)
 	var alignments: Array=[]
 	var reports: Array=[]
+	var gate_sources: Dictionary={}
 	for row in manifest.tracks:
 		var path: String=directory.path_join(str(row.file))
 		check(FileAccess.file_exists(path),"pinned external source available "+str(row.code))
@@ -1925,6 +2510,7 @@ func external_geometry_fixture() -> void:
 		check(source.points_m.size()==int(row.rows),"pinned source row count "+str(row.code))
 		check(float(source.relative_length_error)<0.005,"source length matches season within research tolerance "+str(row.code))
 		check(not bool(source.sporting_ready),"source not activated "+str(row.code))
+		gate_sources[str(row.code)]=source
 		var fit: Dictionary=M.alignment(references[str(row.code)].points_m,source.points_m)
 		check(not fit.is_empty() and not bool(fit.get("sporting_ready",true)),"reference registration "+str(row.code))
 		if not fit.is_empty(): alignments.append({"code":row.code,"fit":fit})
@@ -1937,6 +2523,19 @@ func external_geometry_fixture() -> void:
 		reports.append({"code":row.code,"rows":source.points_m.size(),"length_m":source.length_m,"relative_error":source.relative_length_error,"min_width_m":min_width,"max_width_m":max_width,"sporting_ready":false})
 	check(reports.size()==15,"all 15 pinned research profiles imported")
 	check(alignments.size()==15,"all 15 reference registrations evaluated")
+	var gate_reports: Array=[]
+	var reference_count: int=0
+	var blocked_count: int=0
+	for season_track in season.tracks:
+		var gate_code: String=str(season_track.code)
+		var gate: Dictionary=Gate039.audit(season_track,gate_sources.get(gate_code,{}))
+		check(str(gate.status)=="blocked" and not bool(gate.sporting_ready) and not bool(gate.motion_authorized),"sporting integration explicitly blocked "+gate_code)
+		if str(gate.status)=="blocked": blocked_count+=1
+		if bool(gate.get("has_metric_reference",false)): reference_count+=1
+		check(float(gate.get("runtime_longitudinal_threshold_progress_m",0.0))>0.0,"runtime unit conversion diagnostic "+gate_code)
+		gate_reports.append(gate)
+	check(gate_reports.size()==20 and reference_count==15 and blocked_count==20,"all calendar gate prerequisites accounted")
+	print("METRIC_SPORTING_GATE_REPORT ",JSON.stringify({"count":gate_reports.size(),"reference_count":reference_count,"blocked":blocked_count,"sporting_ready":false,"motion_authorized":false,"tracks":gate_reports}))
 	print("METRIC_ALIGNMENT_REPORT ",JSON.stringify({"count":alignments.size(),"tracks":alignments,"quality":"shape comparison only, not historical certification"}))
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
@@ -1949,6 +2548,16 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	footprint_contract_fixture()
+	sporting_gate_fixture()
+	multi_car_fixture()
+	safe_abort_fixture()
+	defensive_intelligence_fixture()
+	maneuver_choice_fixture()
+	individual_driver_fixture()
+	adaptive_line_fixture()
+	physical_wake_fixture()
+	dynamic_opportunity_fixture()
 	slipstream_fixture()
 	cutback_fixture()
 	advanced_switchback_fixture()
