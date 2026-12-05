@@ -1,5 +1,9 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Experimental — 047 strategy cost attribution (not released)
+
+- Diagnostic only: subdivide existing inclusive strategy scope into forecast, director and refinement; dry stint optimizer reports prefix preparation, exact memo lookup, search, total optimizer cost and memo hit/miss/eviction/new-state counters when existing Perf is enabled. No per-recursion instrumentation, cache key or policy changes, no sporting changes or additional state. Existing performance regression checks byte-exact cold/warm/profiler-off plans, unchanged inputs and actual memo counters. Native validation pending; profiler remains disabled by default.
+
 ## Experimental — 047 audit-preserving seek prefix (not released)
 
 - Optional lazy viewer-only prefix cache, restricted to revision 047 and enabled Racecraft Audit. A successful long seek from a permanent reset origin may retain its intermediate checkpoint plus complete audit snapshot at origin+300. Reuse only when the normal algorithm would restore that same permanent origin, never replacing normal hot or current state paths. Maximum two entries / 4 MiB serialized payload including audit; verified SHA on lookup, cleared on source transition. No eager warmup, no changes to archive, recorder, normal retention, physics or hashes. Initial seek can incur encoding cost; repeat workload and native audit equivalence require validation. Default-off rollback. Tests compare full state, audit snapshot, normal hot cache, archive and actual cache hit on a synthetic retention gap using the existing wet replay fixture.

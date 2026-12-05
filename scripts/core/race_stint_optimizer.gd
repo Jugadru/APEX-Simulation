@@ -4,6 +4,7 @@ extends RefCounted
 ## Decision is advisory; manual schedules are never overwritten.
 const Strategy = preload("res://scripts/core/race_strategy.gd")
 const Rules = preload("res://scripts/core/race_rules.gd")
+const Perf = preload("res://scripts/debug/apex_perf_trace_0657.gd")
 const MAX_STOPS: int = 5
 const MAX_USABLE_WEAR: float = 96.0
 const BIG_COST: float = 1.0e12
@@ -21,15 +22,18 @@ static func _shared_memo(ctx: Dictionary) -> Dictionary:
 	var key: String = var_to_bytes([ctx["names"], ctx["prefixes"],
 		ctx["required_mask"],ctx["start_lap"],ctx["remaining"],ctx["pit_loss"]]).hex_encode()
 	if _shared_tail_memos.has(key):
+		if Perf.enabled: Perf.count(&"strategy.memo_hit")
 		_shared_tail_order.erase(key)
 		_shared_tail_order.append(key)
 		return _shared_tail_memos[key]
+	if Perf.enabled: Perf.count(&"strategy.memo_miss")
 	var table: Dictionary = {}
 	_shared_tail_memos[key] = table
 	_shared_tail_order.append(key)
 	while _shared_tail_order.size() > MAX_SHARED_CONTEXTS:
 		var gone: String = _shared_tail_order.pop_front()
 		_shared_tail_memos.erase(gone)
+		if Perf.enabled: Perf.count(&"strategy.memo_eviction")
 	return table
 
 static func _penalty(wear: float, cliff: float) -> float:
@@ -100,6 +104,8 @@ static func optimize(car: Dictionary, race_laps: int, nominated: Array,
 	var remaining: int = race_laps - start_lap
 	if remaining <= 0:
 		return {"valid": false}
+	var started := Perf.begin() if Perf.enabled else 0
+	var phase_started := Perf.begin() if Perf.enabled else 0
 	var pace: Dictionary = Rules.PACES.get(str(car.get("pace", "Normal")), Rules.PACES["Normal"])
 	var multiplier: float = float(pace["wear"]) * maxf(0.7, float(car.get("track_wear_factor", 1.0)))
 	var prefixes: Dictionary = {}
@@ -124,7 +130,12 @@ static func optimize(car: Dictionary, race_laps: int, nominated: Array,
 	var best: Dictionary = {"cost": BIG_COST, "stops": []}
 	if (mask & required_mask) == required_mask and float(first_prefix[remaining]) < BIG_COST:
 		best = {"cost": float(first_prefix[remaining]), "stops": []}
+	if Perf.enabled: Perf.end(&"strategy.stint_prefix",phase_started)
+	phase_started = Perf.begin() if Perf.enabled else 0
 	var memo: Dictionary = _shared_memo(ctx)
+	var old_size: int = memo.size() if Perf.enabled else 0
+	if Perf.enabled: Perf.end(&"strategy.stint_memo_lookup",phase_started)
+	phase_started = Perf.begin() if Perf.enabled else 0
 	for duration in range(1, remaining):
 		var first_cost: float = float(first_prefix[duration])
 		if first_cost >= BIG_COST:
@@ -137,6 +148,10 @@ static func optimize(car: Dictionary, race_laps: int, nominated: Array,
 				var sequence: Array = [{"lap": start_lap + duration, "compound": str(names[next_idx])}]
 				sequence.append_array(tail["stops"])
 				best = {"cost": cost, "stops": sequence}
+	if Perf.enabled:
+		Perf.end(&"strategy.stint_search",phase_started)
+		Perf.count(&"strategy.memo_new_states",memo.size()-old_size)
+		Perf.end(&"strategy.stint_optimizer",started)
 	if float(best["cost"]) >= BIG_COST:
 		return {"valid": false}
 	var chosen: Array = best["stops"]
