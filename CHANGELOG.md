@@ -1,5 +1,9 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Experimental — 047 exact tyre prefix cache (not released)
+
+- Opt-in only, default false. Reuse zero-wear tyre cost prefixes for exactly identical delta, cliff and wear rate; longer prefixes serve shorter horizons without changing numeric operations. Current wear, suffix search, tie breaks, memo policy, sporting revision and replay formats unchanged. Maximum 64 curves of 129 numeric entries; detached returns, non-finite/oversize fallback and explicit clear. Existing FAST test extends exact prefix/plan, invalidation, eviction, isolation and rollback checks; single-pass timings diagnostic only. Native validation and physical benchmark pending.
+
 ## Experimental — 047 strategy cost attribution (not released)
 
 - Diagnostic only: subdivide existing inclusive strategy scope into forecast, director and refinement; dry stint optimizer reports prefix preparation, exact memo lookup, search, total optimizer cost and memo hit/miss/eviction/new-state counters when existing Perf is enabled. No per-recursion instrumentation, cache key or policy changes, no sporting changes or additional state. Existing performance regression checks byte-exact cold/warm/profiler-off plans, unchanged inputs and actual memo counters. Native validation pending; profiler remains disabled by default.

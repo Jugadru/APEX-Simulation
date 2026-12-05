@@ -15,6 +15,18 @@ const MAX_SHARED_CONTEXTS: int = 28
 static var _shared_tail_memos: Dictionary = {}
 static var _shared_tail_order: Array[String] = []
 
+# Experimental, process-local, disabled by default. At most 64 curves of
+# 129 numeric entries. Never caches current tyre wear or sporting state.
+const MAX_PREFIX_CONTEXTS_047: int = 64
+const MAX_PREFIX_LAPS_047: int = 128
+static var experimental_exact_prefix_cache_047: bool = false
+static var _prefix_cache_047: Dictionary = {}
+static var _prefix_order_047: Array[String] = []
+
+static func clear_prefix_cache_047() -> void:
+	_prefix_cache_047.clear()
+	_prefix_order_047.clear()
+
 static func _shared_memo(ctx: Dictionary) -> Dictionary:
 	# byte-exact identity; no rounded floats and no approximate weather keys.
 	# The first-stint prefix (which DOES depend on current wear) is deliberately
@@ -50,6 +62,35 @@ static func _prefix(name: String, spec: Dictionary, initial_wear: float, remaini
 		total += float(spec.get("delta", 0.0)) + _penalty(wear, float(spec.get("cliff", 75.0)))
 		result.append(total)
 	return result
+
+# Zero-wear prefix depends only on these exact numeric inputs.
+# A longer curve is an exact prefix superset; operation order is unchanged.
+# Always return a detached slice.
+static func _fresh_prefix_047(name: String, spec: Dictionary, remaining: int, rate: float) -> Array:
+	if not experimental_exact_prefix_cache_047 or remaining < 0 or remaining > MAX_PREFIX_LAPS_047:
+		return _prefix(name, spec, 0.0, remaining, rate)
+	var delta: float = float(spec.get("delta", 0.0))
+	var cliff: float = float(spec.get("cliff", 75.0))
+	if not is_finite(delta) or not is_finite(cliff) or not is_finite(rate):
+		return _prefix(name, spec, 0.0, remaining, rate)
+	var key: String = var_to_bytes([delta, cliff, rate]).hex_encode()
+	var cached: Array = _prefix_cache_047.get(key, [])
+	if cached.size() > remaining:
+		_prefix_order_047.erase(key)
+		_prefix_order_047.append(key)
+		if Perf.enabled: Perf.count(&"strategy.prefix_hit")
+		return cached.slice(0, remaining + 1)
+	if Perf.enabled: Perf.count(&"strategy.prefix_miss")
+	var fresh: Array = _prefix(name, spec, 0.0, remaining, rate)
+	if _prefix_cache_047.has(key):
+		_prefix_order_047.erase(key)
+	_prefix_cache_047[key] = fresh
+	_prefix_order_047.append(key)
+	while _prefix_order_047.size() > MAX_PREFIX_CONTEXTS_047:
+		var gone: String = _prefix_order_047.pop_front()
+		_prefix_cache_047.erase(gone)
+		if Perf.enabled: Perf.count(&"strategy.prefix_eviction")
+	return fresh.slice(0, remaining + 1)
 
 static func _tail(position: int, tyre_idx: int, mask: int, stops_done: int,
 		ctx: Dictionary, memo: Dictionary) -> Dictionary:
@@ -113,7 +154,7 @@ static func optimize(car: Dictionary, race_laps: int, nominated: Array,
 		var compound: String = str(item)
 		var spec: Dictionary = specs[compound]
 		var rate: float = Strategy._wear_per_lap(compound, spec, 0.0, multiplier, 1.0)
-		prefixes[compound] = _prefix(compound, spec, 0.0, remaining, rate)
+		prefixes[compound] = _fresh_prefix_047(compound, spec, remaining, rate) if experimental_exact_prefix_cache_047 else _prefix(compound, spec, 0.0, remaining, rate)
 	var current_spec: Dictionary = specs[current]
 	var current_rate: float = Strategy._wear_per_lap(current, current_spec, 0.0, multiplier, 1.0)
 	var first_prefix: Array = _prefix(current, current_spec,
