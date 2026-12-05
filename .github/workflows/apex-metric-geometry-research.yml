@@ -50,6 +50,7 @@ on:
       - 'tools/audit_metric_recovery_039a.py'
       - 'tools/audit_osm_historical_039a.py'
       - 'tools/audit_osm_recovery_039a2.py'
+      - 'tools/audit_historical_reconstruction_039a3.py'
       - 'data/research/osm_historical_queries_039a.json'
       - 'data/research/metric_recovery_candidates_039a.json'
       - '.github/workflows/apex-metric-geometry-research.yml'
@@ -695,7 +696,7 @@ jobs:
 
   metric-source-discovery-039a:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Screen pinned historical geographic candidates without admission
@@ -711,6 +712,7 @@ jobs:
           set -euo pipefail
           python3 tools/audit_osm_recovery_039a2.py --queries data/research/osm_historical_queries_039a.json --candidates data/research/metric_recovery_candidates_039a.json --output recovery-039a/osm-report.json | tee recovery-039a/osm-report.log
           grep -Fx METRIC_OSM_RECOVERY_039A2_AUDIT_PASS recovery-039a/osm-report.log
+          grep -Fx METRIC_HISTORICAL_RECONSTRUCTION_039A3_AUDIT_PASS recovery-039a/osm-report.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

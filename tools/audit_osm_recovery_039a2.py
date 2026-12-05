@@ -19,6 +19,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 from audit_metric_recovery_039a import require, screen, coordinates, fetch, distance
 from audit_osm_historical_039a import inventory, self_test as prior_self_test
+from audit_historical_reconstruction_039a3 import MIRROR, fallback_allowed, reconstruct, self_test as reconstruction_self_test
 
 OHSOME="https://api.heigit.org/ohsome-api/v2/extraction/features.parquet"
 OVERPASS="https://overpass-api.de/api/interpreter"
@@ -38,7 +39,7 @@ class NoRedirect(HTTPRedirectHandler):
         raise ValueError("redirect refused")
 
 def request(url,body,headers):
-    require(url in (OHSOME,OVERPASS),"endpoint not allowlisted")
+    require(url in (OHSOME,OVERPASS,MIRROR),"endpoint not allowlisted")
     req=Request(url,data=body,headers={"User-Agent":"APEX-Simulation-39A/1.2",**headers})
     with build_opener(NoRedirect()).open(req,timeout=40) as resp:
         require(resp.geturl()==url,"unexpected endpoint")
@@ -208,6 +209,7 @@ def error_status(e):
             **({"http_status":e.code} if isinstance(e,HTTPError) else {})}
 
 def attempt(row,provider,key,trace):
+    require(provider in ("ohsome_v2","overpass","overpass_mirror"),"unknown provider")
     out={"provider":provider,"metric_reference_added":False,"sporting_ready":False,"motion_authorized":False}
     try:
         if provider=="ohsome_v2":
@@ -220,13 +222,16 @@ def attempt(row,provider,key,trace):
             params=overpass_query(row)
             if params is None:
                 return {**out,"status":"before_attic_history"}
-            raw=request(OVERPASS,urlencode({"data":params}).encode(),{"Content-Type":"application/x-www-form-urlencoded"})
+            raw=request(MIRROR if provider=="overpass_mirror" else OVERPASS,urlencode({"data":params}).encode(),{"Content-Type":"application/x-www-form-urlencoded"})
             doc=overpass_features(json.loads(raw),row)
         out.update(response_sha256=hashlib.sha256(raw).hexdigest(),response_bytes=len(raw),query=params)
         loops=[]
         out.update(inventory(doc,row,loops))
         out["comparisons"]=[compare(trace,p) for p in loops] if trace else []
         out["comparison_basis"]="pinned traced file vs OSM; provenance independence unverified"
+        core_loops=[]
+        out["reconstruction"]=reconstruct(doc,row,core_loops)
+        out["reconstruction"]["comparisons"]=[compare(trace,p) for p in core_loops] if trace else []
     except Exception as e:
         out.update(error_status(e))
     return out
@@ -240,10 +245,11 @@ def main():
     a=p.parse_args()
     m=json.loads(a.queries.read_text())
     prior=json.loads(a.candidates.read_text())
-    require(m["endpoint_v2"]==OHSOME and m["overpass_endpoint"]==OVERPASS and [x["code"] for x in m["tracks"]]==CODES,"manifest mismatch")
+    require(m["endpoint_v2"]==OHSOME and m["overpass_endpoint"]==OVERPASS and m["overpass_mirror_endpoint"]==MIRROR and [x["code"] for x in m["tracks"]]==CODES,"manifest mismatch")
     require(m["metric_reference_added"] is False and prior["commit"]=="4c4a5611412331c0f1ca8cda4f804a588ad9b211","source mismatch")
     tests=self_test()
     old_tests=prior_self_test()
+    reconstruction_tests=reconstruction_self_test()
     rows=[]
     if not a.self_test_only:
         for row in m["tracks"]:
@@ -255,12 +261,15 @@ def main():
                 out["pinned_trace"]=error_status(e)
             key=os.environ.get("OHSOME_API_KEY","").strip()
             out["providers"]=[attempt(row,p,key,trace) for p in ("ohsome_v2","overpass")]
+            if fallback_allowed(out["providers"][-1]):
+                out["providers"].append(attempt(row,"overpass_mirror","",trace))
             rows.append(out)
-    report={"self_tests":tests,"prior_self_tests":old_tests,"tracks":rows,
+    report={"self_tests":tests,"prior_self_tests":old_tests,"reconstruction_self_tests":reconstruction_tests,"tracks":rows,
             "self_test_only":a.self_test_only,"metric_reference_added":False,"stage39a_status":"BLOCKED",
             "sporting_ready":False,"motion_authorized":False}
     a.output.write_text(json.dumps(report,indent=2,allow_nan=False)+"\n")
     print("METRIC_OSM_RECOVERY_039A2_REPORT",json.dumps(report,allow_nan=False))
     print("METRIC_OSM_RECOVERY_039A2_AUDIT_PASS")
+    print("METRIC_HISTORICAL_RECONSTRUCTION_039A3_AUDIT_PASS")
 if __name__=="__main__":
     main()
