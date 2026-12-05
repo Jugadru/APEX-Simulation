@@ -4,6 +4,12 @@ const Space = preload("res://scripts/core/race_space_0655.gd")
 const SAMPLES := 256
 const START_SECONDS := 24.0
 
+const Catalog047 = preload("res://scripts/core/race_geometry_catalog_047.gd")
+# Canonical geometry is explicitly selected by the owning replay session.
+# The default builder is unchanged for legacy and custom tracks.
+static func build_catalog_047(track: Dictionary) -> Dictionary:
+	return Catalog047.load_profile(track)
+
 static func build(track: Dictionary) -> Dictionary:
 	var route: Array[Vector2] = Space.route_points(track)
 	if route.is_empty(): return {}
