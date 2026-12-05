@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "endpoint": "https://api.ohsome.org/v1/elements/geometry",
+  "license": "ODbL; © OpenStreetMap contributors; https://www.openstreetmap.org/copyright",
+  "tracks": [
+    {
+      "code": "MON",
+      "layout": "monaco-6",
+      "declared_m": 3340,
+      "lon": 7.420556,
+      "lat": 43.734722,
+      "date": "2012-05-27",
+      "bbox": [
+        7.385556,
+        43.709722,
+        7.455556,
+        43.759722
+      ]
+    },
+    {
+      "code": "EUR",
+      "layout": "valencia-1",
+      "declared_m": 5419,
+      "lon": -0.325556,
+      "lat": 39.458778,
+      "date": "2012-06-24",
+      "bbox": [
+        -0.360556,
+        39.433778,
+        -0.290556,
+        39.483778
+      ]
+    },
+    {
+      "code": "SIN",
+      "layout": "marina-bay-1",
+      "declared_m": 5073,
+      "lon": 103.86385,
+      "lat": 1.291531,
+      "date": "2012-09-23",
+      "bbox": [
+        103.82885,
+        1.266531,
+        103.89885,
+        1.316531
+      ]
+    },
+    {
+      "code": "KOR",
+      "layout": "yeongam-1",
+      "declared_m": 5615,
+      "lon": 126.416667,
+      "lat": 34.733333,
+      "date": "2012-10-14",
+      "bbox": [
+        126.381667,
+        34.708333,
+        126.451667,
+        34.758333
+      ]
+    },
+    {
+      "code": "IND",
+      "layout": "buddh-1",
+      "declared_m": 5125,
+      "lon": 77.535,
+      "lat": 28.350556,
+      "date": "2012-10-28",
+      "bbox": [
+        77.5,
+        28.325556,
+        77.57,
+        28.375556
+      ]
+    }
+  ],
+  "metric_reference_added": false
+}
