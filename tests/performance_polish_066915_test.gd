@@ -4,6 +4,7 @@ const Knowledge = preload("res://scripts/core/race_setup_track_knowledge_066914.
 const TrackDynamics = preload("res://scripts/core/race_track_dynamics.gd")
 const Race = preload("res://scripts/race_engine.gd")
 const Replay = preload("res://scripts/core/race_replay_0660.gd")
+const Codec = preload("res://scripts/core/race_state_codec_0660.gd")
 const Stint = preload("res://scripts/core/race_stint_optimizer.gd")
 const Perf = preload("res://scripts/debug/apex_perf_trace_0657.gd")
 var checks: int = 0
@@ -134,6 +135,7 @@ func _run() -> void:
 	print("STRATEGY_COST_ATTRIBUTION_047_OBSERVED ",JSON.stringify({"cold":cold,"warm":warm}))
 	_probe_prefix_cache_047(race, nominated)
 	_probe_cross_lap_047(race, nominated)
+	_probe_enabled_race_047(season.teams, ita)
 	check(race.cars.size() == 24, "real grid of 24 drivers")
 	var car: Dictionary = race.player_cars()[0]
 	var car_id: int = int(car.get("id",-1))
@@ -354,6 +356,130 @@ func _probe_cross_lap_047(race, nominated: Array) -> void:
 	Stint._shared_tail_order.clear()
 	check(Stint._cross_memos_047.is_empty() and Stint._cross_order_047.is_empty(),"cross rollback")
 	print("STRATEGY_CROSS_LAP_047_OBSERVED ",JSON.stringify({"cases":cases.size(),"control_us":control_times,"cross_us":cross_times,"control_counters":control_counts,"cross_counters":cross_counts,"note":"paired instrumented headless plan fixture; not physical FPS"}))
+	_probe_compact_047(cases)
+
+func _reset_strategy_experiments_047() -> void:
+	Stint.experimental_compact_state_047 = false
+	Stint.experimental_cross_lap_047 = false
+	Stint.experimental_exact_prefix_cache_047 = false
+	Stint.clear_compact_cache_047()
+	Stint.clear_cross_cache_047()
+	Stint.clear_prefix_cache_047()
+	Stint._shared_tail_memos.clear()
+	Stint._shared_tail_order.clear()
+	Perf.set_enabled(false)
+	Perf.reset()
+
+func _probe_compact_047(cases: Array) -> void:
+	check(not Stint.experimental_compact_state_047,"compact defaults off")
+	var original_inputs: PackedByteArray = var_to_bytes(cases)
+	var reference := PackedByteArray()
+	var control_times: Array = []
+	var candidate_times: Array = []
+	var control_states: Array = []
+	var candidate_states: Array = []
+	var max_payload: int = 0
+	for repeat_id in range(3):
+		for enabled in ([false,true] if repeat_id%2==0 else [true,false]):
+			_reset_strategy_experiments_047()
+			Stint.experimental_cross_lap_047 = true
+			Stint.experimental_exact_prefix_cache_047 = true
+			Stint.experimental_compact_state_047 = enabled
+			Perf.set_enabled(true)
+			var plans: Array = []
+			var started: int = Time.get_ticks_usec()
+			for row in cases:
+				plans.append(Stint.optimize(row.car,row.laps,row.names,row.specs,row.loss))
+			var elapsed: int = Time.get_ticks_usec()-started
+			var states: int = int(Perf.counters.get(&"strategy.memo_new_states",0))
+			Perf.set_enabled(false)
+			if reference.is_empty(): reference = var_to_bytes(plans)
+			check(var_to_bytes(plans)==reference,"compact exact serialized plans")
+			check(states>0 and bool(plans[0].get("valid",false)),"compact workload actually searched")
+			if enabled:
+				candidate_times.append(elapsed)
+				candidate_states.append(states)
+				var payload: int = 0
+				for memo in Stint._compact_memos_047.values():
+					payload += memo.costs.size()*8 + memo.links.size()*4
+					check(memo.costs.size()==memo.links.size() and memo.computed<=memo.links.size(),"compact table dimensions")
+				max_payload = maxi(max_payload,payload)
+				check(payload>0 and payload<=8*129*48*12 and Stint._cross_memos_047.is_empty(),"compact payload bounded and separate")
+				var first: Dictionary = plans[0]
+				var first_bytes: PackedByteArray = var_to_bytes(first)
+				first["estimated_cost"] = -777.0
+				if not first["stops"].is_empty(): first["stops"][0]["lap"] = -1
+				var row: Dictionary = cases[0]
+				check(var_to_bytes(Stint.optimize(row.car,row.laps,row.names,row.specs,row.loss))==first_bytes,"compact result cannot mutate cached stops")
+			else:
+				control_times.append(elapsed)
+				control_states.append(states)
+				check(Stint._compact_memos_047.is_empty(),"disabled compact stays empty")
+	check(control_states==candidate_states,"compact same calculated state count")
+	check(var_to_bytes(cases)==original_inputs,"compact input independence")
+	_reset_strategy_experiments_047()
+	Stint.experimental_compact_state_047 = true
+	Stint.experimental_cross_lap_047 = true
+	var row: Dictionary = cases[0]
+	var short_car: Dictionary = row.car.duplicate(true)
+	short_car["laps_done"] = 4
+	var exact: Dictionary = Stint.optimize(short_car,8,row.names,row.specs,20.0)
+	for i in range(Stint.MAX_CROSS_CONTEXTS_047+1):
+		Stint.optimize(short_car,8,row.names,row.specs,21.0+float(i))
+	check(Stint._compact_memos_047.size()==Stint.MAX_CROSS_CONTEXTS_047 and Stint._compact_order_047.size()==Stint.MAX_CROSS_CONTEXTS_047,"compact LRU limit")
+	check(var_to_bytes(exact)==var_to_bytes(Stint.optimize(short_car,8,row.names,row.specs,20.0)),"compact eviction recomputation")
+	short_car["laps_done"] = 127
+	var order_before: PackedByteArray = var_to_bytes(Stint._compact_order_047)
+	var oversized: Dictionary = Stint.optimize(short_car,129,row.names,row.specs,20.0)
+	check(var_to_bytes(Stint._compact_order_047)==order_before,"compact oversized bypass")
+	Stint.experimental_compact_state_047 = false
+	check(var_to_bytes(oversized)==var_to_bytes(Stint.optimize(short_car,129,row.names,row.specs,20.0)),"compact oversized exact fallback")
+	_reset_strategy_experiments_047()
+	check(Stint._compact_memos_047.is_empty() and Stint._compact_order_047.is_empty(),"compact rollback")
+	print("STRATEGY_COMPACT_047_OBSERVED ",JSON.stringify({"cases":cases.size(),"control_us":control_times,"compact_us":candidate_times,"control_states":control_states,"compact_states":candidate_states,"peak_dense_payload_bytes":max_payload,"note":"instrumented headless fixture; payload excludes object overhead and other caches"}))
+
+func _probe_enabled_race_047(teams: Array, track: Dictionary) -> void:
+	# Actual dry Monza replay kernel, same-host A/B, not the external physical
+	# fixture or an official full-distance equivalence claim.
+	var reference := PackedByteArray()
+	var observations: Array = []
+	for enabled in [false,true]:
+		_reset_strategy_experiments_047()
+		Stint.experimental_exact_prefix_cache_047 = enabled
+		Stint.experimental_cross_lap_047 = enabled
+		Stint.experimental_compact_state_047 = enabled
+		Perf.set_enabled(true)
+		var engine = Race.new(teams.duplicate(true),"Ferrari",660,{},track.duplicate(true),{})
+		engine.configure_weather("Seco")
+		var session = Replay.new()
+		session.attach(engine)
+		var driver_id: int = int(engine.player_cars()[0].id)
+		check(session.enqueue("set_pace",[driver_id,"Atacar"],3),"dry replay pace command")
+		var ok: bool = true
+		for i in range(640):
+			if not session.step_tick():
+				ok = false
+				break
+		check(ok and session.tick==640 and session.hashes.size()==640 and engine.cars.size()==24,"dry Monza actual 640 ticks")
+		check(session.cursor==1,"dry Monza command consumed")
+		var hashes: PackedByteArray = var_to_bytes(session.hashes)
+		var counters: Dictionary = Perf.counters.duplicate()
+		Perf.set_enabled(false)
+		if not enabled:
+			reference = hashes
+		else:
+			check(hashes==reference,"all 640 dry Monza sporting hashes exact")
+			check(not Stint._compact_memos_047.is_empty() and int(counters.get(&"strategy.cross_miss",0))>0,"dry race exercised compact path")
+			var viewer = Replay.new()
+			var loaded: bool = viewer.load_data(session.export_data())
+			check(loaded,"compact dry replay import")
+			if loaded:
+				for target in [446,502,121,640]:
+					var sought: bool = viewer.seek(target)
+					check(sought and Codec.sporting_hash(viewer.race,viewer.policy)==session.hashes[target-1],"compact dry seek "+str(target))
+		observations.append({"enabled":enabled,"ticks":session.tick,"counters":counters})
+	_reset_strategy_experiments_047()
+	print("STRATEGY_ENABLED_RACE_047_OBSERVED ",JSON.stringify(observations))
 
 func _finish() -> void:
 	if failures.is_empty():

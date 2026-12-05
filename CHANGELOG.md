@@ -1,5 +1,9 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Experimental — 047 compact strategy state (not released)
+
+- Separate default-off compact cross-lap memo with binary64 costs and int32 successor slots, preserving full search, exact arithmetic and epsilon/iteration order. Reconstruct only winning sequence; old dictionary recurrence remains reference/fallback. Eight contexts, 128 laps, theoretical dense payload ceiling 594432 bytes excluding all other overhead and caches. Same 23-plan, three-pair exact output and state-count comparison; LRU, mutation, oversized fallback and rollback tests; same-host dry Monza 640-tick A/B with four replay seeks. Candidate native validation and physical/full-distance gates pending. Prior PR #225 FAST 47522314007 PASS (160 checks), median 266856 to 117289 us and 9543 to 4041 states on paired instrumented headless fixture; no FPS claim.
+
 ## Experimental — 047 cross-lap dynamic programming (not released)
 
 - Default-off separate exact suffix memo: same finish lap, ordered compounds, fresh-tyre cost parameters, regulatory mask and pit loss. Reuse original recurrence using absolute lap coordinates; first stint, arithmetic, tie order and output schema unchanged. Bounded to 8 contexts and 128 race laps, legacy fallback otherwise. Three alternating pairs of 23 plan queries compare exact serialized plans, state counts, input independence, eviction and rollback. Native test and physical full-race parity pending; no FPS claim. Prefix-only prior CI 47519282353 PASS, single 12-plan observation 110790/110471 us (no demonstrated material gain).

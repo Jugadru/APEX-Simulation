@@ -61,6 +61,95 @@ static func _cross_memo_047(key: String) -> Dictionary:
 			Perf.count(&"strategy.cross_eviction")
 	return table
 
+# Independent opt-in representation of the cross-lap recurrence. Every
+# dense slot contains exactly one binary64 cost and one signed successor.
+# -2 = uncomputed; -1 = terminal/no stop; >=0 = next state.
+class CompactMemo047:
+	var costs := PackedFloat64Array()
+	var links := PackedInt32Array()
+	var computed: int = 0
+
+	func _init(slots: int) -> void:
+		costs.resize(slots)
+		links.resize(slots)
+		links.fill(-2)
+
+static var experimental_compact_state_047: bool = false
+static var _compact_memos_047: Dictionary = {}
+static var _compact_order_047: Array[String] = []
+
+static func clear_compact_cache_047() -> void:
+	_compact_memos_047.clear()
+	_compact_order_047.clear()
+
+static func _compact_memo_047(key: String, laps: int) -> CompactMemo047:
+	if _compact_memos_047.has(key):
+		_compact_order_047.erase(key)
+		_compact_order_047.append(key)
+		if Perf.enabled:
+			Perf.count(&"strategy.memo_hit")
+			Perf.count(&"strategy.cross_hit")
+		return _compact_memos_047[key]
+	if Perf.enabled:
+		Perf.count(&"strategy.memo_miss")
+		Perf.count(&"strategy.cross_miss")
+	var table := CompactMemo047.new((laps+1)*2*4*(MAX_STOPS+1))
+	_compact_memos_047[key] = table
+	_compact_order_047.append(key)
+	while _compact_order_047.size() > MAX_CROSS_CONTEXTS_047:
+		_compact_memos_047.erase(_compact_order_047.pop_front())
+		if Perf.enabled:
+			Perf.count(&"strategy.memo_eviction")
+			Perf.count(&"strategy.cross_eviction")
+	return table
+
+static func _compact_key_047(position: int, tyre_idx: int, mask: int, stops_done: int) -> int:
+	return (((position * 2 + tyre_idx) * 4 + mask) * (MAX_STOPS + 1) + stops_done)
+
+static func _compact_tail_047(position: int, tyre_idx: int, mask: int, stops_done: int,
+		ctx: Dictionary, memo: CompactMemo047) -> float:
+	var key: int = _compact_key_047(position,tyre_idx,mask,stops_done)
+	if memo.links[key] != -2:
+		return memo.costs[key]
+	var remaining: int = int(ctx["remaining"]) - position
+	var names: Array = ctx["names"]
+	var prefixes: Dictionary = ctx["prefixes"]
+	var prefix: Array = prefixes[str(names[tyre_idx])]
+	var total_mask: int = int(ctx["required_mask"])
+	var best_cost: float = BIG_COST
+	var best_link: int = -1
+	if remaining >= 0 and (mask & total_mask) == total_mask and float(prefix[remaining]) < BIG_COST:
+		best_cost = float(prefix[remaining])
+	if stops_done < MAX_STOPS:
+		# Same iteration order, arithmetic and strict epsilon as _tail().
+		for duration in range(1,remaining):
+			var segment_cost: float = float(prefix[duration])
+			if segment_cost >= BIG_COST:
+				break
+			for next_idx in range(names.size()):
+				var next_mask: int = mask | (1 << next_idx)
+				var next_cost: float = _compact_tail_047(position+duration,next_idx,next_mask,stops_done+1,ctx,memo)
+				var candidate: float = segment_cost + float(ctx["pit_loss"]) + next_cost
+				if candidate < best_cost - 0.00001:
+					best_cost = candidate
+					best_link = _compact_key_047(position+duration,next_idx,next_mask,stops_done+1)
+	memo.costs[key] = best_cost
+	memo.links[key] = best_link
+	memo.computed += 1
+	return best_cost
+
+static func _compact_stops_047(first_key: int, names: Array, memo: CompactMemo047) -> Array:
+	var result: Array = []
+	var key: int = memo.links[first_key]
+	while key >= 0:
+		# Slot number encodes absolute lap, tyre index, mask and stop count.
+		var decoded: int = floori(float(key)/float(MAX_STOPS+1))
+		var position: int = decoded >> 3
+		var tyre_idx: int = (decoded >> 2) & 1
+		result.append({"lap":position,"compound":str(names[tyre_idx])})
+		key = memo.links[key]
+	return result
+
 static func _shared_memo(ctx: Dictionary) -> Dictionary:
 	# byte-exact identity; no rounded floats and no approximate weather keys.
 	# The first-stint prefix (which DOES depend on current wear) is deliberately
@@ -214,11 +303,16 @@ static func optimize(car: Dictionary, race_laps: int, nominated: Array,
 		best = {"cost": float(first_prefix[remaining]), "stops": []}
 	if Perf.enabled: Perf.end(&"strategy.stint_prefix",phase_started)
 	phase_started = Perf.begin() if Perf.enabled else 0
-	var memo: Dictionary
+	var memo: Dictionary = {}
+	var compact: CompactMemo047 = null
+	var best_compact_key: int = -1
 	var tail_origin: int = 0
 	if cross_ok:
 		var cross_key: String = var_to_bytes([names,cross_params,required_mask,race_laps,maxf(1.0,pit_loss)]).hex_encode()
-		memo = _cross_memo_047(cross_key)
+		if experimental_compact_state_047:
+			compact = _compact_memo_047(cross_key,race_laps)
+		else:
+			memo = _cross_memo_047(cross_key)
 		# The original recurrence is unchanged. Interpret its position as
 		# absolute lap; remaining = finish - absolute position, and recorded
 		# stops = 0 + absolute position + duration. Every reachable suffix
@@ -228,7 +322,7 @@ static func optimize(car: Dictionary, race_laps: int, nominated: Array,
 		tail_origin = start_lap
 	else:
 		memo = _shared_memo(ctx)
-	var old_size: int = memo.size() if Perf.enabled else 0
+	var old_size: int = (compact.computed if compact != null else memo.size()) if Perf.enabled else 0
 	if Perf.enabled: Perf.end(&"strategy.stint_memo_lookup",phase_started)
 	phase_started = Perf.begin() if Perf.enabled else 0
 	for duration in range(1, remaining):
@@ -237,15 +331,24 @@ static func optimize(car: Dictionary, race_laps: int, nominated: Array,
 			break
 		for next_idx in range(names.size()):
 			var next_mask: int = mask | (1 << next_idx)
-			var tail: Dictionary = _tail(tail_origin + duration, next_idx, next_mask, 1, ctx, memo)
-			var cost: float = first_cost + maxf(1.0, pit_loss) + float(tail["cost"])
-			if cost < float(best["cost"]) - 0.00001:
-				var sequence: Array = [{"lap": start_lap + duration, "compound": str(names[next_idx])}]
-				sequence.append_array(tail["stops"])
-				best = {"cost": cost, "stops": sequence}
+			if compact != null:
+				var tail_cost: float = _compact_tail_047(tail_origin+duration,next_idx,next_mask,1,ctx,compact)
+				var cost: float = first_cost + maxf(1.0,pit_loss) + tail_cost
+				if cost < float(best["cost"]) - 0.00001:
+					best = {"cost":cost,"stops":[{"lap":start_lap+duration,"compound":str(names[next_idx])}]}
+					best_compact_key = _compact_key_047(tail_origin+duration,next_idx,next_mask,1)
+			else:
+				var tail: Dictionary = _tail(tail_origin + duration, next_idx, next_mask, 1, ctx, memo)
+				var cost: float = first_cost + maxf(1.0, pit_loss) + float(tail["cost"])
+				if cost < float(best["cost"]) - 0.00001:
+					var sequence: Array = [{"lap": start_lap + duration, "compound": str(names[next_idx])}]
+					sequence.append_array(tail["stops"])
+					best = {"cost": cost, "stops": sequence}
+	if compact != null and best_compact_key >= 0:
+		best["stops"].append_array(_compact_stops_047(best_compact_key,names,compact))
 	if Perf.enabled:
 		Perf.end(&"strategy.stint_search",phase_started)
-		Perf.count(&"strategy.memo_new_states",memo.size()-old_size)
+		Perf.count(&"strategy.memo_new_states",(compact.computed if compact != null else memo.size())-old_size)
 		Perf.end(&"strategy.stint_optimizer",started)
 	if float(best["cost"]) >= BIG_COST:
 		return {"valid": false}
