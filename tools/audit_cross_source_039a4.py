@@ -11,6 +11,7 @@ from bisect import bisect_right
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 from urllib.request import Request, build_opener
 from audit_metric_recovery_039a import require, screen, distance
@@ -22,9 +23,30 @@ CODES=["MON","EUR","SIN","KOR","IND"]
 ARCHIVE_REPO="chendo/opentrackdata"
 SHAPE_REPO="GameDev-Toolkit/global-motorsport-circuits-json"
 
-def verified(repo,commit,path,blob):
+def validate_ref(repo,commit,path,blob):
     require(repo in (ARCHIVE_REPO,SHAPE_REPO),"unknown source")
-    require(len(commit)==40 and len(blob)==40 and ".." not in path,"unversioned source")
+    require(isinstance(commit,str) and re.fullmatch(r"[0-9a-f]{40}",commit) is not None,
+            f"{path}: invalid pinned commit")
+    require(isinstance(blob,str) and re.fullmatch(r"[0-9a-f]{40}",blob) is not None,
+            f"{path}: invalid pinned blob")
+    require(isinstance(path,str) and re.fullmatch(r"[A-Za-z0-9_./-]+",path) is not None
+            and all(part not in ("",".","..") for part in path.split("/")),"invalid source path")
+    return True
+
+def manifest_preflight(m):
+    archive=m["archive"]
+    require([t["code"] for t in archive["tracks"]]==["MON","EUR","SIN","IND"]
+            and m["shape"]["code"]=="KOR","source coverage")
+    refs=[(archive["repo"],archive["commit"],"LICENSE-DATA",archive["license_blob"])]
+    refs.extend((archive["repo"],archive["commit"],t["path"],t["blob"]) for t in archive["tracks"])
+    q=m["shape"]
+    refs.append((q["repo"],q["commit"],q["path"],q["blob"]))
+    for ref in refs:
+        validate_ref(*ref)
+    return len(refs)
+
+def verified(repo,commit,path,blob):
+    validate_ref(repo,commit,path,blob)
     url=f"https://raw.githubusercontent.com/{repo}/{commit}/{path}"
     with build_opener(NoRedirect()).open(Request(url,headers={"User-Agent":"APEX-Simulation-39A/1.4"}),timeout=15) as response:
         require(response.geturl()==url,"redirect")
@@ -143,11 +165,16 @@ def self_test():
             shape_fit(a,[[-x,y] for x,y in a],64)["normalized_rms"]<1e-12,
             shape_fit(a,[[x,y*3] for x,y in a],64)["normalized_rms"]>0.1,
             not q["historical_layout_verified"],not q["independent_provenance_verified"],
-            ordered_loop(geo,[1,2])==a,len(geo["features"])==2]
+            ordered_loop(geo,[1,2])==a,len(geo["features"])==2,
+            validate_ref(ARCHIVE_REPO,"a"*40,"data/raw/test.json","b"*40)]
     invalid=[lambda:ordered_loop(geo,[1]),lambda:ordered_loop(geo,[1,1]),
              lambda:ordered_loop(geo,[1,3]),lambda:sample_shape(a[:-1],64),
              lambda:sample_shape([[0,0]]*5,64),
-             lambda:archive_features({"elements":[f(1,a),f(1,a)]})]
+             lambda:archive_features({"elements":[f(1,a),f(1,a)]}),
+             lambda:validate_ref(SHAPE_REPO,"a"*40,"f1/historic/korea.json","b"*39),
+             lambda:validate_ref(SHAPE_REPO,"a"*40,"f1/historic/korea.json","g"*40),
+             lambda:validate_ref(SHAPE_REPO,"a"*39,"f1/historic/korea.json","b"*40),
+             lambda:validate_ref(SHAPE_REPO,"a"*40,"../korea.json","b"*40)]
     for fn in invalid:
         try: fn()
         except ValueError: checks.append(True)
@@ -171,8 +198,10 @@ def main():
     for c in CODES:
         require(outlines[c]["layout"]==rows[c]["layout"] and outlines[c]["declared_m"]==rows[c]["declared_m"] and outlines[c]["historical_layout_verified"] is False,"outline contract")
     tests=self_test()
+    preflight=manifest_preflight(m)
+    require(preflight==6,"source count")
     archive=m["archive"]
-    report={"self_tests":tests,"archive_commit":archive["commit"],"archive_license":archive["license"],
+    report={"self_tests":tests,"source_refs_preflight":preflight,"archive_commit":archive["commit"],"archive_license":archive["license"],
             "tracks":[],"metric_reference_added":False,"sporting_ready":False,"motion_authorized":False,"stage39a_status":"BLOCKED"}
     license_raw=verified(archive["repo"],archive["commit"],"LICENSE-DATA",archive["license_blob"])
     require(b"ODbL" in license_raw,"archive license text changed")

@@ -40,7 +40,7 @@
     "repo": "GameDev-Toolkit/global-motorsport-circuits-json",
     "commit": "237b5cc6cbbcd14ef17452fa5672861e3561ca22",
     "path": "f1/historic/korea_international_circuit.json",
-    "blob": "e396a87497c7d0195f7401f1e91700a0ae6923d",
+    "blob": "e396a87497c7d0195f7401f1e91700a00ae6923d",
     "license": "Apache-2.0 declared by repository; underlying geometry provenance and unit undocumented",
     "code": "KOR"
   },
