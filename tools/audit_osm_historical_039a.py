@@ -18,7 +18,7 @@ CODES=["MON","EUR","SIN","KOR","IND"]
 MAX_BYTES=8_000_000
 MAX_EDGES=100_000
 
-def inventory(doc, row):
+def inventory(doc, row, private_loops=None):
     require(isinstance(doc,dict) and doc.get("type")=="FeatureCollection","invalid collection")
     features=doc.get("features")
     require(isinstance(features,list) and len(features)<=10000,"invalid feature count")
@@ -101,6 +101,8 @@ def inventory(doc, row):
         result.pop("sha256",None)
         result.pop("bytes",None)
         candidates.append(result)
+        if private_loops is not None and result['status']=='geographic_candidate_unverified':
+            private_loops.append(loop)
     return {"features":len(features),"raceway_ways":len(ids),"unique_edges":len(edges),
             "duplicate_edges":duplicates,"excluded":dict(excluded),"width_tag_inventory":dict(widths),
             "components":len(components),"branching_components":branching,"open_components":open_components,

@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "endpoint": "https://api.ohsome.org/v1/elements/geometry",
   "license": "ODbL; © OpenStreetMap contributors; https://www.openstreetmap.org/copyright",
   "tracks": [
@@ -74,5 +74,7 @@
       ]
     }
   ],
-  "metric_reference_added": false
+  "metric_reference_added": false,
+  "endpoint_v2": "https://api.heigit.org/ohsome-api/v2/extraction/features.parquet",
+  "overpass_endpoint": "https://overpass-api.de/api/interpreter"
 }
