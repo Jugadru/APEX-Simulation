@@ -1,0 +1,21 @@
+# APEX — Roadmap mestre
+2026-12-06 — planejamento, não homologação.
+## Governança
+Uma mudança principal por versão; preservar IDs, causalidade, determinismo, saves e funcionalidades. Não reduzir critérios de aceitação.
+## Plano geral
+- A: desempenho, auditoria, replay oficial, PC-alvo, animações e testes legados.
+- B: largada, clima, duelos, tráfego, erros e Race Engineer contextual.
+- C: fábrica, componentes individualizados, produção, protótipos, correlação pista, qualidade e decisões técnicas.
+- D: contratação, transferências, academia, assentos, contratos, finanças e rivais.
+- E: autosave, histórico, Career Desk, temporadas, aposentadorias, regulamentos, recordes e testes prolongados.
+- F: UX, gráficos, acessibilidade, diagnóstico, estabilidade, balanceamento e distribuição.
+## Bridge
+0.1.1 alinhamento; 0.2 compatibilidade nativa (pendente); 0.3 identidade persistente; 0.4 cargos e responsabilidades; 0.5 contratos; 0.6 auditoria Staff DNA; 0.7 memória profissional; 0.8 informação e comunicação; 0.9 aprendizagem; 1.0 integração.
+## Atlantic
+0.3.4 R1 Organizational Structure produzido em laboratório; R2 Scouting Network, R3 Negotiation Desk, R4 Career Journey, R5 Team Building, R6 Professional Reputation, R7 Market Integration planejados.
+## Identidade
+Signature Line, Racing Line, Barlow + IBM Plex, Heritage Edition; Atlantic, Foundry, Solaris, Ultramarine. Loader vinculado ao carregamento real.
+## Soul Staff
+Preservar DNA 13×8, especialização, filosofia, memória, relações, autonomia e aprendizagem. Não introduzir notas gerais arbitrárias ou bônus automáticos. Números internos devem representar fenômenos justificáveis. Exemplo Adrian Newey é conceitual, não implementação.
+## Outras trilhas
+Asset Factory, Engineering Lab, CCD e corrida possuem numeração independente. Confirmar código e relatórios antes de atualizar status.
