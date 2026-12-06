@@ -2,6 +2,7 @@ extends RefCounted
 ## Garage shared by both cars of the selected team. Saves to user://.
 const SAVE_PATH := "user://apex_garage_050.json"
 const StaffMarket = preload("res://scripts/core/staff_market_0648.gd")
+const StaffArchitecture = preload("res://scripts/core/staff_architecture_bridge.gd")
 const StaffContracts = preload("res://scripts/core/staff_contracts.gd")
 const SoulStaff = preload("res://scripts/core/staff_soul_0650.gd")
 const SaveMigration = preload("res://scripts/core/apex_save_migration_0650.gd")
@@ -233,6 +234,13 @@ func hire_staff(team_name: String, role: String) -> String:
 
 ## ---------- Team & Staff Manager 0.6.4.8 ----------
 ## Um titular por departamento. Candidatos não são pessoas reais.
+## Read-only view of the existing state. Do not call get_team here: it can
+## migrate/save inventories, normalize contracts and create an unknown team.
+## Caller may explicitly initialize the team through the existing Garage flow.
+func staff_organization_snapshot(team_name: String) -> Dictionary:
+	var raw: Variant = team_data.get(team_name, null)
+	return StaffArchitecture.project(team_name, raw if raw is Dictionary else {})
+
 func staff_candidates(role: String) -> Array:
 	return StaffMarket.MARKET.get(role, []).duplicate(true)
 
