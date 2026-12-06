@@ -819,6 +819,49 @@
       "checks": []
     },
     {
+      "id": "staff_architecture_bridge_02",
+      "paths": [
+        "scripts/core/staff_architecture_bridge.gd",
+        "scripts/garage.gd",
+        "scripts/core/staff_*.gd",
+        "tests/staff_architecture_bridge_test.gd",
+        "tests/staff_architecture_native_parity_test.gd",
+        "tests/staff_architecture_garage_api_test.gd",
+        "tests/staff_refactor_parity_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "staff_architecture_bridge_test.gd",
+          "marker": "STAFF_ARCHITECTURE_BRIDGE_PASS"
+        },
+        {
+          "script": "staff_architecture_native_parity_test.gd",
+          "marker": "STAFF_ARCHITECTURE_NATIVE_PARITY_PASS"
+        },
+        {
+          "script": "staff_architecture_garage_api_test.gd",
+          "marker": "STAFF_ARCHITECTURE_GARAGE_API_PASS"
+        },
+        {
+          "script": "staff_refactor_parity_test.gd",
+          "marker": "STAFF_REFACTOR_PARITY_PASS"
+        },
+        {
+          "script": "staff_0648_contracts_test.gd",
+          "marker": "STAFF_0648_PASS"
+        },
+        {
+          "script": "soul_staff_0650_model_test.gd",
+          "marker": "SOUL_0650_MODEL_PASS"
+        },
+        {
+          "script": "soul_staff_0650_migration_test.gd",
+          "marker": "SOUL_0650_MIGRATION_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "factory_slot_reservations_0924",
       "paths": [
         "scripts/core/workshop_0656.gd",
