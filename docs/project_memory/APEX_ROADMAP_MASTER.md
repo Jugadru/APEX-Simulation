@@ -10,7 +10,7 @@ Uma mudança principal por versão; preservar IDs, causalidade, determinismo, sa
 - E: autosave, histórico, Career Desk, temporadas, aposentadorias, regulamentos, recordes e testes prolongados.
 - F: UX, gráficos, acessibilidade, diagnóstico, estabilidade, balanceamento e distribuição.
 ## Bridge
-0.1.1 alinhamento; 0.2 compatibilidade nativa (PASS local; FAST remoto pendente); 0.3 identidade persistente; 0.4 cargos e responsabilidades; 0.5 contratos; 0.6 auditoria Staff DNA; 0.7 memória profissional; 0.8 informação e comunicação; 0.9 aprendizagem; 1.0 integração.
+0.1.1 alinhamento; 0.2 compatibilidade nativa (PASS local relatado; FAST pré-merge PASS; PR #233 integrada; FAST pós-merge pendente); 0.3 identidade persistente; 0.4 cargos e responsabilidades; 0.5 contratos; 0.6 auditoria Staff DNA; 0.7 memória profissional; 0.8 informação e comunicação; 0.9 aprendizagem; 1.0 integração.
 ## Atlantic
 0.3.4 R1 Organizational Structure produzido em laboratório; R2 Scouting Network, R3 Negotiation Desk, R4 Career Journey, R5 Team Building, R6 Professional Reputation, R7 Market Integration planejados.
 ## Identidade
