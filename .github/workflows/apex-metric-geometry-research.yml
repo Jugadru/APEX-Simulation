@@ -56,10 +56,16 @@ on:
       - 'data/research/osm_historical_queries_039a.json'
       - 'data/research/metric_recovery_candidates_039a.json'
       - '.github/workflows/apex-metric-geometry-research.yml'
+      - '.github/workflows/valencia-tiles-039a52.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  valencia-acquisition-039a52:
+    uses: ./.github/workflows/valencia-tiles-039a52.yml
+    permissions:
+      contents: read
+
   infrastructure-dcr01:
     runs-on: ubuntu-latest
     timeout-minutes: 5
