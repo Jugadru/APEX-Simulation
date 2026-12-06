@@ -16,7 +16,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install geospatial research dependencies
-        run: python -m pip install --only-binary=:all: --disable-pip-version-check 'numpy==2.2.6' 'Pillow==11.3.0' 'pyproj==3.7.2' 'rasterio==1.4.3'
+        run: |
+          python -m pip install --only-binary=:all: --disable-pip-version-check 'numpy==2.2.6' 'Pillow==11.3.0' 'pyproj==3.7.2' 'rasterio==1.4.3'
       - name: Verify native geospatial runtime before acquisition
         run: |
           python -m pip check
