@@ -17,3 +17,10 @@
 ## Registro de novas entradas
 Data UTC | trilha | versão | commit/PR | mudança | motivação | arquivos | testes e evidências | status | limitações | próximo passo.
 Nunca apagar entradas anteriores; acrescentar correções datadas. Transcrições privadas e fontes integrais não são publicadas neste repositório público.
+
+## 2026-12-06 — Bridge 0.2: recuperação e validação nativa
+- Candidato recuperado: SHA-256 d081acc3df2f76af059841e615ab2375f2cd0a1d8040f8186da2906d79501d11; base 0c282db61ce011596bde132d030dcaea9b89547a; 45/45 hashes do pacote e 13/13 blobs originais conferidos.
+- Godot 4.7.2 oficial validado pelo hash fixado. Patch original aplicado sem alterações. Importação e preflight estático/nativo PASS; 35/35 testes selecionados, 19 contratos Python PASS.
+- Temporada: GP completo 58 voltas, 1.385 ticks, classificação/salário/idempotência/ação seguinte PASS. GBR/ITA/SIN: 2×115 ticks por circuito, paridade PASS. Replay completo Silverstone: 200 ticks, seis velocidades PASS. Integração de carreira PASS.
+- Repetição nativa: Bridge 35; paridade 156.284; garagem A/B 4.388; fábrica 7.776; Garage API 14: total corrigido 168.497 asserções, sem falhas. Fingerprint original preservado, 11.880 snapshots e 144 checkpoints de garagem.
+- Checkpoint APEX_Bridge_0.2_NATIVE_QA_2026-12-06.zip: SHA-256 5ae752c8a76da3ae4e207586914fde67fbd3e96eec2f43a1e3d612f1449acd81. Contém candidato original e logs novos. Validação local PASS; GitHub FAST NOT_RUN; homologação integral BLOCKED. Nenhum push do código, merge, release ou avanço para 0.3. Snapshot Git local reconstruído a partir do ZIP não é commit remoto original.
