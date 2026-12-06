@@ -63,6 +63,9 @@ jobs:
       - name: Validate native strategy receipt comparison contracts
         run: python3 -m unittest discover -s tools/tests -p 'test_compare_strategy_native_047.py' -v
 
+      - name: Validate native strategy operator runner contracts
+        run: python3 -m unittest discover -s tools/tests -p 'test_run_strategy_native_047.py' -v
+
       - name: Validate LAB performance report contracts
         run: python3 -m unittest discover -s tools/tests -p 'test_apex_lab_perf_report.py' -v
 
