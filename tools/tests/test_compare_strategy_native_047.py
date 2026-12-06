@@ -64,8 +64,17 @@ class NativeReceipts(unittest.TestCase):
             p=self.pairs()
             p[1][1][field]=value
             with self.assertRaises(InvalidReport): compare(p,self.prefix)
-        p=self.pairs();p[2][0]=copy.deepcopy(p[0][0])
-        with self.assertRaises(InvalidReport): compare(p,self.prefix)
+        # Rebuild the immutable pair; never fail before exercising compare().
+        p=self.pairs()
+        p[2]=(copy.deepcopy(p[0][0]),p[2][1])
+        with self.assertRaisesRegex(InvalidReport,"reused process or overlapping/out-of-order windows"):
+            compare(p,self.prefix)
+        # Isolate duplicate process identity from the separate chronology guard.
+        p=self.pairs()
+        p[2][0]["pid"]=p[0][0]["pid"]
+        p[2][0]["process_start_ticks"]=p[0][0]["process_start_ticks"]
+        with self.assertRaisesRegex(InvalidReport,"reused process or overlapping/out-of-order windows"):
+            compare(p,self.prefix)
         with self.assertRaises(InvalidReport): compare(self.pairs()[:2],self.prefix)
     def test_order_and_overlap(self):
         p=[(self.receipt("control",2*i),self.receipt("adaptive",2*i+1)) for i in range(3)]
