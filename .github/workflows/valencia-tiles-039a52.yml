@@ -1,0 +1,148 @@
+name: APEX - Valencia tiled orthophoto acquisition 039A52
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acquisition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Select compatible Python runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install geospatial research dependencies
+        run: python -m pip install --only-binary=:all: --disable-pip-version-check 'numpy==2.2.6' 'Pillow==11.3.0' 'pyproj==3.7.2' 'rasterio==1.4.3'
+      - name: Verify native geospatial runtime before acquisition
+        run: |
+          python -m pip check
+          python - <<'PY'
+          import sys, numpy, PIL, pyproj, rasterio
+          assert sys.version_info[:2] == (3, 12)
+          assert (numpy.__version__, PIL.__version__, pyproj.__version__, rasterio.__version__) == ("2.2.6", "11.3.0", "3.7.2", "1.4.3")
+          assert rasterio.crs.CRS.from_epsg(25830).to_epsg() == 25830
+          print("APEX_039A52_RUNTIME", sys.version, rasterio.__gdal_version__, pyproj.proj_version_str)
+          PY
+      - name: Acquire aligned half-metre WMS grid and audit
+        run: |
+          python - <<'PY'
+          import concurrent.futures, hashlib, io, json, math, pathlib, urllib.parse, urllib.request
+          import numpy as np
+          from PIL import Image
+          from pyproj import Transformer
+          import rasterio
+          from rasterio.transform import from_origin
+          from rasterio.windows import Window
+          out=pathlib.Path("valencia-039a52")
+          out.mkdir()
+          # Same broad research envelope as 39A.5.1; not a certified circuit boundary.
+          tr=Transformer.from_crs("OGC:CRS84","EPSG:25830",always_xy=True)
+          bounds=tr.transform_bounds(-0.345,39.444,-0.307,39.470,densify_pts=21)
+          size=1024
+          step=512
+          xmin=math.floor(bounds[0]/step)*step
+          ymin=math.floor(bounds[1]/step)*step
+          xmax=math.ceil(bounds[2]/step)*step
+          ymax=math.ceil(bounds[3]/step)*step
+          cols=(xmax-xmin)//step
+          rows=(ymax-ymin)//step
+          assert 1<=cols*rows<=100
+          transform=from_origin(xmin,ymax,.5,.5)
+          sources={"ICV":("https://terramapas.icv.gva.es/0202_2012CVAL0050","2012CVAL0050_RGB"),"IGN":("https://www.ign.es/wms/pnoa-historico","PNOA2012")}
+          def box(row,col):
+              x=xmin+col*step
+              y=ymax-row*step
+              return (x,y-step,x+step,y)
+          assert box(0,0)[2]==box(0,1)[0]
+          assert box(0,0)[1]==box(1,0)[3]
+          assert transform*(cols*size,rows*size)==(xmax,ymin)
+          def decode(raw):
+              with Image.open(io.BytesIO(raw)) as im:
+                  if im.format!="PNG" or im.size!=(size,size):
+                      raise ValueError("unexpected image format or size")
+                  im.verify()
+              with Image.open(io.BytesIO(raw)) as im:
+                  return np.array(im.convert("RGBA"))
+          buf=io.BytesIO()
+          Image.new("RGBA",(size,size),(1,2,3,255)).save(buf,format="PNG")
+          assert decode(buf.getvalue()).shape==(size,size,4)
+          try: decode(b"<ServiceException/>")
+          except (ValueError,OSError): pass
+          else: raise AssertionError("invalid image accepted")
+          def get(source,row,col):
+              base,layer=sources[source]
+              bbox=box(row,col)
+              params={"SERVICE":"WMS","VERSION":"1.3.0","REQUEST":"GetMap","LAYERS":layer,"STYLES":"","CRS":"EPSG:25830","BBOX":",".join(map(str,bbox)),"WIDTH":size,"HEIGHT":size,"FORMAT":"image/png","TRANSPARENT":"TRUE"}
+              url=base+"?"+urllib.parse.urlencode(params)
+              report={"source":source,"row":row,"col":col,"bbox":bbox,"url":url,"status":"error"}
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"APEX-039A52-research"}),timeout=45) as r:
+                      if r.geturl()!=url or r.status!=200 or not r.headers.get("Content-Type","").lower().startswith("image/png"):
+                          raise ValueError("unexpected HTTP response")
+                      raw=r.read(12*1024*1024+1)
+                  if len(raw)>12*1024*1024: raise ValueError("size limit")
+                  pixels=decode(raw)
+                  valid=pixels[:,:,3]>0
+                  report.update(status="received",sha256=hashlib.sha256(raw).hexdigest(),bytes=len(raw),transparent_pixels=int((~valid).sum()),nonopaque_pixels=int((pixels[:,:,3]!=255).sum()),rgb_constant=bool(np.all(pixels[:,:,:3]==pixels[0,0,:3])))
+                  if not valid.any() or report["rgb_constant"]:
+                      report["status"]="unusable"
+                  return report,pixels
+              except Exception as e:
+                  report.update(error=type(e).__name__,detail=str(e)[:300])
+                  return report,None
+          # Full ICV mosaic; IGN comparison uses five distributed tiles to limit service load.
+          primary=[("ICV",r,c) for r in range(rows) for c in range(cols)]
+          comparison=[("IGN",r,c) for r,c in sorted({(0,0),(0,cols-1),(rows-1,0),(rows-1,cols-1),(rows//2,cols//2)})]
+          reports=[]; samples={}; comparisons=[]
+          target=out/"ICV_2012_WMS_research.tif"
+          profile=dict(driver="GTiff",width=cols*size,height=rows*size,count=4,dtype="uint8",crs="EPSG:25830",transform=transform,compress="deflate",tiled=True,blockxsize=256,blockysize=256,photometric="RGB")
+          selected={(r,c) for _,r,c in comparison}
+          with rasterio.open(target,"w",**profile) as dst:
+              from rasterio.enums import ColorInterp
+              dst.colorinterp=(ColorInterp.red,ColorInterp.green,ColorInterp.blue,ColorInterp.alpha)
+              dst.update_tags(SOURCE="ICV WMS 2012CVAL0050_RGB",ATTRIBUTION="Institut Cartografic Valencia / Generalitat Valenciana; PNOA",STATUS="Research WMS derivative; native resolution, date and accuracy unverified")
+              # Bounded concurrency, no unbounded accumulation of decoded arrays.
+              with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+                  for start in range(0,len(primary),3):
+                      batch=primary[start:start+3]
+                      for report,pixels in pool.map(lambda a:get(*a),batch):
+                          reports.append(report)
+                          r,c=report["row"],report["col"]
+                          if report["status"]=="received":
+                              dst.write(pixels.transpose(2,0,1),window=Window(c*size,r*size,size,size))
+                              if (r,c) in selected: samples[r,c]=pixels
+                          else:
+                              dst.write(np.zeros((4,size,size),dtype=np.uint8),window=Window(c*size,r*size,size,size))
+                  for report,pixels in pool.map(lambda a:get(*a),comparison):
+                      reports.append(report)
+                      key=(report["row"],report["col"])
+                      if report["status"]=="received" and key in samples:
+                          a=samples[key]
+                          mask=(a[:,:,3]==255)&(pixels[:,:,3]==255)
+                          comparisons.append(dict(row=key[0],col=key[1],common_opaque_pixels=int(mask.sum()),mean_absolute_rgb_difference=float(np.abs(a[:,:,:3][mask].astype(np.int16)-pixels[:,:,:3][mask].astype(np.int16)).mean()) if mask.any() else None))
+          with rasterio.open(target) as ds:
+              assert ds.crs.to_epsg()==25830 and ds.transform==transform and ds.count==4
+              assert (ds.width,ds.height)==(cols*size,rows*size)
+              transparent=sum(int((ds.read(4,window=w)==0).sum()) for _,w in ds.block_windows(4))
+          digest=hashlib.sha256()
+          with target.open("rb") as f:
+              for block in iter(lambda:f.read(1024*1024),b""): digest.update(block)
+          good=sum(r["status"]=="received" for r in reports if r["source"]=="ICV")
+          report=dict(self_tests=5,crs="EPSG:25830",requested_pixel_m=.5,grid=[rows,cols],bbox=[xmin,ymin,xmax,ymax],primary_received=good,primary_expected=len(primary),transparent_pixels=transparent,mosaic_sha256=digest.hexdigest(),tiles=reports,comparison=comparisons,original_raster_acquired=False,native_resolution_verified=False,circuit_coverage_verified=False,capture_date_verified=False,positional_accuracy_verified=False,sporting_ready=False,motion_authorized=False)
+          (out/"report.json").write_text(json.dumps(report,indent=2))
+          (out/"NOTICE.txt").write_text("ICV / Generalitat Valenciana, PNOA 2012 WMS derivative. Research only. Catalog declares CC BY; exact product terms and capture metadata require confirmation. No sporting authorization.\n")
+          print("APEX_039A52_SUMMARY "+json.dumps({k:v for k,v in report.items() if k!="tiles"}))
+          if good!=len(primary) or len(comparisons)!=len(comparison) or any(c["common_opaque_pixels"]==0 for c in comparisons):
+              raise SystemExit("Incomplete acquisition or comparison")
+          PY
+      - name: Preserve research report and mosaic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: valencia-039a52-research
+          path: valencia-039a52/
+          retention-days: 3
+          if-no-files-found: warn

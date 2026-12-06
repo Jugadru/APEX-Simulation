@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "archive": {
+    "repo": "chendo/opentrackdata",
+    "commit": "31dda5f6cb9bad2de52c81af9b91796e7ee6f7f8",
+    "license": "ODbL 1.0; © OpenTrackData, © OpenStreetMap contributors; current OSM snapshot, not 2012",
+    "license_blob": "bb0f89d00d349abf4f2d3188c5f2c560ce8a168a",
+    "tracks": [
+      {
+        "code": "MON",
+        "path": "data/raw/monaco.json",
+        "blob": "933a4c1d7aa2bcdc7fac71af1b18327d7fa60a88"
+      },
+      {
+        "code": "EUR",
+        "path": "data/raw/valencia.json",
+        "blob": "c76d0882782dd120c609999b37ea66752b234a2e"
+      },
+      {
+        "code": "SIN",
+        "path": "data/raw/singapore.json",
+        "blob": "03df931e28b95d9d30d2fc390cbc0422d213653e"
+      },
+      {
+        "code": "IND",
+        "path": "data/raw/buddh.json",
+        "blob": "115a838cb77627761f933c3c35348aa377e76b65",
+        "ordered_way_hypothesis": [
+          188020619,
+          169886195,
+          188020614,
+          188020617,
+          188020613,
+          188020620
+        ]
+      }
+    ]
+  },
+  "shape": {
+    "repo": "GameDev-Toolkit/global-motorsport-circuits-json",
+    "commit": "237b5cc6cbbcd14ef17452fa5672861e3561ca22",
+    "path": "f1/historic/korea_international_circuit.json",
+    "blob": "e396a87497c7d0195f7401f1e91700a00ae6923d",
+    "license": "Apache-2.0 declared by repository; underlying geometry provenance and unit undocumented",
+    "code": "KOR"
+  },
+  "sporting_ready": false,
+  "motion_authorized": false,
+  "metric_reference_added": false
+}
