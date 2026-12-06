@@ -60,6 +60,52 @@ on:
 permissions:
   contents: read
 jobs:
+  infrastructure-dcr01:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Audit embedded Python syntax without executing downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import ast, hashlib, json, pathlib, re, sys, textwrap
+          root=pathlib.Path('.github/workflows')
+          expected=['apex-metric-geometry-research.yml','valencia-orthophoto-039a5.yml','valencia-raster-039a51.yml','valencia-tiles-039a52.yml']
+          files=sorted([*root.glob('*.yml'),*root.glob('*.yaml')])
+          missing=sorted(set(expected)-{p.name for p in files})
+          if missing: raise SystemExit('Missing workflows: '+str(missing))
+          def blocks(source):
+              lines=source.splitlines(); result=[]; i=0
+              while i<len(lines):
+                  if re.match(r"^\s*python(?:3)?\s+-\s+<<['\"]?PY['\"]?\s*$",lines[i]):
+                      start=i+1; i+=1
+                      while i<len(lines) and lines[i].strip()!='PY': i+=1
+                      if i==len(lines): raise ValueError('unterminated Python heredoc')
+                      result.append((start,textwrap.dedent('\n'.join(lines[start:i]))))
+                  i+=1
+              return result
+          assert len(blocks("  python3 - <<'PY'\n  x=1\n  PY"))==1
+          try: blocks("python - <<'PY'\nx=1")
+          except ValueError: pass
+          else: raise AssertionError('unterminated heredoc accepted')
+          try: ast.parse('if:')
+          except SyntaxError: pass
+          else: raise AssertionError('invalid Python accepted')
+          inventory=[]; errors=[]
+          for p in files:
+              raw=p.read_bytes(); source=raw.decode('utf-8'); count=0
+              try:
+                  for line,code in blocks(source):
+                      ast.parse(code,filename=str(p)+':'+str(line)); count+=1
+              except (ValueError,SyntaxError) as e: errors.append({'file':str(p),'error':str(e)})
+              refs=re.findall(r'^\s*(?:-\s*)?uses:\s*([^\s#]+)',source,re.M)
+              inventory.append({'file':str(p),'sha256':hashlib.sha256(raw).hexdigest(),'python_blocks_checked':count,'mutable_action_refs':[v for v in refs if '@' in v and not re.fullmatch('[0-9a-f]{40}',v.rsplit('@',1)[1])]})
+          print('APEX_DCR01_REPORT '+json.dumps({'runtime':sys.version,'self_tests':3,'inventory':inventory,'errors':errors,'scope':'exact PY heredoc form only; not full YAML validation or proof of scheduling'}))
+          if errors: raise SystemExit('embedded Python syntax audit failed')
+          PY
+
   geometry:
     runs-on: ubuntu-latest
     timeout-minutes: 20
