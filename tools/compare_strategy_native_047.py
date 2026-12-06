@@ -58,7 +58,7 @@ def percentile(values, p):
 
 def validate(r, prefix):
     require(isinstance(r, dict), "report object")
-    for k, v in {"schema":1,"fixture":"stock_ui_v1","mode":"render","full_race":False,
+    for k, v in {"schema":2,"fixture":"stock_ui_v1","mode":"render","full_race":False,
                  "track":"ITA","seed":660,"laps":53,"cars":24,"requested_ticks":640,
                  "observed_ticks":640,"exact_endpoint":True,"official_prefix_checked":144,
                  "commands_consumed":2,"sync_mismatches":0,"renderer":"forward_plus",
@@ -90,9 +90,20 @@ def validate(r, prefix):
     require(r.get("world_draw_frames")==len(frames)+1, "world draw coverage")
     require(r.get("sync_checked")==int(first>0)+sum(row[1]>0 for row in frames) and r["sync_checked"]>0, "sync coverage")
     total = sum(row[0] for row in frames)
-    # Diagnostic comparability floor, not an FPS release gate.
-    coverage = total/r["elapsed_usec"]
-    require(0.95<=coverage<=1.0, "frame time coverage below 95% or exceeds window")
+    # Schema 2 explicitly measures both boundaries. Never infer the missing
+    # startup interval from elapsed minus sum, or hide it in steady draw FPS.
+    startup = r.get("first_draw_elapsed_usec")
+    last_draw = r.get("last_draw_elapsed_usec")
+    require(integer(startup,1) and integer(last_draw,1) and
+            startup<=last_draw<=r["elapsed_usec"], "invalid draw timestamps")
+    require(last_draw-startup==total, "draw interval accounting mismatch")
+    tail = r["elapsed_usec"]-last_draw
+    draw_coverage = total/r["elapsed_usec"]
+    coverage = (startup+total)/r["elapsed_usec"]
+    # Same 95% floor for the explicitly measured start-to-last-draw window.
+    # A large unobserved tail remains a hard failure; startup stays in latency.
+    require(0.95<=coverage<=1.0,
+            f"frame time coverage below 95% or exceeds window: startup_us={startup} draw_us={total} tail_us={tail}")
     require(first<=16 and last>=624, "incomplete tick window")
     memory = r.get("memory_samples")
     require(isinstance(memory,list) and 2<=len(memory)<=3602, "memory samples")
@@ -121,11 +132,18 @@ def validate(r, prefix):
         if tick in HISTORICAL_TICKS and (tick not in critical or item["interval_us"]>critical[tick]["interval_us"]):
             critical[tick]=item
     require(actual==expected and (not r["profile"] or bool(expected)), "profile window mismatch")
-    values=[row[0] for row in frames]
-    return {"elapsed_ms":r["elapsed_usec"]/1000,"fps_intervals":len(values)*1e6/total,
+    steady=[row[0] for row in frames]
+    values=[startup]+steady
+    return {"elapsed_ms":r["elapsed_usec"]/1000,
+            "fps_intervals":len(steady)*1e6/total,
+            "fps_window":len(values)*1e6/r["elapsed_usec"],
             "p50_ms":percentile(values,.5),"p95_ms":percentile(values,.95),
             "p99_ms":percentile(values,.99),"max_ms":max(values)/1000,
-            "frame_count":len(values),"coverage_percent":100*coverage,
+            "steady_p50_ms":percentile(steady,.5),"steady_p95_ms":percentile(steady,.95),
+            "steady_p99_ms":percentile(steady,.99),"steady_max_ms":max(steady)/1000,
+            "first_draw_ms":startup/1000,"tail_ms":tail/1000,
+            "frame_count":len(steady),"observed_draw_count":len(values),
+            "coverage_percent":100*coverage,"draw_to_draw_coverage_percent":100*draw_coverage,
             "peak_rss_kib":max(m["rss_kib"] for m in memory),"peak_hwm_kib":hwm,
             "historical_ticks":{str(t):critical.get(t) for t in HISTORICAL_TICKS} if r["profile"] else {}}
 
@@ -155,14 +173,17 @@ def compare(pairs, prefix):
         orders.append(ordered[0]["variant"])
         results.append({"reference":ma,"candidate":mb})
     require(all(x!=y for x,y in zip(orders,orders[1:])), "execution order must alternate")
-    names=("elapsed_ms","fps_intervals","p50_ms","p95_ms","p99_ms","max_ms","peak_rss_kib","peak_hwm_kib","coverage_percent")
+    names=("elapsed_ms","fps_intervals","fps_window","p50_ms","p95_ms","p99_ms","max_ms",
+           "steady_p50_ms","steady_p95_ms","steady_p99_ms","steady_max_ms",
+           "first_draw_ms","tail_ms","peak_rss_kib","peak_hwm_kib","coverage_percent","draw_to_draw_coverage_percent")
     medians={side:{k:statistics.median(p[side][k] for p in results) for k in names} for side in ("reference","candidate")}
-    changes={k:100*(medians["candidate"][k]/medians["reference"][k]-1) for k in names}
+    changes={k:100*(medians["candidate"][k]/medians["reference"][k]-1)
+             if medians["reference"][k]>0 else None for k in names}
     return {"status":"COMPARABLE_RECEIPTS","reference":identity[0],"candidate":identity[1],
             "profile":identity[2],"pairs":len(pairs),"hashes_per_run":640,"divergences":0,
             "medians":medians,"candidate_delta_percent":changes,"observations":results,
             "limitations":["Receipt consistency only; source/executable provenance, same physical host and idle approval require independent verification.",
-                           "Frame intervals are draw-to-draw wall time, not GPU duration; scopes overlap.",
+                           "Schema 2 primary latency includes measured time to first draw; steady metrics exclude it. FPS window includes all elapsed time; FPS intervals is draw-to-draw only. Neither measures GPU duration. Scopes overlap.",
                            "RSS/HWM are sampled process memory; no independent VRAM or full-race evidence.",
                            "No automatic release or performance acceptance decision."]}
 

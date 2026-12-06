@@ -11,8 +11,8 @@ class NativeReceipts(unittest.TestCase):
     def receipt(self,variant,idx,profile=False):
         # Synthetic receipts exercise the parser only; never physical evidence.
         frames=[[10000,i,1] for i in range(1,641)]
-        elapsed=6400000
-        r={"schema":1,"fixture":"stock_ui_v1","mode":"render","full_race":False,
+        elapsed=6410000
+        r={"schema":2,"fixture":"stock_ui_v1","mode":"render","full_race":False,
            "track":"ITA","seed":660,"laps":53,"cars":24,"requested_ticks":640,
            "observed_ticks":640,"exact_endpoint":True,"official_prefix_checked":144,
            "commands_consumed":2,"sync_mismatches":0,"renderer":"forward_plus",
@@ -20,8 +20,9 @@ class NativeReceipts(unittest.TestCase):
            "profile":profile,"compact_exercised":variant!="control","godot":"4.7.2.stable",
            "display":"X11","adapter":"NVIDIA GTX 1650","hashes":self.prefix+["a"*64]*496,
            "initial_hash":"b"*64,"command_hash":"c"*64,"pid":100+idx,"process_start_ticks":100+idx,
-           "elapsed_usec":elapsed,"start_uptime_ms":idx*10000,"end_uptime_ms":idx*10000+6400,
-           "frames":frames,"first_draw_tick":0,"world_draw_frames":641,"sync_checked":640,
+           "elapsed_usec":elapsed,"start_uptime_ms":idx*10000,"end_uptime_ms":idx*10000+6410,
+           "frames":frames,"first_draw_tick":0,"first_draw_elapsed_usec":10000,
+           "last_draw_elapsed_usec":elapsed,"world_draw_frames":641,"sync_checked":640,
            "memory_samples":[{"elapsed_usec":0,"rss_kib":100,"hwm_kib":100},
                              {"elapsed_usec":elapsed,"rss_kib":110,"hwm_kib":120}],
            "spike_rows":[]}
@@ -36,6 +37,36 @@ class NativeReceipts(unittest.TestCase):
         self.assertEqual(r["status"],"COMPARABLE_RECEIPTS")
         self.assertEqual(r["medians"]["reference"]["p99_ms"],10)
         self.assertEqual(r["candidate_delta_percent"]["elapsed_ms"],0)
+    def test_measured_startup_and_unobserved_tail(self):
+        # Synthetic reconstruction of the operator's aggregate values.
+        # It does not establish the actual location of the missing time.
+        r=self.receipt("control",0)
+        total=18521440
+        n=587
+        q,remainder=divmod(total,n)
+        r["frames"]=[[q+int(i<remainder),1+639*(i+1)//n,1] for i in range(n)]
+        r.update(elapsed_usec=22826038,first_draw_tick=1,world_draw_frames=588,
+                 sync_checked=588,first_draw_elapsed_usec=4304598,
+                 last_draw_elapsed_usec=22826038)
+        r["memory_samples"][-1]["elapsed_usec"]=r["elapsed_usec"]
+        result=validate(r,self.prefix)
+        self.assertAlmostEqual(result["draw_to_draw_coverage_percent"],81.1417206963381)
+        self.assertEqual(result["coverage_percent"],100)
+        self.assertEqual(result["max_ms"],4304.598)
+        self.assertAlmostEqual(result["fps_intervals"],31.693000112302283)
+        self.assertAlmostEqual(result["fps_window"],588*1e6/22826038)
+        # Same aggregate gap at the unobserved tail must remain rejected.
+        r["first_draw_elapsed_usec"]=10000
+        r["last_draw_elapsed_usec"]=total+10000
+        with self.assertRaisesRegex(InvalidReport,"frame time coverage below 95%"):
+            validate(r,self.prefix)
+        # False timestamps cannot reconcile with raw intervals.
+        r["last_draw_elapsed_usec"]+=1
+        with self.assertRaisesRegex(InvalidReport,"draw interval accounting mismatch"):
+            validate(r,self.prefix)
+        r["schema"]=1
+        with self.assertRaisesRegex(InvalidReport,"incompatible schema"):
+            validate(r,self.prefix)
     def test_profile(self):
         r=compare(self.pairs(True),self.prefix)
         self.assertEqual(r["observations"][0]["candidate"]["historical_ticks"]["446"]["interval_us"],10000)

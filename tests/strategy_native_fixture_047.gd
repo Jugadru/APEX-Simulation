@@ -15,6 +15,7 @@ var frame_rows: Array = []
 var spike_rows: Array = []
 var previous_usec: int = 0
 var first_tick: int = -1
+var first_draw_elapsed_usec: int = -1
 var sync_checked: int = 0
 var sync_mismatches: int = 0
 var world_draw_frames: int = 0
@@ -79,7 +80,9 @@ func _post_draw() -> void:
 	if host.world_viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)>0:
 		world_draw_frames+=1
 	if now>=next_memory_usec: memory_sample(now)
-	if first_tick<0: first_tick=tick
+	if first_tick<0:
+		first_tick=tick
+		first_draw_elapsed_usec=now-race_start_usec
 	if previous_usec>0:
 		if frame_rows.size()>=MAX_FRAMES:
 			overflow=true
@@ -206,5 +209,5 @@ func run(variant: String, render: bool, instrument: bool, limit: int) -> Diction
 		return await _finish_result({"error":"handoff or process telemetry"})
 	if render and (frame_rows.is_empty() or world_draw_frames!=frame_rows.size()+1 or (profile and spike_rows.is_empty())):
 		return await _finish_result({"error":"incomplete render coverage"})
-	var report: Dictionary={"schema":1,"fixture":"stock_ui_v1","variant":variant,"profile":profile,"mode":"render" if render else "headless_smoke","full_race":false,"track":"ITA","seed":660,"laps":53,"cars":24,"requested_ticks":limit,"observed_ticks":session.tick,"exact_endpoint":session.tick==limit,"hashes":hashes,"initial_hash":initial_hash,"command_hash":command_hash,"official_prefix_checked":official_count,"commands_consumed":session.cursor,"elapsed_usec":ended-race_start_usec,"frames":frame_rows,"spike_rows":spike_rows,"first_draw_tick":first_tick,"sync_checked":sync_checked,"sync_mismatches":sync_mismatches,"world_draw_frames":world_draw_frames,"memory_samples":memory_samples,"pid":OS.get_process_id(),"process_start_ticks":process_start_ticks,"start_uptime_ms":start_uptime_ms,"end_uptime_ms":uptime_ms(),"viewport":[tree.root.size.x,tree.root.size.y],"world_viewport":[host.world_viewport.size.x,host.world_viewport.size.y],"renderer":RenderingServer.get_current_rendering_method(),"display":DisplayServer.get_name(),"adapter":RenderingServer.get_video_adapter_name(),"godot":version.string,"compact_exercised":exercised}
+	var report: Dictionary={"schema":2,"fixture":"stock_ui_v1","variant":variant,"profile":profile,"mode":"render" if render else "headless_smoke","full_race":false,"track":"ITA","seed":660,"laps":53,"cars":24,"requested_ticks":limit,"observed_ticks":session.tick,"exact_endpoint":session.tick==limit,"hashes":hashes,"initial_hash":initial_hash,"command_hash":command_hash,"official_prefix_checked":official_count,"commands_consumed":session.cursor,"elapsed_usec":ended-race_start_usec,"frames":frame_rows,"spike_rows":spike_rows,"first_draw_tick":first_tick,"first_draw_elapsed_usec":first_draw_elapsed_usec,"last_draw_elapsed_usec":previous_usec-race_start_usec if previous_usec>0 else -1,"sync_checked":sync_checked,"sync_mismatches":sync_mismatches,"world_draw_frames":world_draw_frames,"memory_samples":memory_samples,"pid":OS.get_process_id(),"process_start_ticks":process_start_ticks,"start_uptime_ms":start_uptime_ms,"end_uptime_ms":uptime_ms(),"viewport":[tree.root.size.x,tree.root.size.y],"world_viewport":[host.world_viewport.size.x,host.world_viewport.size.y],"renderer":RenderingServer.get_current_rendering_method(),"display":DisplayServer.get_name(),"adapter":RenderingServer.get_video_adapter_name(),"godot":version.string,"compact_exercised":exercised}
 	return await _finish_result(report)
