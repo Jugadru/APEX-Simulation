@@ -27,11 +27,41 @@ def sha256_file(path):
 def git(root, *args):
     return subprocess.check_output(["git","-C",str(root),*args], text=True, timeout=30).strip()
 
-def verify(root, godot, commit, binary_digest):
+def worktree_status(root):
+    # NUL-delimited porcelain preserves names, including spaces.
+    raw=subprocess.check_output(["git","-C",str(root),"status","--porcelain=v1",
+                                 "-z","--untracked-files=all"],timeout=30)
+    return [os.fsdecode(item) for item in raw.split(b"\0") if item]
+
+def generated_uids(root):
+    """Only newly generated Godot script UID sidecars may survive import."""
+    status=worktree_status(root)
+    tracked=set(git(root,"ls-files","-z").split("\0"))
+    result={}
+    for row in status:
+        require(row.startswith("?? "), "tracked source changed: "+repr(row))
+        name=row[3:]
+        require(name.endswith(".gd.uid") and name[:-4] in tracked,
+                "unexpected untracked file: "+repr(name))
+        sidecar=root/name
+        require(sidecar.resolve().is_relative_to(root.resolve()) and not sidecar.is_symlink()
+                and sidecar.is_file() and sidecar.stat().st_size<=128,
+                "invalid generated UID path: "+repr(name))
+        raw=sidecar.read_bytes()
+        require(re.fullmatch(rb"uid://[a-z0-9]+\r?\n?",raw) is not None,
+                "invalid generated UID contents: "+repr(name))
+        result[name]=hashlib.sha256(raw).hexdigest()
+    return result
+
+def verify(root, godot, commit, binary_digest, allowed_uids=None):
     require(SHA40.fullmatch(commit) is not None, "exact 40-character commit required")
     require(SHA64.fullmatch(binary_digest) is not None, "exact trusted binary SHA256 required")
     require(git(root,"rev-parse","HEAD")==commit, "source commit mismatch")
-    require(not git(root,"status","--porcelain=v1","--untracked-files=all"), "worktree not clean")
+    if allowed_uids is None:
+        status=git(root,"status","--porcelain=v1","--untracked-files=all")
+        require(not status, "worktree not clean before import: "+repr(status))
+    else:
+        require(generated_uids(root)==allowed_uids, "generated UID set or contents changed")
     require(godot.is_file() and os.access(godot,os.X_OK), "Godot executable unavailable")
     require(sha256_file(godot)==binary_digest, "Godot binary digest mismatch")
     require((root/"project.godot").is_file(), "project unavailable")
@@ -68,7 +98,7 @@ def write_json(path,value):
         json.dump(value,stream,indent=2,ensure_ascii=False,allow_nan=False)
         stream.write("\n")
 
-def run_one(root,godot,run_dir,variant,profile,prefix):
+def run_one(root,godot,run_dir,variant,profile,prefix,commit,binary_digest,prior_uids):
     run_dir.mkdir()
     env=isolated_env(run_dir,variant,profile)
     args=command(godot,root)
@@ -80,8 +110,16 @@ def run_one(root,godot,run_dir,variant,profile,prefix):
                                 env=env,stdout=log,stderr=subprocess.STDOUT,timeout=300)
     require(imported.returncode==0,"native import failed")
     require(not re.search(r"^ERROR:|SCRIPT ERROR:|Parse Error:",(run_dir/"import.log").read_text(errors="replace"),re.M),"native import error")
+    write_json(run_dir/"post_import_status.json",worktree_status(root))
+    imported_uids=generated_uids(root)
+    require(all(imported_uids.get(k)==v for k,v in prior_uids.items()),
+            "previous generated UID changed during import")
+    verify(root,godot,commit,binary_digest,imported_uids)
+    write_json(run_dir/"generated_uids.json",imported_uids)
     with (run_dir/"run.log").open("x",encoding="utf-8") as log:
         proc=subprocess.run(args,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
+    write_json(run_dir/"post_run_status.json",worktree_status(root))
+    verify(root,godot,commit,binary_digest,imported_uids)
     require(proc.returncode==0,"native benchmark failed")
     log=(run_dir/"run.log").read_text(errors="replace")
     require("STRATEGY_NATIVE_047_OBSERVED " in log and not re.search(r"^ERROR:|SCRIPT ERROR:|Parse Error:|STRATEGY_NATIVE_047_BLOCKED",log,re.M),"native log failed")
@@ -91,7 +129,7 @@ def run_one(root,godot,run_dir,variant,profile,prefix):
     require(receipt.get("variant")==variant and receipt.get("profile") is profile,"wrong receipt variant")
     validate(receipt,prefix)
     write_json(run_dir/"receipt_identity.json",{"path":str(receipts[0].relative_to(run_dir)),"sha256":digest})
-    return receipt,digest
+    return (receipt,digest),imported_uids
 
 def execute(args):
     require(sys.platform.startswith("linux"),"Linux reference host required")
@@ -111,21 +149,24 @@ def execute(args):
               "note":"Operator confirmation and locally measured provenance; not independent hardware attestation."}
     write_json(out/"manifest.json",manifest)
     collected={}
+    allowed_uids={}
     try:
         for i,variant,profile in schedule:
-            verify(root,godot,args.commit,args.godot_sha256)
-            result=run_one(root,godot,out/f"{i:02d}-{variant}",variant,profile,prefix)
+            verify(root,godot,args.commit,args.godot_sha256,allowed_uids)
+            result,allowed_uids=run_one(root,godot,out/f"{i:02d}-{variant}",variant,profile,prefix,
+                                       args.commit,args.godot_sha256,allowed_uids)
             collected[i,variant]=result
             if (i,args.reference) in collected and (i,args.candidate) in collected:
                 a=collected[i,args.reference][0]; b=collected[i,args.candidate][0]
                 # Fail early on sporting/environment mismatch; complete multi-pair checks later.
                 for key in ("hashes","initial_hash","command_hash","adapter","display","godot","world_viewport"):
                     require(a[key]==b[key],"pair divergence: "+key)
-        verify(root,godot,args.commit,args.godot_sha256)
+        verify(root,godot,args.commit,args.godot_sha256,allowed_uids)
         pairs=[(collected[i,args.reference][0],collected[i,args.candidate][0]) for i in range(1,args.pairs+1)]
         report=compare(pairs,prefix)
         report["source_commit"]=args.commit
         report["godot_sha256"]=args.godot_sha256
+        report["generated_uid_sha256"]=allowed_uids
         report["receipt_sha256"]=[[collected[i,args.reference][1],collected[i,args.candidate][1]] for i in range(1,args.pairs+1)]
         write_json(out/"comparison.json",report)
     except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError,KeyboardInterrupt) as exc:

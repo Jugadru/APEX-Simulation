@@ -1,11 +1,12 @@
 import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from run_strategy_native_047 import plan,command,isolated_env,verify,sha256_file,execute
+from run_strategy_native_047 import plan,command,isolated_env,verify,sha256_file,execute,generated_uids
 from compare_strategy_native_047 import InvalidReport
 from types import SimpleNamespace
 
@@ -45,6 +46,50 @@ class NativeRunner(unittest.TestCase):
             with patch("run_strategy_native_047.git",side_effect=[commit,""]):
                 with self.assertRaisesRegex(InvalidReport,"binary digest mismatch"):
                     verify(root,exe,commit,"f"*64)
+    def test_generated_uids_in_real_git_checkout(self):
+        # Real Git status, not a mocked clean status. No Godot or GPU launch.
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            def git(*args):
+                return subprocess.check_output(["git","-C",str(root),*args],text=True).strip()
+            git("init","-q")
+            (root/"project.godot").write_text("synthetic project\n")
+            (root/"script space.gd").write_text("extends Node\n")
+            git("add","--","project.godot","script space.gd")
+            git("-c","user.name=Test","-c","user.email=test@example.invalid","commit","-qm","fixture")
+            commit=git("rev-parse","HEAD")
+            # Trusted executable outside the checkout.
+            exe=Path(sys.executable)
+            digest=sha256_file(exe)
+            verify(root,exe,commit,digest)
+            self.assertEqual(generated_uids(root),{})
+            sidecar=root/"script space.gd.uid"
+            sidecar.write_text("uid://abc123\n")
+            captured=generated_uids(root)
+            self.assertEqual(captured,{sidecar.name:sha256_file(sidecar)})
+            verify(root,exe,commit,digest,captured)
+            with self.assertRaisesRegex(InvalidReport,"worktree not clean"):
+                verify(root,exe,commit,digest)
+            sidecar.write_text("uid://abc124\n")
+            with self.assertRaisesRegex(InvalidReport,"UID set or contents changed"):
+                verify(root,exe,commit,digest,captured)
+            sidecar.write_text("malformed\n")
+            with self.assertRaisesRegex(InvalidReport,"invalid generated UID contents"):
+                generated_uids(root)
+            sidecar.write_text("uid://abc123\n")
+            unexpected=root/"untracked.gd.uid"
+            unexpected.write_text("uid://abc123\n")
+            with self.assertRaisesRegex(InvalidReport,"unexpected untracked file"):
+                generated_uids(root)
+            unexpected.unlink()
+            unexpected=root/"extra.txt"
+            unexpected.write_text("unexpected\n")
+            with self.assertRaisesRegex(InvalidReport,"unexpected untracked file"):
+                generated_uids(root)
+            unexpected.unlink()
+            (root/"script space.gd").write_text("extends Resource\n")
+            with self.assertRaisesRegex(InvalidReport,"tracked source changed"):
+                generated_uids(root)
     def test_no_implicit_execution(self):
         with patch("run_strategy_native_047.sys.platform","linux"), patch("run_strategy_native_047.subprocess.run") as launch:
             with self.assertRaisesRegex(InvalidReport,"explicit idle"):
