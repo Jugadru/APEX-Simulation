@@ -862,6 +862,23 @@
       "checks": []
     },
     {
+      "id": "staff_professional_identity_03",
+      "paths": [
+        "scripts/core/staff_professional_identity.gd",
+        "scripts/core/staff_*.gd",
+        "scripts/garage.gd",
+        "tests/staff_professional_identity_test.gd",
+        "tests/staff_refactor_parity_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "staff_professional_identity_test.gd",
+          "marker": "STAFF_PROFESSIONAL_IDENTITY_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "factory_slot_reservations_0924",
       "paths": [
         "scripts/core/workshop_0656.gd",
