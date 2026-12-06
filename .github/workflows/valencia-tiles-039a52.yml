@@ -1,8 +1,8 @@
 name: APEX - Valencia tiled orthophoto acquisition 039A52
 on:
   pull_request:
-    paths:
-      - '.github/workflows/valencia-tiles-039a52.yml'
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
