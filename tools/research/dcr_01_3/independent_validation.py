@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Isolated DCR experiment: static data only, no execution of audited workflows."""
+import yaml
 import collections, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from workflow_audit import audit
@@ -63,6 +64,33 @@ def lint(tools, root, paths, label):
        "actionlint":run([tools["actionlint"],"-shellcheck=","-pyflakes="]+paths,root,label+"-actionlint",120),
        "zizmor":run([tools["zizmor"],"--offline","--format=json"]+paths,root,label+"-zizmor",120)
     }
+def skipped_headers(raw):
+    # Diagnostic only: list syntactic heredoc headers outside detector pattern,
+    # without evaluating any shell expression or GitHub context.
+    import workflow_audit
+    root=yaml.compose(raw.decode("utf-8"),Loader=yaml.SafeLoader)
+    from yaml.nodes import MappingNode,SequenceNode,ScalarNode
+    result=[]
+    visited=set()
+    def walk(node):
+        if id(node) in visited:return
+        visited.add(id(node))
+        if isinstance(node,MappingNode):
+            for key,value in node.value:
+                if isinstance(key,ScalarNode) and key.value=="run" and isinstance(value,ScalarNode):
+                    for line in value.value.splitlines():
+                        if re.search(r"\bpython(?:3(?:\.\d+)?)?\s+-\s+<<",line) and not workflow_audit.HERE.fullmatch(line):
+                            result.append(line.strip()[:200])
+                walk(value)
+        elif isinstance(node,SequenceNode):
+            for child in node.value:walk(child)
+    walk(root)
+    return result
+def diagnostics(label, tool):
+    p=OUT/(label+"-"+tool+".stdout")
+    q=OUT/(label+"-"+tool+".stderr")
+    return {"stdout":p.read_text(errors="replace")[:4000],"stderr":q.read_text(errors="replace")[:1200]}
+
 def collect(repo,sha,count,root):
     api="https://api.github.com/repos/Jugadru/"+repo
     c=json.loads(download(api+"/git/commits/"+sha,2*1024*1024))
@@ -75,6 +103,7 @@ def collect(repo,sha,count,root):
         if f["mode"] not in ("100644","100755"):raise ValueError("non-regular workflow")
         raw=download("https://raw.githubusercontent.com/Jugadru/"+repo+"/"+sha+"/"+f["path"],2*1024*1024)
         row=audit(raw,f["path"])
+        if row["python_skipped"]:row["unrecognized_headers"]=skipped_headers(raw)
         if row["git_blob"]!=f["sha"]:raise ValueError("blob mismatch")
         target=root/f["path"];target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(raw)
         return row
@@ -92,7 +121,21 @@ def main():
             raw=(PREFIX+body).encode();f.write_bytes(raw)
             row=audit(raw,str(f.relative_to(root)))
             reports=lint(tools,root,[str(f.relative_to(root))],"fixture-"+label)
-            summary["fixtures"].append({"case":label,"expected":expected,"apex":row,"runs":reports})
+            summary["fixtures"].append({"case":label,"expected":expected,"apex":row,"runs":reports,"diagnostics":{tool:diagnostics("fixture-"+label,tool) for tool in reports}})
+        # Adapted valid controls are supplemental, not replacements for originals.
+        for label,body in {
+            "real_pin":"      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n        with:\n          persist-credentials: false\n",
+            "real_local":"      - uses: ./local-action\n",
+        }.items():
+            root=tmp/("adapted-"+label);root.mkdir()
+            subprocess.run(["git","init","-q",str(root)],check=True)
+            f=root/".github/workflows/fixture.yml";f.parent.mkdir(parents=True)
+            if label=="real_local":
+                a=root/"local-action/action.yml";a.parent.mkdir()
+                a.write_text("name: local fixture\ndescription: inert control\nruns:\n  using: composite\n  steps:\n    - run: echo ok\n      shell: bash\n")
+            raw=(PREFIX+body).encode();f.write_bytes(raw)
+            reports=lint(tools,root,[str(f.relative_to(root))],"adapted-"+label)
+            summary["fixtures"].append({"case":label,"expected":None,"apex":audit(raw,str(f.relative_to(root))),"runs":reports,"diagnostics":{tool:diagnostics("adapted-"+label,tool) for tool in reports}})
         for label,repo,sha,count in SOURCES:
             try:
                 root=tmp/label;root.mkdir();subprocess.run(["git","init","-q",str(root)],check=True)
@@ -100,7 +143,7 @@ def main():
                 save(label+"-apex.json",rows)
                 paths=[r["path"] for r in rows]
                 reports=lint(tools,root,paths,label)
-                summary["sources"].append({"label":label,"repo":repo,"sha":sha,"tree":tree,"count":len(rows),"yaml_valid":sum(r["yaml_valid"] for r in rows),"python_blocks":sum(r["python_blocks"] for r in rows),"python_skipped":sum(r["python_skipped"] for r in rows),"findings":dict(collections.Counter(f["code"] for r in rows for f in r["findings"])),"runs":reports})
+                summary["sources"].append({"label":label,"repo":repo,"sha":sha,"tree":tree,"count":len(rows),"yaml_valid":sum(r["yaml_valid"] for r in rows),"python_blocks":sum(r["python_blocks"] for r in rows),"python_skipped":sum(r["python_skipped"] for r in rows),"findings":dict(collections.Counter(f["code"] for r in rows for f in r["findings"])),"skipped_details":[{"path":r["path"],"count":r["python_skipped"],"headers":r.get("unrecognized_headers",[])} for r in rows if r["python_skipped"]],"runs":reports})
             except Exception as exc:
                 summary["errors"].append({"source":label,"error":str(exc)})
         save("summary.json",summary)
