@@ -16,6 +16,7 @@ FIXTURE = Path(__file__).resolve().parents[1] / "tests/strategy_native_fixture_0
 HEX = re.compile(r"[0-9a-f]{64}")
 VARIANTS = ("control", "compact", "adaptive")
 HISTORICAL_TICKS = (446, 461, 502)
+PIPELINES = ("canvas", "mesh", "surface", "draw", "specialization")
 
 class InvalidReport(ValueError):
     pass
@@ -56,9 +57,34 @@ def percentile(values, p):
     ordered = sorted(values)
     return ordered[max(0, math.ceil(len(ordered)*p)-1)] / 1000.0
 
+def validate_scope(item, tick, interval):
+    require(isinstance(item,dict) and integer(item.get("tick")) and
+            integer(item.get("interval_us"),1) and
+            (item["tick"],item["interval_us"])==(tick,interval), "spike identity")
+    sections=item.get("sections")
+    require(isinstance(sections,dict) and len(sections)<=64, "scope table")
+    for s in sections.values():
+        require(isinstance(s,dict) and all(integer(s.get(k)) for k in
+                ("calls","total_us","max_us","min_us")) and s["calls"]>0 and
+                s["min_us"]<=s["max_us"]<=s["total_us"], "scope counters")
+    counters=item.get("counters")
+    require(isinstance(counters,dict) and len(counters)<=64 and
+            all(integer(v) for v in counters.values()), "scope diagnostic counters")
+
+def pipeline_values(values):
+    require(isinstance(values,list) and len(values)==len(PIPELINES) and
+            all(integer(v) for v in values), "pipeline counters")
+    return values
+
+def pipeline_delta(before, after):
+    # Do not invent a delta if a monitor resets or is non-monotonic.
+    return {name:(b-a if b>=a else None) for name,a,b in zip(PIPELINES,before,after)}
+
 def validate(r, prefix):
     require(isinstance(r, dict), "report object")
-    for k, v in {"schema":2,"fixture":"stock_ui_v1","mode":"render","full_race":False,
+    schema=r.get("schema")
+    require(type(schema) is int and schema in (2,3), "incompatible schema")
+    for k, v in {"fixture":"stock_ui_v1","mode":"render","full_race":False,
                  "track":"ITA","seed":660,"laps":53,"cars":24,"requested_ticks":640,
                  "observed_ticks":640,"exact_endpoint":True,"official_prefix_checked":144,
                  "commands_consumed":2,"sync_mismatches":0,"renderer":"forward_plus",
@@ -116,22 +142,40 @@ def validate(r, prefix):
     require(memory[0]["elapsed_usec"]==0 and previous==r["elapsed_usec"], "memory endpoint coverage")
     spikes = r.get("spike_rows")
     require(isinstance(spikes,list), "spike rows")
-    expected = [(row[1],row[0]) for row in frames if 400<=row[1]<=530] if r["profile"] else []
-    actual = []
-    critical = {}
-    for item in spikes:
-        require(isinstance(item,dict) and integer(item.get("tick")) and integer(item.get("interval_us"),1), "spike identity")
-        actual.append((item["tick"],item["interval_us"]))
-        sections=item.get("sections")
-        require(isinstance(sections,dict) and len(sections)<=64, "scope table")
-        for s in sections.values():
-            require(isinstance(s,dict) and all(integer(s.get(k)) for k in ("calls","total_us","max_us","min_us")) and s["calls"]>0 and s["min_us"]<=s["max_us"]<=s["total_us"], "scope counters")
-        counters=item.get("counters")
-        require(isinstance(counters,dict) and len(counters)<=64 and all(integer(v) for v in counters.values()), "scope diagnostic counters")
-        tick=item["tick"]
-        if tick in HISTORICAL_TICKS and (tick not in critical or item["interval_us"]>critical[tick]["interval_us"]):
+    indices=[i for i,row in enumerate(frames)
+             if (400<=row[1]<=530 or (schema==3 and (row[1]<=160 or row[0]>=100000)))] if r["profile"] else []
+    require(len(spikes)==len(indices) and (not r["profile"] or bool(indices)), "profile window mismatch")
+    critical={}
+    scoped={}
+    for i,item in zip(indices,spikes):
+        interval,tick,_=frames[i]
+        validate_scope(item,tick,interval)
+        scoped[i]=item
+        if tick in HISTORICAL_TICKS and (tick not in critical or interval>critical[tick]["interval_us"]):
             critical[tick]=item
-    require(actual==expected and (not r["profile"] or bool(expected)), "profile window mismatch")
+    first_profile={}
+    top_frames=[]
+    pipeline_summary={}
+    if schema==3:
+        baseline=r.get("pipeline_baseline")
+        samples=r.get("pipeline_samples")
+        first_profile=r.get("first_draw_profile")
+        if r["profile"]:
+            pipeline_values(baseline)
+            require(isinstance(samples,list) and len(samples)==len(frames)+1, "pipeline sample coverage")
+            for sample in samples: pipeline_values(sample)
+            validate_scope(first_profile,first,startup)
+            first_profile=dict(first_profile,pipeline_delta=pipeline_delta(baseline,samples[0]))
+            pipeline_summary={"names":list(PIPELINES),"baseline":baseline,"first_draw":samples[0],
+                              "last_draw":samples[-1],"window_delta":pipeline_delta(baseline,samples[-1])}
+        else:
+            require(baseline==[] and samples==[] and first_profile=={}, "unexpected disabled diagnostics")
+        for i in sorted(range(len(frames)),key=lambda j:(-frames[j][0],j))[:5]:
+            interval,tick,draws=frames[i]
+            item={"frame_index":i+1,"tick":tick,"interval_us":interval,"draw_calls":draws,
+                  "scope":scoped.get(i)}
+            if r["profile"]: item["pipeline_delta"]=pipeline_delta(samples[i],samples[i+1])
+            top_frames.append(item)
     steady=[row[0] for row in frames]
     values=[startup]+steady
     return {"elapsed_ms":r["elapsed_usec"]/1000,
@@ -145,7 +189,11 @@ def validate(r, prefix):
             "frame_count":len(steady),"observed_draw_count":len(values),
             "coverage_percent":100*coverage,"draw_to_draw_coverage_percent":100*draw_coverage,
             "peak_rss_kib":max(m["rss_kib"] for m in memory),"peak_hwm_kib":hwm,
-            "historical_ticks":{str(t):critical.get(t) for t in HISTORICAL_TICKS} if r["profile"] else {}}
+            "historical_ticks":{str(t):critical.get(t) for t in HISTORICAL_TICKS} if r["profile"] else {},
+            "first_draw_profile":first_profile,"top_frames":top_frames,"pipeline_summary":pipeline_summary,
+            "steady_hitches":{str(t):{"count":sum(v>=t for v in steady),
+                                      "total_ms":sum(v for v in steady if v>=t)/1000}
+                              for t in (33334,50000,100000)}}
 
 def compare(pairs, prefix):
     require(len(pairs)>=3 and len(pairs)<=12, "require 3–12 independent pairs")
@@ -158,9 +206,9 @@ def compare(pairs, prefix):
         ma,mb=validate(a,prefix),validate(b,prefix)
         require(a["variant"]!=b["variant"], "same variant")
         key=(a["variant"],b["variant"],a["profile"],a["initial_hash"],a["command_hash"],
-             tuple(a["hashes"]),a["adapter"],a["godot"],a["display"],tuple(a["world_viewport"]))
+             tuple(a["hashes"]),a["adapter"],a["godot"],a["display"],tuple(a["world_viewport"]),a["schema"])
         other=(a["variant"],b["variant"],b["profile"],b["initial_hash"],b["command_hash"],
-               tuple(b["hashes"]),b["adapter"],b["godot"],b["display"],tuple(b["world_viewport"]))
+               tuple(b["hashes"]),b["adapter"],b["godot"],b["display"],tuple(b["world_viewport"]),b["schema"])
         require(key==other, "pair sporting or environment divergence")
         if identity is None: identity=key
         require(key==identity, "repetition sporting or environment divergence")
@@ -180,10 +228,11 @@ def compare(pairs, prefix):
     changes={k:100*(medians["candidate"][k]/medians["reference"][k]-1)
              if medians["reference"][k]>0 else None for k in names}
     return {"status":"COMPARABLE_RECEIPTS","reference":identity[0],"candidate":identity[1],
-            "profile":identity[2],"pairs":len(pairs),"hashes_per_run":640,"divergences":0,
+            "profile":identity[2],"receipt_schema":identity[-1],"pairs":len(pairs),"hashes_per_run":640,"divergences":0,
             "medians":medians,"candidate_delta_percent":changes,"observations":results,
             "limitations":["Receipt consistency only; source/executable provenance, same physical host and idle approval require independent verification.",
-                           "Schema 2 primary latency includes measured time to first draw; steady metrics exclude it. FPS window includes all elapsed time; FPS intervals is draw-to-draw only. Neither measures GPU duration. Scopes overlap.",
+                           "Schema 2/3 primary latency includes measured time to first draw after race activation; setup before activation is excluded. Steady metrics exclude first draw. FPS window includes all measured elapsed time; FPS intervals is draw-to-draw only. Neither measures GPU duration. Scopes overlap.",
+                           "Schema 3 pipeline deltas are sampled engine monitor counts, not compile durations or proof of causation; updates may be delayed. Null delta indicates a counter decrease. Driver cache state is not attested.",
                            "RSS/HWM are sampled process memory; no independent VRAM or full-race evidence.",
                            "No automatic release or performance acceptance decision."]}
 

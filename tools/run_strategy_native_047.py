@@ -126,6 +126,7 @@ def run_one(root,godot,run_dir,variant,profile,prefix,commit,binary_digest,prior
     receipts=list(run_dir.joinpath("data").rglob("strategy_047_receipt.json"))
     require(len(receipts)==1,"expected one native receipt")
     receipt,digest=read_report(receipts[0])
+    require(receipt.get("schema")==3,"new runs require schema 3")
     require(receipt.get("variant")==variant and receipt.get("profile") is profile,"wrong receipt variant")
     validate(receipt,prefix)
     write_json(run_dir/"receipt_identity.json",{"path":str(receipts[0].relative_to(run_dir)),"sha256":digest})

@@ -70,6 +70,54 @@ class NativeReceipts(unittest.TestCase):
     def test_profile(self):
         r=compare(self.pairs(True),self.prefix)
         self.assertEqual(r["observations"][0]["candidate"]["historical_ticks"]["446"]["interval_us"],10000)
+    def schema3(self,variant,idx,profile=True):
+        r=self.receipt(variant,idx,profile)
+        r.update(schema=3,pipeline_baseline=[],pipeline_samples=[],first_draw_profile={})
+        # Inject a long frame outside both windows, keeping exact time accounting.
+        r["frames"][299][0]=110000
+        r["elapsed_usec"]+=100000
+        r["last_draw_elapsed_usec"]+=100000
+        r["memory_samples"][-1]["elapsed_usec"]+=100000
+        r["end_uptime_ms"]+=100
+        if profile:
+            r["spike_rows"]=[{"tick":tick,"interval_us":duration,"sections":{},"counters":{}}
+                             for duration,tick,_ in r["frames"]
+                             if tick<=160 or 400<=tick<=530 or duration>=100000]
+            r["first_draw_profile"]={"tick":0,"interval_us":10000,"sections":{},"counters":{}}
+            r["pipeline_baseline"]=[0,0,0,0,0]
+            r["pipeline_samples"]=[[0,0,0,int(i>=300),0] for i in range(641)]
+        return r
+    def test_schema3_early_hitch_and_pipeline_contract(self):
+        r=self.schema3("compact",0)
+        v=validate(r,self.prefix)
+        self.assertEqual(v["top_frames"][0]["tick"],300)
+        self.assertEqual(v["top_frames"][0]["pipeline_delta"]["draw"],1)
+        self.assertEqual(v["steady_hitches"]["100000"],{"count":1,"total_ms":110})
+        self.assertEqual(v["historical_ticks"]["446"]["interval_us"],10000)
+        self.assertEqual(v["first_draw_profile"]["tick"],0)
+        self.assertEqual(v["pipeline_summary"]["window_delta"]["draw"],1)
+        r["pipeline_samples"][-1][3]=0
+        # Decreases are disclosed, not clamped or passed off as compile durations.
+        r["pipeline_samples"][0][0]=1
+        r["pipeline_baseline"][0]=2
+        self.assertIsNone(validate(r,self.prefix)["first_draw_profile"]["pipeline_delta"]["canvas"])
+        for field in ("spike_rows","pipeline_samples"):
+            bad=copy.deepcopy(r)
+            bad[field].pop(0)
+            with self.assertRaises(InvalidReport): validate(bad,self.prefix)
+        bad=copy.deepcopy(r);bad["pipeline_samples"][0][0]=-1
+        with self.assertRaises(InvalidReport): validate(bad,self.prefix)
+        bad=copy.deepcopy(r);bad["first_draw_profile"]["interval_us"]=1
+        with self.assertRaises(InvalidReport): validate(bad,self.prefix)
+        quiet=self.schema3("control",0,False)
+        self.assertEqual(validate(quiet,self.prefix)["pipeline_summary"],{})
+        quiet["pipeline_samples"]=[[0,0,0,0,0]]
+        with self.assertRaises(InvalidReport): validate(quiet,self.prefix)
+    def test_no_mixed_receipt_schemas(self):
+        pairs=self.pairs()
+        pairs[0]=(pairs[0][0],self.schema3("adaptive",1,False))
+        with self.assertRaisesRegex(InvalidReport,"pair sporting or environment divergence"):
+            compare(pairs,self.prefix)
     def test_invalid_receipts(self):
         changes={"observed_ticks":641,"exact_endpoint":False,"mode":"headless_smoke",
                  "sync_mismatches":1,"world_draw_frames":640,"sync_checked":639,

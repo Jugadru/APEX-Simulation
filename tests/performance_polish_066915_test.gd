@@ -559,6 +559,7 @@ func _probe_native_fixture_047() -> void:
 		check(not report.has("error"),"native fixture smoke "+variant+" "+str(report.get("error","")))
 		if report.has("error"): return
 		check(report.hashes.size()==144 and report.official_prefix_checked==144 and report.sync_mismatches==0,"native fixture official prefix and handoff")
+		check(report.schema==3 and report.pipeline_baseline.is_empty() and report.pipeline_samples.is_empty() and report.first_draw_profile.is_empty() and report.spike_rows.is_empty(),"unprofiled native fixture does not sample graphics counters")
 		if variant=="control":
 			reference=report
 		else:
