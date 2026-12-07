@@ -1,0 +1,32 @@
+name: APEX - Valencia original TIFF discovery 039A54
+on:
+  pull_request:
+    paths:
+      - 'tools/research_valencia_original_039a54.py'
+      - '.github/workflows/valencia-original-039a54.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  discovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install pinned binary dependencies
+        run: |
+          python -m pip install --only-binary=:all: 'numpy==2.2.6' 'rasterio==1.4.3' 'shapely==2.1.1'
+          python -m pip check
+      - name: Test bounded discovery and synthetic TIFF validation
+        run: python tools/research_valencia_original_039a54.py --self-test-only --output research-039a54/self-tests.json
+      - name: Query official metadata and sheet index
+        run: python tools/research_valencia_original_039a54.py --output research-039a54/report.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: valencia-original-discovery-039a54
+          path: research-039a54/
+          retention-days: 14
