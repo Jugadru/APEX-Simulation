@@ -14,6 +14,12 @@ const EXPECTED={
 	"ITA/048":{"hash":"7cab2de479477f5b39041cf11af02f5561139e410482ad302e3719ddc9766d62","ticks":24050,"passes":45,"outside":9},
 	"JPN/047":{"hash":"8043639a3063c918f13370b1c83fc27bbbca0e0c573d62488bd3431dc157cafe","ticks":26753,"passes":93,"outside":0},
 	"JPN/048":{"hash":"1e3a5b9cd7b923d4ef5fa610e6442d4a3d32f4e4e070287ecda906222d5b6bfe","ticks":26737,"passes":103,"outside":64}}
+# Exact native Stage38 observations; preserved in future diagnostic changes.
+const EXPECTED_COUNTS={
+	"ITA/047":[4798,2496,2488,1033,39,988,6,0,0],
+	"ITA/048":[4784,2280,2270,968,29,934,5,0,0],
+	"JPN/047":[5325,3198,3048,1352,79,1265,8,0,0],
+	"JPN/048":[5322,3846,3731,1657,82,1567,8,0,0]}
 var failures: Array[String]=[]
 func _initialize() -> void: call_deferred("run")
 func check(ok: bool,label: String) -> void:
@@ -175,6 +181,9 @@ func run() -> void:
 	check(counts.observed_intervals>0 and counts.opportunity_samples>0,"actual natural opportunity observations")
 	check(counts.episode_started==counts.episode_clearance+counts.episode_expired+counts.episode_ineligible+counts.episode_recross+counts.episode_open,"episode complete accounting")
 	check(counts.episode_started<=counts.planning_ready_samples and counts.planning_ready_samples<=counts.opportunity_samples,"no manufactured episode")
+	var pinned: Array=EXPECTED_COUNTS[key]
+	var actual: Array=[counts.observed_intervals,counts.opportunity_samples,counts.planning_ready_samples,counts.episode_started,counts.episode_clearance,counts.episode_expired,counts.episode_ineligible,counts.episode_recross,counts.episode_open]
+	check(actual==pinned,"stage38 exact native natural-observer regression")
 	print("METRIC_NATURAL_OVERTAKING_REPORT ",JSON.stringify({"track":code,"revision":revision,"seed":42,"climate":"Seco","full_distance":true,"finished":race.finished,"finished_cars":finished,"ticks":session.tick,"hash":final_hash,"historical_hash_match":final_hash==str(expected.hash),"engine_passes":passes,"reverse":reverse,"counts":counts,"progress_witnesses":evidence,"metric_mapping":false,"motion_authorized":false,"sporting_ready":false}))
 	if failures.is_empty(): print("METRIC_NATURAL_OVERTAKING_PASS")
 	quit(0 if failures.is_empty() else 1)
