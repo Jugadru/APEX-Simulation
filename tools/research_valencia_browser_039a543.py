@@ -22,6 +22,65 @@ from research_valencia_portal_039a542 import endpoint_candidates
 
 CNIG="https://centrodedescargas.cnig.es/CentroDescargas/buscador.do?BBOX=-0.34975348%2C39.44295983%2C-0.30113613%2C39.47170479&crs=EPSG%3A4258"
 ICV_DOWNLOAD="/00/geoprocesos/descarga/servicio/descarga.php"
+ICV_SCRIPT="/00/geoprocesos/descarga/js/main_hoja.js"
+SCRIPT_SHA="5158c2ab53909189e0314506b27380d870c22c7f339b41f18ef97e35079c0ef0"
+PRODUCT_WFS="/0202_2012CVAL0050"
+CNIG_CATALOG="https://centrodedescargas.cnig.es/CentroDescargas/catalogo.do?Serie=PNOAH"
+MAP_HOOK=r"""
+;(() => {
+  try {
+    if (!window.ol || typeof ol.Map !== 'function') throw Error('OpenLayers Map unavailable');
+    const original=ol.Map;
+    const wrapped=new Proxy(original,{
+      construct(target,args,newTarget) {
+        const map=Reflect.construct(target,args,newTarget);
+        window.__apex_observed_maps=(window.__apex_observed_maps||[]).concat([map]);
+        if(window.__apex_observed_maps.length===1) window.__apex_observed_map=map;
+        return map;
+      }
+    });
+    ol.Map=wrapped;
+    if(ol.Map!==wrapped) throw Error('Map export not writable');
+    window.__apex_map_hook_status='installed';
+  } catch(e) { window.__apex_map_hook_status='unavailable'; }
+})();
+"""
+def wfs_request(url):
+    p=urlsplit(url)
+    if p.scheme!="https" or p.netloc!="terramapas.icv.gva.es" or p.path!=PRODUCT_WFS:
+        return None
+    values={k.lower():v for k,v in parse_qsl(p.query)}
+    if values.get("service","").upper()!="WFS" or values.get("request","").lower()!="getfeature":
+        return None
+    keys=("service","request","version","typenames","typename","srsname","outputformat")
+    return {k:values[k] for k in keys if k in values and len(values[k])<=160 and re.fullmatch(r"[A-Za-z0-9_.:+/ -]+",values[k])}
+
+def wfs_receipt(raw,query):
+    from pyproj import CRS
+    o=json.loads(raw)
+    if o.get("type")!="FeatureCollection" or not isinstance(o.get("features"),list):
+        raise ValueError("not WFS feature collection")
+    if len(o["features"])>30000: raise ValueError("feature budget")
+    declared=(o.get("crs") or {}).get("properties",{}).get("name")
+    # RFC7946 default only; do not silently assume the requested projected CRS.
+    crs=CRS.from_user_input(declared or "OGC:CRS84")
+    convert=Transformer.from_crs(crs,"EPSG:25830",always_xy=True)
+    rows=[];keys=set();geoms=[]
+    for f in o["features"]:
+        props=f.get("properties") or {}
+        keys.update(str(k)[:100] for k in props)
+        if not f.get("geometry"): continue
+        g=shape(f["geometry"])
+        if not g.is_valid or g.geom_type not in ("Polygon","MultiPolygon") or g.is_empty: continue
+        if crs.is_geographic and not (-180<=g.bounds[0]<=g.bounds[2]<=180 and -90<=g.bounds[1]<=g.bounds[3]<=90):
+            raise ValueError("unlabelled projected coordinates")
+        g=transform(convert.transform,g)
+        if not g.is_valid or g.intersection(AREA).area<=0: continue
+        geoms.append(g)
+        vals={str(k):str(v)[:160] for k,v in props.items() if isinstance(v,(str,int,float)) and re.search(r"hoja|full|sheet|mtn|codigo|code|nombre|name|file|fichero|archivo|fecha|date|id",str(k),re.I) and re.fullmatch(r"[A-Za-z0-9À-ÿ_. :/-]{1,160}",str(v))}
+        rows.append({"feature_id":str(f.get("id"))[:100],"properties":vals,"bounds_epsg25830":list(g.bounds),"identity_candidate":identity({"properties":vals})})
+    return {"query":query,"sha256":hashlib.sha256(raw).hexdigest(),"bytes":len(raw),"feature_count":len(o["features"]),"property_keys":sorted(keys),"response_crs":crs.to_string(),"declared_crs":declared,"intersecting_features":rows[:20],"intersecting_count":len(rows),"bounds_polygon_coverage_fraction":unary_union(geoms).intersection(AREA).area/AREA.area if geoms else 0,"not_raster_coverage":True}
+
 OFFICIAL={"descargas.icv.gva.es","icvficherosweb.icv.gva.es","terramapas.icv.gva.es","carto.icv.gva.es","visor.gva.es","www.ign.es","www.idee.es","www.cnig.es","pnoa.ign.es","centrodedescargas.cnig.es","pdcdd.cnig.es","api-features.ign.es","api-maps.ign.es"}
 STATIC={"cdn.jsdelivr.net","cdnjs.cloudflare.com","code.jquery.com","unpkg.com","fonts.googleapis.com","fonts.gstatic.com"}
 MAX_FILE=256*1024*1024
@@ -172,6 +231,15 @@ def tests():
         with zipfile.ZipFile(z,"w") as a: a.write(p,p.name)
         arc,recs,ss=audit_download(z,"ICV",z.name,["0722-2"])
         check("zip_crc_and_identity",len(recs)==1 and recs[0]["sha256"]==rec["sha256"] and ss==s)
+    q=wfs_request("https://terramapas.icv.gva.es/0202_2012CVAL0050?service=WFS&request=GetFeature&Typenames=test&srsName=EPSG:25830")
+    check("product_specific_wfs",q["typenames"]=="test" and wfs_request("https://terramapas.icv.gva.es/0104_DistribucionSeries?service=WFS&request=GetFeature") is None)
+    fixture={"type":"FeatureCollection","crs":{"properties":{"name":"EPSG:25830"}},"features":[{"id":"synthetic","geometry":mapping(AREA),"properties":{"hoja":"fixture"}}]}
+    wr=wfs_receipt(json.dumps(fixture).encode(),q)
+    check("product_wfs_polygon_receipt",wr["intersecting_count"]==1 and wr["bounds_polygon_coverage_fraction"]==1 and wr["intersecting_features"][0]["identity_candidate"]=="fixture")
+    del fixture["crs"]
+    try: wfs_receipt(json.dumps(fixture).encode(),q)
+    except ValueError: check("reject_unlabelled_projected_wfs",True)
+    else: raise AssertionError("unlabelled projected WFS accepted")
     return checks
 
 # Identify actual public map objects, including top-level lexical declarations from the
@@ -235,8 +303,12 @@ def inspect_icv(page,report,download):
     names=re.findall(r"\b(?:let|var|const)\s+([A-Za-z_$][\w$]*)\s*=",source)[:300]
     report["map_identifiers"]=page.evaluate(MAP_FIND,names)
     if not report["map_identifiers"]:
+        report["map_hook"]=page.evaluate("()=>({status:window.__apex_map_hook_status||'not-installed',count:(window.__apex_observed_maps||[]).length})")
         raise ValueError("no observable OpenLayers map; protocol evidence only")
-    name=report["map_identifiers"][0]
+    hook=page.evaluate("()=>({status:window.__apex_map_hook_status||'not-installed',count:(window.__apex_observed_maps||[]).length})")
+    report["map_hook"]=hook
+    if hook["count"]>1: raise ValueError("multiple observed maps; selection ambiguous")
+    name="__apex_observed_map" if hook["count"]==1 else report["map_identifiers"][0]
     info=page.evaluate(MAP_INFO,name);report["map_info"]=info
     crs=info["crs"]
     tr=Transformer.from_crs("EPSG:25830",crs,always_xy=True)
@@ -334,13 +406,44 @@ def browser_run(report,out):
                 rec={**receipt_url(req.url),"method":req.method,"resource_type":req.resource_type}
                 if allowed:
                     if len(part["requests"])<350: part["requests"].append(rec)
-                    rt.continue_()
+                    if source=="ICV" and p.netloc=="descargas.icv.gva.es" and p.path==ICV_SCRIPT and req.method=="GET":
+                        try:
+                            # Observe the original public map constructor in this isolated
+                            # browser only, without changing the provider or its selection logic.
+                            res=rt.fetch(max_redirects=0,timeout=25000)
+                            b=res.body()
+                            digest=hashlib.sha256(b).hexdigest()
+                            part["official_script"]={"bytes":len(b),"sha256":digest,"url":receipt_url(req.url)}
+                            part["script_text"]=b.decode("utf8",errors="replace")
+                            part["static_endpoints"]=[receipt_url(u) for u in endpoint_candidates(part["script_text"],page.url)]
+                            if res.status==200 and len(b)<=1024*1024 and digest==SCRIPT_SHA:
+                                headers={k:v for k,v in res.headers.items() if k.lower() not in ("content-length","content-encoding","etag","last-modified")}
+                                part["local_observation_hook"]=True
+                                rt.fulfill(status=200,headers=headers,body=MAP_HOOK.encode()+b)
+                            else:
+                                part["local_observation_hook"]=False
+                                rt.fulfill(response=res)
+                        except Exception as exc:
+                            part["hook_transport_error"]=type(exc).__name__
+                            rt.abort()
+                    else:
+                        rt.continue_()
                 else:
                     if len(part["blocked_requests"])<40: part["blocked_requests"].append(rec)
                     rt.abort()
             context.route("**/*",route)
             def response(res):
-                if source=="ICV" and urlsplit(res.url).netloc=="descargas.icv.gva.es" and urlsplit(res.url).path.endswith("/js/main_hoja.js") and res.status==200:
+                q=wfs_request(res.url) if source=="ICV" else None
+                if q is not None and res.status==200:
+                    try:
+                        length=int(res.headers.get("content-length","0"))
+                        if length>8*1024*1024: raise ValueError("WFS size limit")
+                        raw=res.body()
+                        if len(raw)>8*1024*1024: raise ValueError("WFS size limit")
+                        part["product_wfs_receipt"]=wfs_receipt(raw,q)
+                    except Exception as exc:
+                        part["product_wfs_error"]={"type":type(exc).__name__,"query":q}
+                if source=="ICV" and "official_script" not in part and urlsplit(res.url).netloc=="descargas.icv.gva.es" and urlsplit(res.url).path.endswith("/js/main_hoja.js") and res.status==200:
                     try:
                         b=res.body()
                         if len(b)>1024*1024: return
@@ -365,14 +468,21 @@ def browser_run(report,out):
                 samples[provider]=s
                 d.delete()
             try:
-                page.goto(url,wait_until="domcontentloaded",timeout=35000)
+                try:
+                    page.goto(url,wait_until="domcontentloaded",timeout=35000)
+                except Exception as exc:
+                    if source!="CNIG": raise
+                    part["initial_navigation_error"]={"type":type(exc).__name__,"network_code":(re.findall(r"net::ERR_[A-Z0-9_]+",str(exc)) or [None])[0]}
+                    # Official product catalog, not a guessed file link.
+                    page.goto(CNIG_CATALOG,wait_until="domcontentloaded",timeout=35000)
                 page.wait_for_timeout(2200)
                 part["final_url"]=receipt_url(page.url)
                 if not host_ok(page.url): raise ValueError("unapproved navigation")
                 inspect(page,part,download)
             except Exception as exc:
                 # Avoid publishing arbitrary exception URL or session data.
-                part.update(error=type(exc).__name__,detail=str(exc).split("\n")[0][:180] if isinstance(exc,ValueError) else "browser or transport error")
+                part.update(error=type(exc).__name__,detail=str(exc).split("\n")[0][:180] if isinstance(exc,ValueError) else "browser or transport error",
+                            network_code=(re.findall(r"net::ERR_[A-Z0-9_]+",str(exc)) or [None])[0])
             finally:
                 part.pop("script_text",None);context.close();save()
         browser.close()

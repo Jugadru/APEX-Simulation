@@ -59,7 +59,9 @@ jobs:
       - name: Verify actual headless Chromium runtime offline
         run: |
           python - <<'PY'
-          import json, platform
+          import json, platform, sys
+          sys.path.insert(0, 'tools')
+          from research_valencia_browser_039a543 import MAP_HOOK
           from pathlib import Path
           from playwright.sync_api import sync_playwright
           with sync_playwright() as p:
@@ -68,7 +70,10 @@ jobs:
                   page.set_content('<html><title>APEX offline browser probe</title><body>42</body></html>')
                   assert page.title() == 'APEX offline browser probe'
                   assert page.locator('body').inner_text() == '42'
-                  report = {'platform': platform.platform(), 'chromium': browser.version, 'offline_dom_probe': 'PASS'}
+                  page.evaluate("()=>{window.ol={Map:class Map{getView(){return 42}}}}")
+                  page.evaluate(MAP_HOOK)
+                  assert page.evaluate("()=>{const m=new ol.Map();return window.__apex_observed_map===m && m.getView()===42}")
+                  report = {'map_hook_fixture': 'PASS', 'platform': platform.platform(), 'chromium': browser.version, 'offline_dom_probe': 'PASS'}
                   Path('research-039a543/runtime.json').write_text(json.dumps(report, indent=2))
                   print('APEX_039A543_BROWSER_RUNTIME_PASS', json.dumps(report))
           PY
