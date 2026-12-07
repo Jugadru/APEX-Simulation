@@ -92,13 +92,18 @@ def diagnostics(label, tool):
     return {"stdout":p.read_text(errors="replace")[:4000],"stderr":q.read_text(errors="replace")[:1200]}
 
 def collect(repo,sha,count,root):
-    api="https://api.github.com/repos/Jugadru/"+repo
-    c=json.loads(download(api+"/git/commits/"+sha,2*1024*1024))
-    if c["sha"]!=sha:raise ValueError("commit mismatch")
-    t=json.loads(download(api+"/git/trees/"+c["tree"]["sha"]+"?recursive=1",32*1024*1024))
-    if t["truncated"] or t["sha"]!=c["tree"]["sha"]:raise ValueError("incomplete tree")
-    files=[x for x in t["tree"] if x["type"]=="blob" and re.fullmatch(r"\.github/workflows/[^/]+\.ya?ml",x["path"])]
-    if len(files)!=count:raise ValueError("inventory mismatch")
+    # Frozen complete public Git trees obtained through the GitHub connector.
+    # Avoid unauthenticated REST quota while checking every downloaded blob.
+    manifest_path=pathlib.Path(__file__).with_name("public_snapshot_manifest.json")
+    manifest=json.loads(manifest_path.read_text(encoding="utf-8"))
+    matches=[m for m in manifest if m["repo"]==repo and m["commit"]==sha]
+    if len(matches)!=1:raise ValueError("snapshot not uniquely identified")
+    m=matches[0];files=m["files"]
+    if not re.fullmatch(r"[0-9a-f]{40}",m["tree"]):raise ValueError("invalid tree identity")
+    if m["count"]!=count or len(files)!=count or len({f["path"] for f in files})!=count:
+        raise ValueError("inventory mismatch")
+    if any(not re.fullmatch(r"\.github/workflows/[^/]+\.ya?ml",f["path"]) or not re.fullmatch(r"[0-9a-f]{40}",f["sha"]) for f in files):
+        raise ValueError("invalid workflow manifest entry")
     def one(f):
         if f["mode"] not in ("100644","100755"):raise ValueError("non-regular workflow")
         raw=download("https://raw.githubusercontent.com/Jugadru/"+repo+"/"+sha+"/"+f["path"],2*1024*1024)
@@ -108,7 +113,7 @@ def collect(repo,sha,count,root):
         target=root/f["path"];target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(raw)
         return row
     with ThreadPoolExecutor(max_workers=4) as pool: rows=list(pool.map(one,files))
-    return rows,c["tree"]["sha"]
+    return rows,m["tree"]
 def main():
     summary={"status":"INCONCLUSIVE","python":sys.version,"sources":[],"fixtures":[],"errors":[]}
     with tempfile.TemporaryDirectory() as td:
