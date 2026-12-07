@@ -20,12 +20,20 @@ static func capture(race) -> Dictionary:
 	for child in CHILDREN: state[child] = fields(race.get(child))
 	return state
 
+# Immediate synchronous serialization on the simulation thread. Borrowed
+# arrays/dictionaries never escape this call; only detached bytes are returned.
+# Keep the public capture() and its detached checkpoint semantics unchanged.
+static func encode_checkpoint(race) -> PackedByteArray:
+	var state := {"schema": SCHEMA, "engine": fields(race, EXCLUDED, false), "rng": {"seed": race.rng.seed, "state": race.rng.state}}
+	for child in CHILDREN: state[child] = fields(race.get(child), [], false)
+	return var_to_bytes(state)
+
 static func apply_fields(obj: Object, values: Dictionary) -> void:
 	for key in values:
 		var value: Variant = values[key]
 		obj.set(key, value.duplicate(true) if value is Dictionary or value is Array else value)
 
-static func restore(state: Dictionary):
+static func restore(state: Dictionary, catalog_profile_sha256: String = ""):
 	if state.get("schema") != SCHEMA or not state.get("engine") is Dictionary or not state.get("rng") is Dictionary: return null
 	if typeof(state.rng.get("seed")) != TYPE_INT or typeof(state.rng.get("state")) != TYPE_INT: return null
 	var e: Dictionary = state.get("engine", {})
@@ -43,7 +51,13 @@ static func restore(state: Dictionary):
 		if typeof(car.id) != TYPE_INT or ids.has(car.id) or typeof(car.finished) != TYPE_BOOL or typeof(car.progress) != TYPE_FLOAT: return null
 		ids[car.id] = true
 	apply_fields(race, e)
-	race.racing_line_profile = race.RacingLine.build(race.track)
+	if catalog_profile_sha256.is_empty():
+		race.racing_line_profile = race.RacingLine.build(race.track)
+	else:
+		var profile: Dictionary = race.RacingLine.build_catalog_047(race.track)
+		if profile.is_empty() or digest(profile)!=catalog_profile_sha256:
+			return null
+		race.racing_line_profile=profile
 	for child in CHILDREN: apply_fields(race.get(child), state[child])
 	race.rng.seed = int(state.rng.seed)
 	race.rng.state = int(state.rng.state)
