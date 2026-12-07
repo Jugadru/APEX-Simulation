@@ -1,5 +1,9 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Experimental — 047 hot seek encoding (not released)
+
+- Opt-in per playback controller: synchronous borrowed checkpoint encoding for the hot seek cache only. Existing cache budgets, audit, archive, sporting rules and default path unchanged. Tests exercise exact compressed state, eviction, reuse, and legacy/canonical replay compatibility. Native validation pending; rollback by leaving the flag false.
+
 ## v0.7.4 — desenvolvimento experimental (não publicada)
 
 - 048 Side-by-Side Dynamics integrada pela PR #207 (`9869ca5`), FAST pós-merge 46273343071 PASS; 047 continua oficial. 049 Switchback permanece na PR #208, pendente de homologação. [Contrato](docs/APEX_074_SIDE_BY_SIDE.md).
