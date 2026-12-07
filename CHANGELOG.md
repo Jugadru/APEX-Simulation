@@ -4,6 +4,10 @@
 
 - 048 Side-by-Side Dynamics integrada pela PR #207 (`9869ca5`), FAST pós-merge 46273343071 PASS; 047 continua oficial. 049 Switchback permanece na PR #208, pendente de homologação. [Contrato](docs/APEX_074_SIDE_BY_SIDE.md).
 
+## Unreleased — Racecraft 39R.3 (isolated research)
+
+- Diagnostic Utility AI over accepted 39R.2 history: explicit hold alternative, explainable quantized utility, mandatory longitudinal screen veto and unchanged individual memory. Native local fixtures and short A/B passed; exact candidate CI pending. [Contract and evidence](docs/racecraft/039R3_UTILITY_AI.md).
+
 ## Unreleased — Racecraft 39R.2 (isolated research)
 
 - Passive multi-rival awareness from accepted 39R.1 history, pairwise evidence and longitudinal screening. Original memory and nearest-rival control retained. Native CI pending. [Contract](docs/racecraft/039R2_MULTI_RIVAL.md).
