@@ -2,6 +2,7 @@ extends SceneTree
 ## Run: godot --headless --path . --script res://tests/car_model_smoke_test.gd
 ## 06686 QA maintenance: assert current precision mesh nodes, not removed 0653 names.
 const CarModelScript = preload("res://scripts/car_model_3d.gd")
+const Footprint039 = preload("res://scripts/experimental/race_footprint_contract_039.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -45,8 +46,17 @@ func _run() -> void:
 	assert(pivots[0].rotation.y > 0.0)
 	# Conservative mesh box over sampled animation extremes, including
 	# independently varying wheel rotation, steering and body attitude.
+	# Measure the actual procedural mesh before and after the existing
+	# visual scale. Do not attach metre units to this presentation model.
+	var raw_footprint: Dictionary=Footprint039.measure(car)
 	car.scale = Vector3.ONE * CarModelScript.PRESENTATION_SCALE
+	var scaled_footprint: Dictionary=Footprint039.measure(car)
+	assert(not raw_footprint.is_empty() and not scaled_footprint.is_empty())
+	assert(absf(float(scaled_footprint.length_units)-float(raw_footprint.length_units)*CarModelScript.PRESENTATION_SCALE)<0.00001)
+	assert(absf(float(scaled_footprint.width_units)-float(raw_footprint.width_units)*CarModelScript.PRESENTATION_SCALE)<0.00001)
 	var extent := Vector2.ZERO
+	var measured_extent := Vector2.ZERO
+	var samples: int=0
 	var body: Node3D = car.chassis
 	var flap: Node3D = car.drs_flap
 	for steering in [-0.27,0.0,0.27]:
@@ -60,11 +70,18 @@ func _run() -> void:
 						body.position.y = 0.009
 						flap.rotation.x = drs
 						extent = _mesh_extent(car,Transform3D.IDENTITY,extent)
+						var measured: Dictionary=Footprint039.measure(car)
+						assert(not measured.is_empty())
+						measured_extent.x=maxf(measured_extent.x,float(measured.half_width_units))
+						measured_extent.y=maxf(measured_extent.y,float(measured.half_length_units))
+						samples+=1
 	var margin := Vector2(CarModelScript.OCCUPATION_HALF_WIDTH,CarModelScript.OCCUPATION_HALF_LENGTH)-extent
 	print("RACE_MOTION_MESH_BOUNDS ",JSON.stringify({"half_width":extent.x,"half_length":extent.y,"margin_width":margin.x,"margin_length":margin.y}))
 	if margin.x < 0.10 or margin.y < 0.10:
 		printerr("RACE_MOTION_MESH_BOUNDS_FAIL: padded envelope does not cover sampled geometry")
 		quit(1)
 		return
+	assert(measured_extent.distance_to(extent)<0.000001 and samples==384)
+	print("METRIC_PRESENTATION_FOOTPRINT_REPORT ",JSON.stringify({"raw":raw_footprint,"scaled":scaled_footprint,"sample_count":samples,"sampled_half_width_units":measured_extent.x,"sampled_half_length_units":measured_extent.y,"presentation_envelope_width_units":2.0*CarModelScript.OCCUPATION_HALF_WIDTH,"presentation_envelope_length_units":2.0*CarModelScript.OCCUPATION_HALF_LENGTH,"metric_calibrated":false,"sporting_ready":false}))
 	print("APEX CAR MODEL TEST OK: model parts, four wheels, steering, spin")
 	quit(0)

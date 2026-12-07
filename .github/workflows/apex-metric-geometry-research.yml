@@ -12,10 +12,41 @@ on:
       - 'scripts/experimental/race_defensive_intelligence_035.gd'
       - 'scripts/experimental/race_safe_abort_036.gd'
       - 'scripts/experimental/race_multi_car_battles_037.gd'
+      - 'scripts/experimental/race_sporting_gate_039.gd'
+      - 'scripts/experimental/race_footprint_contract_039.gd'
+      - 'scripts/experimental/race_continuous_footprint_039.gd'
+      - 'tests/continuous_footprint_039_test.gd'
+      - 'scripts/experimental/race_curved_footprint_039.gd'
+      - 'tests/curved_footprint_039_test.gd'
+      - 'scripts/experimental/race_timed_footprint_039.gd'
+      - 'tests/timed_footprint_039_test.gd'
+      - 'scripts/experimental/race_physical_trajectory_039.gd'
+      - 'tests/physical_trajectory_039_test.gd'
+      - 'scripts/experimental/race_metric_circuit_039.gd'
+      - 'tests/metric_circuit_039_test.gd'
+      - 'scripts/experimental/race_asset_calibration_039.gd'
+      - 'tests/asset_calibration_039_test.gd'
+      - 'scripts/experimental/race_integrated_traffic_039.gd'
+      - 'tests/integrated_traffic_039_test.gd'
+      - 'scripts/experimental/race_circuit_migration_039.gd'
+      - 'tests/circuit_migration_039_test.gd'
+      - 'scripts/experimental/race_historical_recovery_039.gd'
+      - 'tests/historical_recovery_039_test.gd'
+      - 'scripts/experimental/race_station_registration_039.gd'
+      - 'tests/station_registration_039_test.gd'
+      - 'scripts/experimental/race_circuit_topology_039.gd'
+      - 'tests/circuit_topology_039_test.gd'
+      - 'scripts/experimental/race_lateral_calibration_039.gd'
+      - 'tests/lateral_calibration_039_test.gd'
+      - 'scripts/experimental/race_metric_engine_shadow_039.gd'
+      - 'tests/metric_engine_shadow_039_test.gd'
+      - 'scripts/car_model_3d.gd'
+      - 'tests/car_model_smoke_test.gd'
       - 'scripts/race_engine.gd'
       - 'tests/metric_geometry_research_test.gd'
       - 'data/research/metric_source_manifest.json'
       - 'tools/research_historical_outlines.py'
+      - 'tools/audit_stage39_closure.py'
       - '.github/workflows/apex-metric-geometry-research.yml'
   workflow_dispatch:
 permissions:
@@ -31,6 +62,15 @@ jobs:
           version: '4.7.2'
           use-dotnet: false
           include-templates: false
+      - name: Preflight Stage39 circuit scripts (Godot parser)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p metric-research-logs
+          for script in scripts/experimental/race_metric_circuit_039.gd tests/metric_circuit_039_test.gd scripts/experimental/race_asset_calibration_039.gd tests/asset_calibration_039_test.gd scripts/experimental/race_integrated_traffic_039.gd tests/integrated_traffic_039_test.gd scripts/experimental/race_circuit_migration_039.gd tests/circuit_migration_039_test.gd scripts/experimental/race_historical_recovery_039.gd tests/historical_recovery_039_test.gd scripts/experimental/race_station_registration_039.gd tests/station_registration_039_test.gd scripts/experimental/race_circuit_topology_039.gd tests/circuit_topology_039_test.gd scripts/experimental/race_lateral_calibration_039.gd tests/lateral_calibration_039_test.gd scripts/experimental/race_metric_engine_shadow_039.gd tests/metric_engine_shadow_039_test.gd; do
+            godot --headless --path . --check-only --script "res://$script" 2>&1 | tee -a metric-research-logs/circuit-parse.log
+          done
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' metric-research-logs/circuit-parse.log
       - name: Retrieve pinned research inputs without bundling source data
         shell: bash
         run: |
@@ -76,6 +116,34 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/apex-outline-venv"
           "$RUNNER_TEMP/apex-outline-venv/bin/pip" install 'svgpathtools==1.6.1'
           "$RUNNER_TEMP/apex-outline-venv/bin/python" tools/research_historical_outlines.py --directory "$APEX_METRIC_SOURCE_DIR" --manifest data/research/metric_source_manifest.json --season data/season_2012.json
+      - name: Audit periodic station and timing-origin hypotheses
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh station_registration_039_test.gd 2>&1 | tee metric-research-logs/station-registration.log
+          grep -Fx METRIC_STATION_REGISTRATION_PASS metric-research-logs/station-registration.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|STATION_REGISTRATION_FAIL)' metric-research-logs/station-registration.log
+      - name: Audit source chord topology and synthetic vertical intervals
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh circuit_topology_039_test.gd 2>&1 | tee metric-research-logs/circuit-topology.log
+          grep -Fx METRIC_CIRCUIT_TOPOLOGY_PASS metric-research-logs/circuit-topology.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|CIRCUIT_TOPOLOGY_FAIL)' metric-research-logs/circuit-topology.log
+      - name: Audit synthetic lateral scale intervals on pinned source widths
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh lateral_calibration_039_test.gd 2>&1 | tee metric-research-logs/lateral-calibration.log
+          grep -Fx METRIC_LATERAL_CALIBRATION_PASS metric-research-logs/lateral-calibration.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|LATERAL_CALIBRATION_FAIL)' metric-research-logs/lateral-calibration.log
+      - name: Compare paired sporting engines with passive metric snapshot adapter
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh metric_engine_shadow_039_test.gd 2>&1 | tee metric-research-logs/metric-engine-shadow.log
+          grep -Fx METRIC_ENGINE_SHADOW_PASS metric-research-logs/metric-engine-shadow.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|METRIC_ENGINE_SHADOW_FAIL)' metric-research-logs/metric-engine-shadow.log
       - name: Metric geometry base and isolated lateral shards
         shell: bash
         run: |
@@ -87,6 +155,76 @@ jobs:
             grep -Fx "METRIC_RESEARCH_SHARD_PASS $shard" "metric-research-logs/$shard.log"
             ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|METRIC_GEOMETRY_FAIL|METRIC_EXTERNAL_SOURCE_NOT_RUN)' "metric-research-logs/$shard.log"
           done
+      - name: Measure actual procedural presentation footprint
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh car_model_smoke_test.gd 2>&1 | tee metric-research-logs/footprint.log
+          grep -Fq 'APEX CAR MODEL TEST OK' metric-research-logs/footprint.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|Assertion failed)' metric-research-logs/footprint.log
+      - name: Certify continuous unequal vehicle footprints (laboratory only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh continuous_footprint_039_test.gd 2>&1 | tee metric-research-logs/continuous-footprint.log
+          grep -Fx METRIC_CONTINUOUS_FOOTPRINT_PASS metric-research-logs/continuous-footprint.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|CONTINUOUS_FOOTPRINT_FAIL)' metric-research-logs/continuous-footprint.log
+      - name: Certify curved unequal vehicle footprints (laboratory only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh curved_footprint_039_test.gd 2>&1 | tee metric-research-logs/curved-footprint.log
+          grep -Fx METRIC_CURVED_FOOTPRINT_PASS metric-research-logs/curved-footprint.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|CURVED_FOOTPRINT_FAIL)' metric-research-logs/curved-footprint.log
+      - name: Audit complete timed unequal laboratory roster
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh timed_footprint_039_test.gd 2>&1 | tee metric-research-logs/timed-footprint.log
+          grep -Fx METRIC_TIMED_FOOTPRINT_PASS metric-research-logs/timed-footprint.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|TIMED_FOOTPRINT_FAIL)' metric-research-logs/timed-footprint.log
+      - name: Audit physical trajectory and heading contract (laboratory only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh physical_trajectory_039_test.gd 2>&1 | tee metric-research-logs/physical-trajectory.log
+          grep -Fx METRIC_PHYSICAL_TRAJECTORY_PASS metric-research-logs/physical-trajectory.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|PHYSICAL_TRAJECTORY_FAIL)' metric-research-logs/physical-trajectory.log
+      - name: Audit pinned metric source corridor footprints (laboratory only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh metric_circuit_039_test.gd 2>&1 | tee metric-research-logs/metric-circuit.log
+          grep -Fx METRIC_CIRCUIT_PASS metric-research-logs/metric-circuit.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|METRIC_CIRCUIT_FAIL)' metric-research-logs/metric-circuit.log
+      - name: Audit procedural asset envelope and scale hypotheses
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh asset_calibration_039_test.gd 2>&1 | tee metric-research-logs/asset-calibration.log
+          grep -Fx METRIC_ASSET_CALIBRATION_PASS metric-research-logs/asset-calibration.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|ASSET_CALIBRATION_FAIL)' metric-research-logs/asset-calibration.log
+      - name: Audit integrated laboratory traffic on pinned source chords
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh integrated_traffic_039_test.gd 2>&1 | tee metric-research-logs/integrated-traffic.log
+          grep -Fx METRIC_INTEGRATED_TRAFFIC_PASS metric-research-logs/integrated-traffic.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|INTEGRATED_TRAFFIC_FAIL)' metric-research-logs/integrated-traffic.log
+      - name: Audit isolated Brazil circuit identity migration candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh circuit_migration_039_test.gd 2>&1 | tee metric-research-logs/circuit-migration.log
+          grep -Fx METRIC_CIRCUIT_MIGRATION_PASS metric-research-logs/circuit-migration.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|CIRCUIT_MIGRATION_FAIL)' metric-research-logs/circuit-migration.log
+      - name: Audit historical shadow candidates for missing metric sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh historical_recovery_039_test.gd 2>&1 | tee metric-research-logs/historical-recovery.log
+          grep -Fx METRIC_HISTORICAL_RECOVERY_PASS metric-research-logs/historical-recovery.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|HISTORICAL_RECOVERY_FAIL)' metric-research-logs/historical-recovery.log
       - name: Verify complete metric coverage and aggregate reports
         shell: bash
         run: |
@@ -100,6 +238,181 @@ jobs:
           assert base.count("METRIC_RESEARCH_SHARD_PASS base") == 1
           for marker in ("METRIC_EXTERNAL_SOURCE_REPORT", "METRIC_BRA_IDENTITY_REPORT", "METRIC_HISTORICAL_CALENDAR_REPORT", "METRIC_HISTORICAL_OUTLINE_REPORT", "METRIC_CROSS_SOURCE_REPORT", "METRIC_STATION_REPORT", "METRIC_SPEED_REPORT", "METRIC_FIXED_SUPPORT_REPORT", "METRIC_CUBIC_REPORT", "METRIC_C2_REPORT", "METRIC_CUBIC_SPEED_REPORT", "METRIC_CUBIC_PRECISION_REPORT", "METRIC_GEOMETRY_REPORT"):
               assert sum(line.startswith(marker + " ") for line in base) == 1, marker
+          shadows = [json.loads(line.split(" ",1)[1]) for line in (root / "metric-engine-shadow.log").read_text().splitlines() if line.startswith("METRIC_ENGINE_SHADOW_REPORT ")]
+          assert len(shadows) == 1
+          sh = shadows[0]
+          assert sh["checks"] == 122 and sh["failures"] == 0 and sh["ticks_both_engines"] == 5200 and sh["snapshots"] == 60
+          assert [q["code"] for q in sh["tracks"]] == ["AUS","MAL","CHN","BHR","ESP","MON","CAN","EUR","GBR","GER","HUN","BEL","ITA","SIN","JPN","KOR","IND","UAE","USA","BRA"]
+          assert not sh["sporting_ready"] and not sh["motion_authorized"]
+          assert sh["eligible"] + sh["inactive"] == 1440
+          for k in ("eligible","inactive","missing","static_cases","static_vetoes"):
+              assert sh[k] == sum(q[k] for q in sh["tracks"])
+          for q in sh["tracks"]:
+              assert q["samples"] == 3 and q["ticks_per_engine"] == 130 and q["same_sporting_hash"]
+              assert len(q["final_hash"]) == 64 and not q["sporting_ready"] and not q["motion_authorized"]
+              assert q["eligible"] > 0 and q["eligible"] + q["inactive"] == 72
+              assert 0 <= q["static_vetoes"] <= q["static_cases"]
+              if q["code"] in ("MON","EUR","SIN","KOR","IND"):
+                  assert q["missing"] == q["eligible"] and q["static_cases"] == 0
+              else:
+                  assert q["missing"] == 0 and q["static_cases"] == 8*q["eligible"]
+          print("METRIC_ENGINE_SHADOW_SUMMARY",json.dumps(sh))
+          lateral = [json.loads(line.split(" ",1)[1]) for line in (root / "lateral-calibration.log").read_text().splitlines() if line.startswith("METRIC_LATERAL_CALIBRATION_REPORT ")]
+          assert len(lateral) == 1
+          lc = lateral[0]
+          assert lc["checks"] == 95 and lc["failures"] == 0 and lc["cases"] == 92160
+          assert [q["code"] for q in lc["tracks"]] == expected
+          assert lc["missing"] == ["MON","EUR","SIN","KOR","IND"]
+          assert not any(lc[k] for k in ("metric_calibrated","sporting_ready","motion_authorized"))
+          assert lc["cases"] == sum(q["cases"] for q in lc["tracks"])
+          assert lc["vetoes"] == sum(q["vetoes"] for q in lc["tracks"])
+          for q in lc["tracks"]:
+              assert q["cases"] == 6144 and q["vetoes"] == sum(q["by_hypothesis"].values())
+              assert not q["metric_calibrated"] and not q["sporting_ready"]
+              assert set(q["by_hypothesis"]) == {f"{p}/{s}/{b}" for p in (-1,1) for s in (0,1) for b in ("small","large")}
+              assert all(0 <= v <= 768 for v in q["by_hypothesis"].values())
+              assert all(q["by_hypothesis"][f"{p}/{s}/small"] <= q["by_hypothesis"][f"{p}/{s}/large"] for p in (-1,1) for s in (0,1))
+          print("METRIC_LATERAL_CALIBRATION_SUMMARY",json.dumps(lc))
+          topology = [json.loads(line.split(" ",1)[1]) for line in (root / "circuit-topology.log").read_text().splitlines() if line.startswith("METRIC_CIRCUIT_TOPOLOGY_REPORT ")]
+          assert len(topology) == 1
+          tp = topology[0]
+          assert tp["checks"] == 82 and tp["failures"] == 0 and tp["crossings"] == 1
+          assert [q["code"] for q in tp["tracks"]] == expected
+          assert tp["missing"] == ["MON","EUR","SIN","KOR","IND"]
+          assert not any(tp[k] for k in ("elevation_verified","sporting_ready","motion_authorized"))
+          assert tp["pairs"] == sum(q["audit"]["pairs"] for q in tp["tracks"])
+          for q in tp["tracks"]:
+              a = q["audit"]
+              assert a["status"] == "inventoried" and a["pairs"] == a["edges"]*(a["edges"]-3)//2
+              assert not a["ambiguous"] and not any(a[k] for k in ("elevation_verified","sporting_ready","motion_authorized"))
+              assert len(a["crossings"]) == (1 if q["code"] == "JPN" else 0)
+              if q["code"] == "JPN":
+                  c = a["crossings"][0]
+                  assert (c["edge_a"],c["edge_b"]) == (509,984) and c["height_status"] == "unknown" and not c["grade_separated"]
+          print("METRIC_CIRCUIT_TOPOLOGY_SUMMARY",json.dumps(tp))
+          registrations = [json.loads(line.split(" ",1)[1]) for line in (root / "station-registration.log").read_text().splitlines() if line.startswith("METRIC_STATION_REGISTRATION_REPORT ")]
+          assert len(registrations) == 1
+          sr = registrations[0]
+          assert sr["checks"] == 138 and sr["failures"] == 0
+          assert [q["code"] for q in sr["tracks"]] == expected
+          assert sr["missing"] == ["MON","EUR","SIN","KOR","IND"]
+          assert not any(sr[k] for k in ("timing_line_verified","direction_verified","sporting_ready","motion_authorized"))
+          for q in sr["tracks"]:
+              assert q["samples"] == 769 and q["direction_hypothesis"] in (-1,1)
+              assert q["canonical_ok"] is True and 0 <= q["legacy_endpoint_hits"] <= q["samples"]
+              assert 0 <= q["max_station_error_m"] < 1e-6 and 0 <= q["max_inverse_error"] < 1e-9
+              assert not any(q[k] for k in ("timing_line_verified","direction_verified","sporting_ready"))
+          print("METRIC_STATION_REGISTRATION_SUMMARY",json.dumps(sr))
+          recovery = [json.loads(line.split(" ",1)[1]) for line in (root / "historical-recovery.log").read_text().splitlines() if line.startswith("METRIC_HISTORICAL_RECOVERY_REPORT ")]
+          assert len(recovery) == 1
+          rec = recovery[0]
+          assert rec["checks"] == 94 and rec["failures"] == 0
+          assert rec["metric_reference_count"] == 15
+          assert rec["missing_metric_references"] == [t["code"] for t in rec["tracks"]] == ["MON","EUR","SIN","KOR","IND"]
+          assert not rec["sporting_ready"] and not rec["motion_authorized"]
+          for t in rec["tracks"]:
+              assert t["status"] == "compared" and t["width_status"] == "unknown"
+              assert not any(t[k] for k in ("metric_reference_available","sporting_ready","motion_authorized"))
+              assert [q["count"] for q in t["candidates"]] == [64,128,256]
+              assert t["candidates"][2]["normalized_rms"] < t["legacy_normalized_rms"]
+              for q in t["candidates"]:
+                  assert 0 <= q["normalized_rms"] <= q["normalized_max"]
+                  assert q["width_status"] == "unknown"
+                  assert not any(q[k] for k in ("metric_reference_available","sporting_ready","motion_authorized"))
+          print("METRIC_HISTORICAL_RECOVERY_SUMMARY",json.dumps(rec))
+          migration = [json.loads(line.split(" ",1)[1]) for line in (root / "circuit-migration.log").read_text().splitlines() if line.startswith("METRIC_CIRCUIT_MIGRATION_REPORT ")]
+          assert len(migration) == 1
+          mig = migration[0]
+          assert mig["checks"] == 24 and mig["failures"] == 0 and mig["legacy_id"] == "br-1977"
+          assert [q["count"] for q in mig["candidates"]] == [64,128,256]
+          assert not mig["sporting_ready"] and not mig["motion_authorized"]
+          for q in mig["candidates"]:
+              assert q["source_id"] == "br-1940" and 0 <= q["rms_m"] < mig["legacy_rms_m"]*.5
+              assert q["rms_m"] <= q["max_m"] < mig["legacy_max_m"]
+              assert not q["sporting_ready"] and not q["motion_authorized"]
+          print("METRIC_CIRCUIT_MIGRATION_SUMMARY",json.dumps(mig))
+          traffic = [json.loads(line.split(" ",1)[1]) for line in (root / "integrated-traffic.log").read_text().splitlines() if line.startswith("METRIC_INTEGRATED_TRAFFIC_REPORT ")]
+          assert len(traffic) == 1
+          tr = traffic[0]
+          assert tr["checks"] == 78 and tr["failures"] == 0 and tr["scenarios"] == 1440 and tr["grid_pairs"] == 276
+          assert [t["code"] for t in tr["tracks"]] == expected
+          assert not any(tr[k] for k in ("metric_calibrated","sporting_ready","motion_authorized"))
+          assert sum(tr["totals"].values()) == 1440 and tr["totals"]["unresolved"] == tr["totals"]["kinematic_veto"] == 0
+          for t in tr["tracks"]:
+              assert len(t["indices"]) == len(set(t["indices"])) == 16
+              assert sum(t["counts"].values()) == 96
+              assert set(t["by_case"]) == {"small_pair","large_pair","mixed_pair","small_triple","third_intrusion","outside_corridor"}
+              assert all(sum(v.values()) == 16 for v in t["by_case"].values())
+              assert all(t["by_case"][k]["pair_veto"] == 16 for k in ("large_pair","mixed_pair","third_intrusion"))
+              assert t["by_case"]["outside_corridor"]["corridor_veto"] == 16
+              assert all(t["counts"][k] == sum(v[k] for v in t["by_case"].values()) for k in tr["totals"])
+          assert all(tr["totals"][k] == sum(t["counts"][k] for t in tr["tracks"]) for k in tr["totals"])
+          print("METRIC_INTEGRATED_TRAFFIC_SUMMARY",json.dumps({k:tr[k] for k in ("checks","scenarios","grid_pairs","totals","sporting_ready")}))
+          assets = [json.loads(line.split(" ",1)[1]) for line in (root / "asset-calibration.log").read_text().splitlines() if line.startswith("METRIC_ASSET_CALIBRATION_REPORT ")]
+          assert len(assets) == 1
+          asset = assets[0]
+          assert asset["checks"] == 65 and asset["failures"] == 0 and asset["sample_count"] == 960
+          assert asset["edges"] == 15906 and [t["code"] for t in asset["tracks"]] == expected
+          assert asset["edges"] == sum(t["edges"] for t in asset["tracks"])
+          assert asset["small_vetoes"] == sum(t["small_vetoes"] for t in asset["tracks"])
+          assert asset["large_vetoes"] == sum(t["large_vetoes"] for t in asset["tracks"])
+          assert not any(asset[k] for k in ("metric_calibrated","sporting_ready","motion_authorized"))
+          assert asset["measurement"]["mesh_count"] == 98
+          assert all(t["small_vetoes"] <= t["large_vetoes"] <= t["edges"] for t in asset["tracks"])
+          print("METRIC_ASSET_CALIBRATION_SUMMARY",json.dumps({k:asset[k] for k in ("checks","sample_count","edges","small_vetoes","large_vetoes","metric_calibrated")}))
+          circuit = [json.loads(line.split(" ",1)[1]) for line in (root / "metric-circuit.log").read_text().splitlines() if line.startswith("METRIC_CIRCUIT_REPORT ")]
+          assert len(circuit) == 1
+          c = circuit[0]
+          assert c["checks"] == 63 and c["failures"] == 0
+          assert c["reference_count"] == len(c["tracks"]) == 15
+          assert [t["code"] for t in c["tracks"]] == expected
+          assert set(c["missing"]) == {"MON","EUR","SIN","KOR","IND"}
+          assert c["sporting_ready"] is False and c["motion_authorized"] is False
+          assert c["edges"] == sum(t["edges"] for t in c["tracks"]) > 0
+          for t in c["tracks"]:
+              assert t["width_status"] == "satellite_estimate_unverified"
+              for size in ("small","large"):
+                  q = t[size]
+                  assert q["status"] in ("contained","uncertified")
+                  assert q["count"] == t["edges"] == q["contained"] + q["vetoes"]
+                  assert q["sporting_ready"] is False and q["motion_authorized"] is False
+              assert t["large"]["vetoes"] >= t["small"]["vetoes"]
+          assert c["small_vetoes"] == sum(t["small"]["vetoes"] for t in c["tracks"])
+          assert c["large_vetoes"] == sum(t["large"]["vetoes"] for t in c["tracks"])
+          print("METRIC_CIRCUIT_SUMMARY",json.dumps({k:c[k] for k in ("checks","reference_count","edges","small_vetoes","large_vetoes","sporting_ready")}))
+          footprint = [json.loads(line.split(" ",1)[1]) for line in (root / "footprint.log").read_text().splitlines() if line.startswith("METRIC_PRESENTATION_FOOTPRINT_REPORT ")]
+          assert len(footprint) == 1
+          f=footprint[0]
+          assert f["sample_count"] == 384 and not f["metric_calibrated"] and not f["sporting_ready"]
+          assert f["raw"]["unit"] == f["scaled"]["unit"] == "presentation_world_unit"
+          assert f["raw"]["mesh_count"] == f["scaled"]["mesh_count"] > 0
+          assert abs(f["scaled"]["length_units"] - .78*f["raw"]["length_units"]) < 1e-5
+          assert abs(f["scaled"]["width_units"] - .78*f["raw"]["width_units"]) < 1e-5
+          assert f["sampled_half_width_units"] + .10 <= f["presentation_envelope_width_units"]*.5 + 1e-6
+          assert f["sampled_half_length_units"] + .10 <= f["presentation_envelope_length_units"]*.5 + 1e-6
+          print("METRIC_PRESENTATION_FOOTPRINT_REPORT",json.dumps(f))
+          gate_rows = [json.loads(line.split(" ",1)[1]) for line in base if line.startswith("METRIC_SPORTING_GATE_REPORT ")]
+          assert len(gate_rows) == 1
+          gate = gate_rows[0]
+          assert gate["count"] == gate["blocked"] == 20 and gate["reference_count"] == 15
+          assert not gate["sporting_ready"] and not gate["motion_authorized"]
+          season = json.loads(pathlib.Path("data/season_2012.json").read_text())
+          assert [t["code"] for t in gate["tracks"]] == [t["code"] for t in season["tracks"]]
+          assert {t["code"] for t in gate["tracks"] if not t["has_metric_reference"]} == {"MON","EUR","SIN","KOR","IND"}
+          for t in gate["tracks"]:
+              assert t["status"] == "blocked" and not t["sporting_ready"] and not t["motion_authorized"]
+              assert not any(t[k] for k in ("runtime_lane_metric_calibrated","runtime_metric_pose_verified","asset_footprints_verified","elevation_topology_verified","historical_layout_verified","timing_line_verified","direction_verified","local_widths_verified"))
+              assert abs(t["runtime_longitudinal_threshold_progress_m"] - t["runtime_longitudinal_threshold_units"]*t["declared_length_m"]/t["runtime_length_units"]) < 1e-6
+              assert t["runtime_longitudinal_threshold_units"] == 6.4 and t["laboratory_longitudinal_threshold_m"] == 5.5
+              assert "no_closed_loop_metric_actuation" in t["blockers"]
+              if t["has_metric_reference"]:
+                  q=t["registration"]
+                  assert q["fine_samples"] == 256 and 0<=q["sampled_rms_residual_m"]<=q["sampled_max_residual_m"]
+                  assert abs(abs(q["hypothetical_one_lap_m"]-q["hypothetical_start_m"])-q["source_length_m"]) < 1e-6
+                  assert "registration_is_hypothesis_only" in t["blockers"]
+              else:
+                  assert "registration" not in t and "missing_metric_reference" in t["blockers"]
+          print("METRIC_SPORTING_GATE_SUMMARY", json.dumps({"blocked":20,"reference_count":15,"sporting_ready":False,"stage40_authorized":False}))
           specs = {
               "METRIC_LATERAL_CANDIDATE_REPORT": (5, "accepted", "width_rejected"),
               "METRIC_PHASE_RESPONSE_REPORT": (4, "accepted", "width_rejected"),
@@ -361,6 +674,12 @@ jobs:
           print("METRIC_GEOMETRY_RESEARCH_PASS")
           PY
           grep -Fx METRIC_GEOMETRY_RESEARCH_PASS metric-geometry.log
+      - name: Audit Stage39 research closure without sporting authorization
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/audit_stage39_closure.py --logs metric-research-logs --manifest data/research/metric_source_manifest.json --season data/season_2012.json --output metric-research-logs/stage39-closure.json | tee metric-research-logs/stage39-closure.log
+          grep -Fx METRIC_STAGE39_CLOSURE_AUDIT_PASS metric-research-logs/stage39-closure.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

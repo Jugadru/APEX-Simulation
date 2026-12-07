@@ -7,6 +7,8 @@ const ManeuverChoice = preload("res://scripts/experimental/race_maneuver_choice_
 const Defense035 = preload("res://scripts/experimental/race_defensive_intelligence_035.gd")
 const Abort036 = preload("res://scripts/experimental/race_safe_abort_036.gd")
 const Multi037 = preload("res://scripts/experimental/race_multi_car_battles_037.gd")
+const Gate039 = preload("res://scripts/experimental/race_sporting_gate_039.gd")
+const Footprint039 = preload("res://scripts/experimental/race_footprint_contract_039.gd")
 const PhysicalWake = preload("res://scripts/experimental/race_physical_wake_031.gd")
 const WakePower = preload("res://scripts/core/race_powertrain_070.gd")
 const WakeTyre = preload("res://scripts/core/race_tyre_grip_071.gd")
@@ -2430,6 +2432,39 @@ func lateral_reference_audit(directory: String, manifest: Dictionary) -> void:
 	_emit_lateral_report("METRIC_PHASE_RESPONSE_REPORT",{"count":phase_reports.size(),"attempts":phase_attempts,"accepted":phase_accepted,"width_rejected":phase_width_rejected,"unresolved":phase_unresolved,"selected_dry":phase_selected_dry,"selected_reduced_grip":phase_selected_wet,"tracks":phase_reports,"sporting_ready":false})
 	_emit_lateral_report("METRIC_LATERAL_CANDIDATE_REPORT",{"count":reports.size(),"attempts":attempts,"accepted":accepted,"width_rejected":rejected,"unresolved":unresolved,"selected_dry":selected_dry,"selected_reduced_grip":selected_wet,"tracks":reports,"quality":"finite candidate search in estimated source tube; no sporting authorization","sporting_ready":false})
 
+func footprint_contract_fixture() -> void:
+	var a: Dictionary={"x":0.0,"y":0.0,"tx":1.0,"ty":0.0}
+	var b: Dictionary={"x":6.0,"y":0.0,"tx":1.0,"ty":0.0}
+	var reference: Dictionary=Footprint039.laboratory_body(5.0,2.0,"existing fixed Stage22 laboratory body")
+	var longer: Dictionary=Footprint039.laboratory_body(6.5,2.5,"synthetic unequal body")
+	var frozen: PackedByteArray=var_to_bytes([a,b,reference,longer])
+	check(absf(Footprint039.margin(a,b,reference,reference)-M.oriented_margin(a,b))<0.000001,"generalized support preserves old 5x2 instantaneous result")
+	check(absf(Footprint039.margin(a,b,reference,longer)+0.25)<0.000001,"larger car vetoes previously separated pair")
+	check(Footprint039.margin(a,b,reference,longer)==Footprint039.margin(b,a,longer,reference),"unequal footprint symmetry")
+	var rotated: Dictionary={"x":0.0,"y":4.0,"tx":0.0,"ty":1.0}
+	check(absf(Footprint039.margin(a,rotated,reference,longer)+0.75)<0.000001,"rotated long body support uses correct axis")
+	var visual: Dictionary={"unit":"presentation_world_unit","length_m":5.0,"width_m":2.0,"provenance":"unscaled visual","sporting_ready":false}
+	check(Footprint039.margin(a,b,visual,reference)==-INF,"presentation units cannot enter metric body certificate")
+	check(Footprint039.laboratory_body(5.0,2.0,"").is_empty(),"footprint requires provenance")
+	check(Footprint039.laboratory_body(INF,2.0,"synthetic").is_empty(),"nonfinite dimensions rejected")
+	check(var_to_bytes([a,b,reference,longer])==frozen,"footprint comparison immutable")
+	print("METRIC_FOOTPRINT_CONTRACT_FIXTURE ",JSON.stringify({"equal_body_regression":true,"unequal_body_veto":true,"visual_unit_rejected":true,"motion_authorized":false,"sporting_ready":false}))
+
+func sporting_gate_fixture() -> void:
+	var forward: Dictionary={"source_start_fraction":0.25,"reversed":false}
+	var reverse: Dictionary={"source_start_fraction":0.25,"reversed":true}
+	check(absf(Gate039.hypothetical_station(1.1,1000.0,forward)-1350.0)<0.000001,"hypothetical unwrapped forward station")
+	check(absf(Gate039.hypothetical_station(1.1,1000.0,reverse)+850.0)<0.000001,"hypothetical reversed station")
+	check(is_inf(Gate039.hypothetical_station(0.0,1000.0,{"source_start_fraction":1.0,"reversed":false})),"invalid registration phase rejected")
+	check(is_inf(Gate039.hypothetical_station(INF,1000.0,forward)),"invalid registration progress rejected")
+	var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/season_2012.json"))
+	var track: Dictionary=data.tracks[0]
+	var frozen: PackedByteArray=var_to_bytes(track)
+	var missing: Dictionary=Gate039.audit(track)
+	check(str(missing.status)=="blocked" and missing.blockers.has("missing_metric_reference"),"missing reference cannot authorize sporting geometry")
+	check(not bool(missing.motion_authorized) and not bool(missing.sporting_ready),"sporting gate fail closed")
+	check(var_to_bytes(track)==frozen and missing==Gate039.audit(track),"gate immutable deterministic")
+
 func external_geometry_fixture() -> void:
 	var sample: String="# x_m,y_m,w_tr_right_m,w_tr_left_m\n0,0,4,6\n100,0,5,7\n100,100,4,6\n0,100,3,5\n"
 	var p: Dictionary=M.import_metric_csv(sample,400.0,"synthetic CSV")
@@ -2464,6 +2499,7 @@ func external_geometry_fixture() -> void:
 		lateral_reference_audit(directory,manifest)
 	var alignments: Array=[]
 	var reports: Array=[]
+	var gate_sources: Dictionary={}
 	for row in manifest.tracks:
 		var path: String=directory.path_join(str(row.file))
 		check(FileAccess.file_exists(path),"pinned external source available "+str(row.code))
@@ -2474,6 +2510,7 @@ func external_geometry_fixture() -> void:
 		check(source.points_m.size()==int(row.rows),"pinned source row count "+str(row.code))
 		check(float(source.relative_length_error)<0.005,"source length matches season within research tolerance "+str(row.code))
 		check(not bool(source.sporting_ready),"source not activated "+str(row.code))
+		gate_sources[str(row.code)]=source
 		var fit: Dictionary=M.alignment(references[str(row.code)].points_m,source.points_m)
 		check(not fit.is_empty() and not bool(fit.get("sporting_ready",true)),"reference registration "+str(row.code))
 		if not fit.is_empty(): alignments.append({"code":row.code,"fit":fit})
@@ -2486,6 +2523,19 @@ func external_geometry_fixture() -> void:
 		reports.append({"code":row.code,"rows":source.points_m.size(),"length_m":source.length_m,"relative_error":source.relative_length_error,"min_width_m":min_width,"max_width_m":max_width,"sporting_ready":false})
 	check(reports.size()==15,"all 15 pinned research profiles imported")
 	check(alignments.size()==15,"all 15 reference registrations evaluated")
+	var gate_reports: Array=[]
+	var reference_count: int=0
+	var blocked_count: int=0
+	for season_track in season.tracks:
+		var gate_code: String=str(season_track.code)
+		var gate: Dictionary=Gate039.audit(season_track,gate_sources.get(gate_code,{}))
+		check(str(gate.status)=="blocked" and not bool(gate.sporting_ready) and not bool(gate.motion_authorized),"sporting integration explicitly blocked "+gate_code)
+		if str(gate.status)=="blocked": blocked_count+=1
+		if bool(gate.get("has_metric_reference",false)): reference_count+=1
+		check(float(gate.get("runtime_longitudinal_threshold_progress_m",0.0))>0.0,"runtime unit conversion diagnostic "+gate_code)
+		gate_reports.append(gate)
+	check(gate_reports.size()==20 and reference_count==15 and blocked_count==20,"all calendar gate prerequisites accounted")
+	print("METRIC_SPORTING_GATE_REPORT ",JSON.stringify({"count":gate_reports.size(),"reference_count":reference_count,"blocked":blocked_count,"sporting_ready":false,"motion_authorized":false,"tracks":gate_reports}))
 	print("METRIC_ALIGNMENT_REPORT ",JSON.stringify({"count":alignments.size(),"tracks":alignments,"quality":"shape comparison only, not historical certification"}))
 	print("METRIC_EXTERNAL_SOURCE_REPORT ",JSON.stringify({"count":reports.size(),"tracks":reports,"missing":manifest.missing,"quality":manifest.quality}))
 
@@ -2498,6 +2548,8 @@ func run() -> void:
 		check(false,"unknown metric research shard "+shard)
 		quit(1)
 		return
+	footprint_contract_fixture()
+	sporting_gate_fixture()
 	multi_car_fixture()
 	safe_abort_fixture()
 	defensive_intelligence_fixture()
