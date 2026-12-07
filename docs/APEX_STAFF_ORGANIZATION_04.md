@@ -1,0 +1,11 @@
+# Bridge 0.4 — Organizational Positions (candidate)
+
+Base official main `66bd304d36f03e8e02fc0656632273b5490a7acb` (PR #234, post-merge FAST 47870605592 PASS).
+
+## Contract
+- The existing Garage is the only authority for employment and payroll. The 0.4 projection joins the 0.2 legacy roster and 0.3 professional identity; no second save/roster, no writes or RNG. An organizational position is independent of its current occupant. Its ID is a SHA-256 of the JSON pair `[team_key, position_key]` with prefix `apex:position:v1:`; deterministic across contract changes and reloads with the same team key. Team-key rename/migration and multi-role staffing are not implemented.
+- Catalogue: 20 proposed positions across direction and four departments; four existing legacy positions mapped exactly. Sixteen unsupported positions remain unavailable (not vacant/hireable). The legacy generic engineer is not silently made technical director or assigned to either car. R1 race engineers have separate car-slot scopes; performance is shared; no hard-coded demo driver IDs.
+- Reporting lines are a proposed topology, not operational authority. No new command grants. Existing legacy authority is unchanged; no new expense, hiring, release, car change, or race command is authorized by this projection. Invalid identity/roster blocks occupancy instead of guessing.
+- `Garage.staff_positions_snapshot(team_name)` only reads existing state and returns detached data, suitable for a future native UI; unknown teams are not initialized.
+- Research baseline: Atlantic R1 PR #230, organization_registry.json blob f2103599832756c0a1aa6eee430b0be315f70e50; original conversation R8.1 and R8.3. Midnight primary (#151D28 #253447 #477DAD #E5EDF5 #FF8547); Titanium alternative; Executive Desk, desktop first, no mandatory narrative choices. Preserve approved 15 combinable personality archetypes as design candidates, 13x8 DNA catalogue, 8 relational dimensions; none activated or calibrated here. Native UI integration is subsequent 0.4.1.
+- Test independent expected legacy mapping, all 256 combinations, IDs, scopes, topology, read-only behavior, actual save bytes/reload and release/replacement. Preserve previous tests, no release before required FAST and post-merge validation.

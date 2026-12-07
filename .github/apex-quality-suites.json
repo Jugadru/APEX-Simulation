@@ -879,6 +879,22 @@
       "checks": []
     },
     {
+      "id": "staff_organization_positions_04",
+      "paths": [
+        "scripts/core/staff_organization_positions.gd",
+        "scripts/core/staff_*.gd",
+        "scripts/garage.gd",
+        "tests/staff_organization_positions_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "staff_organization_positions_test.gd",
+          "marker": "STAFF_ORGANIZATION_POSITIONS_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "factory_slot_reservations_0924",
       "paths": [
         "scripts/core/workshop_0656.gd",
