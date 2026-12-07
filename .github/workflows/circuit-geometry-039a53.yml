@@ -1,0 +1,204 @@
+name: APEX - Independent circuit geometry research
+on:
+  pull_request:
+    paths:
+      - 'scripts/experimental/**'
+      - 'tests/**'
+      - 'data/research/**'
+      - 'tools/**'
+      - '.github/workflows/circuit-geometry-039a53.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: '4.7.2'
+          use-dotnet: false
+          include-templates: false
+      - name: Preflight Stage39 circuit scripts (Godot parser)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p metric-research-logs
+          for script in scripts/experimental/race_metric_circuit_039.gd tests/metric_circuit_039_test.gd scripts/experimental/race_asset_calibration_039.gd tests/asset_calibration_039_test.gd scripts/experimental/race_integrated_traffic_039.gd tests/integrated_traffic_039_test.gd scripts/experimental/race_circuit_migration_039.gd tests/circuit_migration_039_test.gd scripts/experimental/race_historical_recovery_039.gd tests/historical_recovery_039_test.gd scripts/experimental/race_station_registration_039.gd tests/station_registration_039_test.gd scripts/experimental/race_circuit_topology_039.gd tests/circuit_topology_039_test.gd scripts/experimental/race_lateral_calibration_039.gd tests/lateral_calibration_039_test.gd; do
+            godot --headless --path . --check-only --script "res://$script" 2>&1 | tee -a metric-research-logs/circuit-parse.log
+          done
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:)' metric-research-logs/circuit-parse.log
+      - name: Retrieve pinned research inputs without bundling source data
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, urllib.request
+          manifest = json.loads(pathlib.Path("data/research/metric_source_manifest.json").read_text())
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "apex-metric-source"
+          root.mkdir(exist_ok=True)
+          for row in manifest["tracks"]:
+              url = "https://raw.githubusercontent.com/TUMFTM/racetrack-database/" + manifest["commit"] + "/tracks/" + row["file"]
+              with urllib.request.urlopen(url, timeout=30) as response:
+                  data = response.read(200000)
+              digest = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+              assert digest == row["blob_sha"], row["code"] + " blob mismatch"
+              (root / row["file"]).write_bytes(data)
+              print("METRIC_PINNED_INPUT", row["code"], digest)
+          audit = manifest["geojson_identity_audit"]
+          for row in audit["references"]:
+              url = "https://raw.githubusercontent.com/bacinger/f1-circuits/" + audit["commit"] + "/circuits/" + row["file"]
+              with urllib.request.urlopen(url, timeout=30) as response:
+                  data = response.read(200000)
+              digest = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+              assert digest == row["blob_sha"], row["id"] + " blob mismatch"
+              (root / row["file"]).write_bytes(data)
+              print("METRIC_PINNED_GEOJSON", row["id"], digest)
+          historical = manifest["historical_outline_reference"]
+          for row in historical["tracks"]:
+              for kind, suffix in (("race", ".race.yml"), ("svg", ".svg")):
+                  url = "https://raw.githubusercontent.com/f1db/f1db/" + historical["commit"] + "/" + row[kind + "_path"]
+                  with urllib.request.urlopen(url, timeout=30) as response:
+                      data = response.read(200000)
+                  digest = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+                  assert digest == row[kind + "_sha"], row["code"] + " historical blob mismatch"
+                  (root / (row["code"] + suffix)).write_bytes(data)
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write("APEX_METRIC_SOURCE_DIR=" + str(root) + "\n")
+          PY
+      - name: Extract historical SVG references (research only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/apex-outline-venv"
+          "$RUNNER_TEMP/apex-outline-venv/bin/pip" install 'svgpathtools==1.6.1'
+          "$RUNNER_TEMP/apex-outline-venv/bin/python" tools/research_historical_outlines.py --directory "$APEX_METRIC_SOURCE_DIR" --manifest data/research/metric_source_manifest.json --season data/season_2012.json
+      - name: Cross-check pinned archived raceways against historical outline shapes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/audit_cross_source_039a4.py --manifest data/research/cross_source_candidates_039a4.json --queries data/research/osm_historical_queries_039a.json --prior data/research/metric_recovery_candidates_039a.json --outlines "$APEX_METRIC_SOURCE_DIR/historical_outlines.json" --output metric-research-logs/cross-source-039a4.json | tee metric-research-logs/cross-source-039a4.log
+          grep -Fx METRIC_CROSS_SOURCE_039A4_AUDIT_PASS metric-research-logs/cross-source-039a4.log
+      - name: Audit periodic station and timing-origin hypotheses
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh station_registration_039_test.gd 2>&1 | tee metric-research-logs/station-registration.log
+          grep -Fx METRIC_STATION_REGISTRATION_PASS metric-research-logs/station-registration.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|STATION_REGISTRATION_FAIL)' metric-research-logs/station-registration.log
+      - name: Audit source chord topology and synthetic vertical intervals
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh circuit_topology_039_test.gd 2>&1 | tee metric-research-logs/circuit-topology.log
+          grep -Fx METRIC_CIRCUIT_TOPOLOGY_PASS metric-research-logs/circuit-topology.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|CIRCUIT_TOPOLOGY_FAIL)' metric-research-logs/circuit-topology.log
+      - name: Audit synthetic lateral scale intervals on pinned source widths
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh lateral_calibration_039_test.gd 2>&1 | tee metric-research-logs/lateral-calibration.log
+          grep -Fx METRIC_LATERAL_CALIBRATION_PASS metric-research-logs/lateral-calibration.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|LATERAL_CALIBRATION_FAIL)' metric-research-logs/lateral-calibration.log
+      - name: Measure actual procedural presentation footprint
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh car_model_smoke_test.gd 2>&1 | tee metric-research-logs/footprint.log
+          grep -Fq 'APEX CAR MODEL TEST OK' metric-research-logs/footprint.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|Assertion failed)' metric-research-logs/footprint.log
+      - name: Certify continuous unequal vehicle footprints (laboratory only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh continuous_footprint_039_test.gd 2>&1 | tee metric-research-logs/continuous-footprint.log
+          grep -Fx METRIC_CONTINUOUS_FOOTPRINT_PASS metric-research-logs/continuous-footprint.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|CONTINUOUS_FOOTPRINT_FAIL)' metric-research-logs/continuous-footprint.log
+      - name: Certify curved unequal vehicle footprints (laboratory only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh curved_footprint_039_test.gd 2>&1 | tee metric-research-logs/curved-footprint.log
+          grep -Fx METRIC_CURVED_FOOTPRINT_PASS metric-research-logs/curved-footprint.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|CURVED_FOOTPRINT_FAIL)' metric-research-logs/curved-footprint.log
+      - name: Audit complete timed unequal laboratory roster
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh timed_footprint_039_test.gd 2>&1 | tee metric-research-logs/timed-footprint.log
+          grep -Fx METRIC_TIMED_FOOTPRINT_PASS metric-research-logs/timed-footprint.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|TIMED_FOOTPRINT_FAIL)' metric-research-logs/timed-footprint.log
+      - name: Audit physical trajectory and heading contract (laboratory only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh physical_trajectory_039_test.gd 2>&1 | tee metric-research-logs/physical-trajectory.log
+          grep -Fx METRIC_PHYSICAL_TRAJECTORY_PASS metric-research-logs/physical-trajectory.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|PHYSICAL_TRAJECTORY_FAIL)' metric-research-logs/physical-trajectory.log
+      - name: Audit pinned metric source corridor footprints (laboratory only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh metric_circuit_039_test.gd 2>&1 | tee metric-research-logs/metric-circuit.log
+          grep -Fx METRIC_CIRCUIT_PASS metric-research-logs/metric-circuit.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|METRIC_CIRCUIT_FAIL)' metric-research-logs/metric-circuit.log
+      - name: Audit procedural asset envelope and scale hypotheses
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh asset_calibration_039_test.gd 2>&1 | tee metric-research-logs/asset-calibration.log
+          grep -Fx METRIC_ASSET_CALIBRATION_PASS metric-research-logs/asset-calibration.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|ASSET_CALIBRATION_FAIL)' metric-research-logs/asset-calibration.log
+      - name: Audit integrated laboratory traffic on pinned source chords
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh integrated_traffic_039_test.gd 2>&1 | tee metric-research-logs/integrated-traffic.log
+          grep -Fx METRIC_INTEGRATED_TRAFFIC_PASS metric-research-logs/integrated-traffic.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|INTEGRATED_TRAFFIC_FAIL)' metric-research-logs/integrated-traffic.log
+      - name: Audit isolated Brazil circuit identity migration candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh circuit_migration_039_test.gd 2>&1 | tee metric-research-logs/circuit-migration.log
+          grep -Fx METRIC_CIRCUIT_MIGRATION_PASS metric-research-logs/circuit-migration.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|CIRCUIT_MIGRATION_FAIL)' metric-research-logs/circuit-migration.log
+      - name: Audit historical shadow candidates for missing metric sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/apex_ci_isolated_test.sh historical_recovery_039_test.gd 2>&1 | tee metric-research-logs/historical-recovery.log
+          grep -Fx METRIC_HISTORICAL_RECOVERY_PASS metric-research-logs/historical-recovery.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|HISTORICAL_RECOVERY_FAIL)' metric-research-logs/historical-recovery.log
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: circuit-geometry-isolated-research
+          path: metric-research-logs/
+  metric-source-discovery-039a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Screen pinned historical geographic candidates without admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p recovery-039a
+          python3 tools/audit_metric_recovery_039a.py --candidates data/research/metric_recovery_candidates_039a.json --canonical data/research/metric_source_manifest.json --output recovery-039a/report.json | tee recovery-039a/report.log
+          grep -Fx 'METRIC_RECOVERY_039A_AUDIT_PASS (screening only; no admission)' recovery-039a/report.log
+      - name: Discover historical raceway components through supported services
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/audit_osm_recovery_039a2.py --queries data/research/osm_historical_queries_039a.json --candidates data/research/metric_recovery_candidates_039a.json --output recovery-039a/osm-report.json | tee recovery-039a/osm-report.log
+          grep -Fx METRIC_OSM_RECOVERY_039A2_AUDIT_PASS recovery-039a/osm-report.log
+          grep -Fx METRIC_HISTORICAL_RECONSTRUCTION_039A3_AUDIT_PASS recovery-039a/osm-report.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: metric-source-discovery-039a
+          path: recovery-039a/
