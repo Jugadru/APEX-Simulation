@@ -4,6 +4,8 @@ const Knowledge = preload("res://scripts/core/race_setup_track_knowledge_066914.
 const TrackDynamics = preload("res://scripts/core/race_track_dynamics.gd")
 const Race = preload("res://scripts/race_engine.gd")
 const Replay = preload("res://scripts/core/race_replay_0660.gd")
+const Stint = preload("res://scripts/core/race_stint_optimizer.gd")
+const Perf = preload("res://scripts/debug/apex_perf_trace_0657.gd")
 var checks: int = 0
 var failures: Array[String] = []
 
@@ -107,6 +109,29 @@ func _run() -> void:
 		"note":"Headless local CPU microbenchmark only; no guarantee of measured FPS improvement."}))
 
 	var race = Race.new(season.teams,"Ferrari",6615,{},gbr,{})
+	# Isolated exact-input cold/warm probe; no sporting change or timing threshold.
+	var plan_car: Dictionary = race.player_cars()[0]
+	var nominated: Array = race.available_pit_compounds()
+	var plan_input: PackedByteArray = var_to_bytes([plan_car,nominated,race.tyre_specs])
+	Stint._shared_tail_memos.clear()
+	Stint._shared_tail_order.clear()
+	var off_plan: Dictionary = Stint.optimize(plan_car,race.lap_count,nominated,race.tyre_specs,race.pit_loss)
+	Stint._shared_tail_memos.clear()
+	Stint._shared_tail_order.clear()
+	Perf.reset()
+	Perf.set_enabled(true)
+	var cold_plan: Dictionary = Stint.optimize(plan_car,race.lap_count,nominated,race.tyre_specs,race.pit_loss)
+	var cold: Dictionary = Perf.counters.duplicate()
+	Perf.reset()
+	var warm_plan: Dictionary = Stint.optimize(plan_car,race.lap_count,nominated,race.tyre_specs,race.pit_loss)
+	var warm: Dictionary = Perf.counters.duplicate()
+	var scopes_present: bool = Perf.sections.has(&"strategy.stint_search") and Perf.sections.has(&"strategy.stint_optimizer")
+	Perf.set_enabled(false)
+	Perf.reset()
+	check(bool(off_plan.get("valid",false)) and var_to_bytes(off_plan)==var_to_bytes(cold_plan) and var_to_bytes(cold_plan)==var_to_bytes(warm_plan),"stint profiler off/cold/warm exact plan")
+	check(int(cold.get(&"strategy.memo_miss",0))==1 and int(cold.get(&"strategy.memo_new_states",0))>0 and int(warm.get(&"strategy.memo_hit",0))==1 and int(warm.get(&"strategy.memo_new_states",-1))==0 and scopes_present,"stint exact cache diagnostic counters")
+	check(plan_input==var_to_bytes([plan_car,nominated,race.tyre_specs]),"stint diagnostics preserve inputs")
+	print("STRATEGY_COST_ATTRIBUTION_047_OBSERVED ",JSON.stringify({"cold":cold,"warm":warm}))
 	check(race.cars.size() == 24, "real grid of 24 drivers")
 	var car: Dictionary = race.player_cars()[0]
 	var car_id: int = int(car.get("id",-1))
