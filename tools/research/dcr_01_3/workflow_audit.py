@@ -12,7 +12,7 @@ from yaml.nodes import MappingNode, SequenceNode, ScalarNode
 
 MAX_BYTES = 2 * 1024 * 1024
 PIN = re.compile(r"[^@]+@[0-9a-fA-F]{40}\Z")
-HERE = re.compile(r"^\s*(?:[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./:-]+[ \t]+)*(?:python(?:3(?:\.\d+)?)?|\S*/python(?:3(?:\.\d+)?)?)\s+-\s+<<(-?)[ \t]*(['\"])([A-Za-z_][A-Za-z0-9_]*)\2[ \t]*$")
+HERE = re.compile(r"^\s*(?:[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./:-]+[ \t]+)*(?:[A-Za-z_][A-Za-z0-9_]*=\$\()?(?:python(?:3(?:\.\d+)?)?|\S*/python(?:3(?:\.\d+)?)?)\s+-\s+<<(-?)[ \t]*(['\"])([A-Za-z_][A-Za-z0-9_]*)\2(?:[ \t]+\|[ \t]+tee[ \t]+[A-Za-z0-9_./-]+)?[ \t]*$")
 TAINT = re.compile(r"\$\{\{[^}]*github\.(?:event\.(?:issue|pull_request|comment|review|head_commit|discussion)|head_ref|event\.inputs)[^}]*\}\}")
 
 
