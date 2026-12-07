@@ -1,0 +1,42 @@
+name: DCR 01.3.1 isolated linter experiment
+on:
+  push:
+    branches: [research/dcr-01-3-1-independent-linters]
+    paths:
+      - '.github/workflows/dcr-01-3-1-linters.yml'
+      - 'tools/research/dcr_01_3/**'
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+      - name: Prepare isolated analysis runtime
+        run: |
+          python -m pip install --only-binary=:all: --disable-pip-version-check 'PyYAML==6.0.3'
+          python -m pip check
+          python -c 'import sys,yaml; print(sys.version,yaml.__version__)'
+      - name: Preserve regression suites
+        run: |
+          mkdir -p dcr-evidence
+          set -o pipefail
+          python -m unittest discover -s tools/research/dcr_01_3 -v 2>&1 | tee dcr-evidence/detector-tests.log
+          python -m unittest discover -s tools/tests -p test_apex_preflight.py -v 2>&1 | tee dcr-evidence/preflight-tests.log
+          python -m unittest discover -s tools/tests -p test_apex_ci_tiers.py -v 2>&1 | tee dcr-evidence/ci-tiers-tests.log
+      - name: Compare independent tools and public exact snapshots
+        run: python tools/research/dcr_01_3/independent_validation.py
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dcr-01-3-1-public-evidence
+          path: dcr-evidence/
+          retention-days: 7
+          if-no-files-found: warn
