@@ -12,7 +12,7 @@
   "artifact_expires_utc": "2026-12-09T20:33:03Z",
   "artifact_sha256": "a3ae461426d1c5839464d7acffd83f65ea2b2335d066dc18afbf01dfa5055675",
   "mosaic_sha256_reported": "1dbbeadf9dc7f0f7e0fcfe7008d10d1507675366502bbf56eb6c7b5bb2b71b31",
-  "evidence_basis": "GitHub Actions job logs and artifact API; raw bytes not independently rehashed in this session",
+  "evidence_basis": "GitHub Actions job logs and artifact API plus independent Python zip CRC, SHA-256 and Rasterio read in current session",
   "crs": "EPSG:25830",
   "bounds_m": [
     728064,
@@ -52,5 +52,38 @@
   "redistribution_authorized": false,
   "metric_reference_added": false,
   "sporting_ready": false,
-  "motion_authorized": false
+  "motion_authorized": false,
+  "local_artifact_verification": {
+    "zip_crc": "PASS",
+    "zip_size_bytes": 99604614,
+    "zip_sha256": "a3ae461426d1c5839464d7acffd83f65ea2b2335d066dc18afbf01dfa5055675",
+    "mosaic_sha256": "1dbbeadf9dc7f0f7e0fcfe7008d10d1507675366502bbf56eb6c7b5bb2b71b31",
+    "mosaic_size_bytes": 100168024,
+    "report_sha256": "9d57957e22699a88636abae9edc135ff09b68cdddc49e41f18d3c1b22ae7c365",
+    "notice_sha256": "d15bbfacaa4c3dc90df7ec8659cefd39e0b70de8236f069281eafd137c136ddc",
+    "rasterio_read": "PASS",
+    "crs": "EPSG:25830",
+    "dimensions_px": [
+      8192,
+      6144
+    ],
+    "bands": [
+      "red",
+      "green",
+      "blue",
+      "alpha"
+    ],
+    "dtype": "uint8",
+    "affine": [
+      0.5,
+      0,
+      728064,
+      0,
+      -0.5,
+      4372480
+    ],
+    "alpha_zero": 0,
+    "alpha_nonopaque": 0,
+    "scope": "Integrity and georeferencing only; no historical race-boundary, capture date, original native pixel, or accuracy certification."
+  }
 }
