@@ -1,5 +1,9 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Unreleased — Staff Architecture Bridge 0.3 Professional Identity (candidate)
+
+- Identidade persistente de instâncias legadas, registro no Garage existente, projeção somente leitura e retenção após rescisão/expiração. Sem novos efeitos, transferências ou avaliação histórica. [Contrato](docs/APEX_STAFF_IDENTITY_03.md).
+
 ## v0.7.4 — desenvolvimento experimental (não publicada)
 
 - 048 Side-by-Side Dynamics integrada pela PR #207 (`9869ca5`), FAST pós-merge 46273343071 PASS; 047 continua oficial. 049 Switchback permanece na PR #208, pendente de homologação. [Contrato](docs/APEX_074_SIDE_BY_SIDE.md).
