@@ -39,7 +39,7 @@ jobs:
           retention-days: 14
 
   browser-acquisition:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -52,9 +52,26 @@ jobs:
         run: |
           python -m pip install --only-binary=:all: 'numpy==2.2.6' 'rasterio==1.4.3' 'shapely==2.1.1' 'pyproj==3.7.2' 'playwright==1.56.0'
           python -m pip check
-          python -m playwright install --with-deps chromium
       - name: Validate raster receipt contracts before navigation
         run: python tools/research_valencia_browser_039a543.py --self-test-only --output research-039a543/self-tests.json
+      - name: Install Chromium on supported runner
+        run: python -m playwright install --with-deps chromium
+      - name: Verify actual headless Chromium runtime offline
+        run: |
+          python - <<'PY'
+          import json, platform
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              with p.chromium.launch(headless=True) as browser:
+                  page = browser.new_page()
+                  page.set_content('<html><title>APEX offline browser probe</title><body>42</body></html>')
+                  assert page.title() == 'APEX offline browser probe'
+                  assert page.locator('body').inner_text() == '42'
+                  report = {'platform': platform.platform(), 'chromium': browser.version, 'offline_dom_probe': 'PASS'}
+                  Path('research-039a543/runtime.json').write_text(json.dumps(report, indent=2))
+                  print('APEX_039A543_BROWSER_RUNTIME_PASS', json.dumps(report))
+          PY
       - name: Test public ICV map selection and separate CNIG search
         timeout-minutes: 6
         run: python tools/research_valencia_browser_039a543.py --output research-039a543/browser-report.json
