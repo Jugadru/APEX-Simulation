@@ -1,0 +1,412 @@
+{
+  "source_commit": "0bdb2198b4c531bc163eec0f853ad4da475a79ee",
+  "run": 48149517309,
+  "job": 147772534343,
+  "artifact": 16210584815,
+  "artifact_sha256": "6095f8d7531d7fe1f9185e76f972629cc96e42958d1538c3a666869d643e1954",
+  "artifact_crc_verified": true,
+  "report_sha256": "19ba17f81ff2acbb2ca2717e6ce2bfc5c995615e504fe18c4f6b93e75d35e535",
+  "self_tests_sha256": "f4ca6e1f8125fe1d6acb468eccf10275690019b22e277cdfbbee0e0a2e88b87b",
+  "report": {
+    "checkpoint": "39A.5.4.municipal",
+    "self_tests": [
+      "municipal_candidate_not_checkpoint",
+      "municipal_wrong_crs",
+      "municipal_truncation",
+      "municipal_duplicate_identity"
+    ],
+    "sporting_ready": false,
+    "motion_authorized": false,
+    "acquisition_status": "BLOCKED",
+    "catalog": "https://opendata.vlci.valencia.es/es/dataset/xarxa-topografica-municipal-red-topografica-municipal",
+    "catalog_license": "CC BY 4.0 (catalog declaration)",
+    "service_metadata": {
+      "url": "https://geoportal.valencia.es/server/rest/services/OPENDATA/UrbanismoEInfraestructuras/MapServer/0?f=json",
+      "http": 200,
+      "bytes": 5119,
+      "sha256": "3aaafb5a10f228c25ebbf5dd8b238ee3dee919488478c038e74cb750e79d04fd",
+      "fields": [
+        {
+          "name": "objectid",
+          "type": "esriFieldTypeOID",
+          "alias": "OBJECTID"
+        },
+        {
+          "name": "z_etrs89",
+          "type": "esriFieldTypeDouble",
+          "alias": "Z_ETRS89"
+        },
+        {
+          "name": "n_standard",
+          "type": "esriFieldTypeDouble",
+          "alias": "N_Standard"
+        },
+        {
+          "name": "e_standard",
+          "type": "esriFieldTypeDouble",
+          "alias": "E_Standard"
+        },
+        {
+          "name": "hz_standar",
+          "type": "esriFieldTypeDouble",
+          "alias": "Hz_Standar"
+        },
+        {
+          "name": "desviacia",
+          "type": "esriFieldTypeDouble",
+          "alias": "Desviacia"
+        },
+        {
+          "name": "fecha_obs",
+          "type": "esriFieldTypeDate",
+          "alias": "Fecha_obs"
+        },
+        {
+          "name": "punto",
+          "type": "esriFieldTypeString",
+          "alias": "PUNTO"
+        },
+        {
+          "name": "tm",
+          "type": "esriFieldTypeString",
+          "alias": "TM"
+        },
+        {
+          "name": "tiposenal",
+          "type": "esriFieldTypeString",
+          "alias": "TIPOSENAL"
+        },
+        {
+          "name": "situacion",
+          "type": "esriFieldTypeString",
+          "alias": "SITUACION"
+        },
+        {
+          "name": "categoria",
+          "type": "esriFieldTypeString",
+          "alias": "CATEGORIA"
+        },
+        {
+          "name": "shape",
+          "type": "esriFieldTypeGeometry",
+          "alias": "SHAPE"
+        }
+      ]
+    },
+    "query": {
+      "url": "https://geoportal.valencia.es/server/rest/services/OPENDATA/UrbanismoEInfraestructuras/MapServer/0/query?where=1%3D1&geometry=728064%2C4369408%2C732160%2C4372480&geometryType=esriGeometryEnvelope&inSR=25830&outSR=25830&spatialRel=esriSpatialRelIntersects&outFields=objectid%2Cpunto%2Cz_etrs89%2Cn_standard%2Ce_standard%2Chz_standar%2Cdesviacia%2Cfecha_obs%2Ctiposenal%2Csituacion%2Ccategoria&returnGeometry=true&f=json",
+      "http": 200,
+      "bytes": 5050,
+      "sha256": "da28fb04fe785cb442d866c3af71cfc1d187f98b43a373ac88343065580b0293"
+    },
+    "municipal_candidates": [
+      {
+        "objectid": 66,
+        "xy_epsg25830": [
+          730198.9270000001,
+          4372339.165999999
+        ],
+        "attributes": {
+          "objectid": 66,
+          "punto": "228",
+          "z_etrs89": 3.018,
+          "n_standard": 0.001,
+          "e_standard": 0.001,
+          "hz_standar": 0.001,
+          "desviacia": 0.002,
+          "fecha_obs": 1644883200000,
+          "tiposenal": "Clavo de bronce y placa informativa",
+          "situacion": "Vertice perteneciente a la Red Geodesica de Cuarto Orden de la Comunidad Valenciana. En Paseo Maritimo, en muro separador entre paseo y arena, a la altura del numero 49 de calle Jose Ballester Gozalvo.",
+          "categoria": "Red 4o orden"
+        },
+        "observation_date_utc": "2022-02-15T00:00:00+00:00",
+        "observed_before_gp": false,
+        "published_precision_indicators": {
+          "n_standard": 0.001,
+          "e_standard": 0.001,
+          "hz_standar": 0.001,
+          "desviacia": 0.002
+        },
+        "units_and_survey_method_verified": false,
+        "physical_identity_in_2012_verified": false,
+        "historical_image_correspondence_verified": false,
+        "independent_of_pnoa_adjustment_verified": false,
+        "usable_as_checkpoint": false
+      },
+      {
+        "objectid": 74,
+        "xy_epsg25830": [
+          729193.0089999996,
+          4371701.267000001
+        ],
+        "attributes": {
+          "objectid": 74,
+          "punto": "233",
+          "z_etrs89": 2.631,
+          "n_standard": 0.001,
+          "e_standard": 0.001,
+          "hz_standar": 0.002,
+          "desviacia": 0,
+          "fecha_obs": 1629763200000,
+          "tiposenal": "Clavo de bronce\r\n",
+          "situacion": "En calle Serreria, a la altura de la interseccion con calle Mariano Cuber - acera junto a sentido circulacitn de avenida del Puerto a Estacion del Cabanyal -, junto a Gasolinera y junto a bordillo de zona verde.",
+          "categoria": "Red 4o orden"
+        },
+        "observation_date_utc": "2021-08-24T00:00:00+00:00",
+        "observed_before_gp": false,
+        "published_precision_indicators": {
+          "n_standard": 0.001,
+          "e_standard": 0.001,
+          "hz_standar": 0.002,
+          "desviacia": 0
+        },
+        "units_and_survey_method_verified": false,
+        "physical_identity_in_2012_verified": false,
+        "historical_image_correspondence_verified": false,
+        "independent_of_pnoa_adjustment_verified": false,
+        "usable_as_checkpoint": false
+      },
+      {
+        "objectid": 75,
+        "xy_epsg25830": [
+          729698.9620000003,
+          4371562.307
+        ],
+        "attributes": {
+          "objectid": 75,
+          "punto": "301",
+          "z_etrs89": 1.448,
+          "n_standard": 0.001,
+          "e_standard": 0.001,
+          "hz_standar": 0.001,
+          "desviacia": 0,
+          "fecha_obs": 1637798400000,
+          "tiposenal": " ",
+          "situacion": "-",
+          "categoria": "Red 4o orden"
+        },
+        "observation_date_utc": "2021-11-25T00:00:00+00:00",
+        "observed_before_gp": false,
+        "published_precision_indicators": {
+          "n_standard": 0.001,
+          "e_standard": 0.001,
+          "hz_standar": 0.001,
+          "desviacia": 0
+        },
+        "units_and_survey_method_verified": false,
+        "physical_identity_in_2012_verified": false,
+        "historical_image_correspondence_verified": false,
+        "independent_of_pnoa_adjustment_verified": false,
+        "usable_as_checkpoint": false
+      },
+      {
+        "objectid": 76,
+        "xy_epsg25830": [
+          729611.2539999997,
+          4371459.361
+        ],
+        "attributes": {
+          "objectid": 76,
+          "punto": "303",
+          "z_etrs89": 1.831,
+          "n_standard": 0.001,
+          "e_standard": 0.001,
+          "hz_standar": 0.001,
+          "desviacia": 0,
+          "fecha_obs": 1637798400000,
+          "tiposenal": "Placa metalica (amarilla) con agujero central\r\n",
+          "situacion": "En calle Dr. J.J. Domine, en carril interior de circulacion, en borde de acera en lado hacia el puerto, a la altura de los numeros 14 a 15 de dicha calle.",
+          "categoria": "Red 4o orden"
+        },
+        "observation_date_utc": "2021-11-25T00:00:00+00:00",
+        "observed_before_gp": false,
+        "published_precision_indicators": {
+          "n_standard": 0.001,
+          "e_standard": 0.001,
+          "hz_standar": 0.001,
+          "desviacia": 0
+        },
+        "units_and_survey_method_verified": false,
+        "physical_identity_in_2012_verified": false,
+        "historical_image_correspondence_verified": false,
+        "independent_of_pnoa_adjustment_verified": false,
+        "usable_as_checkpoint": false
+      },
+      {
+        "objectid": 77,
+        "xy_epsg25830": [
+          728874.1869999999,
+          4371283.317
+        ],
+        "attributes": {
+          "objectid": 77,
+          "punto": "304",
+          "z_etrs89": 3.54,
+          "n_standard": 0.002,
+          "e_standard": 0.001,
+          "hz_standar": 0.003,
+          "desviacia": 0,
+          "fecha_obs": 1641168000000,
+          "tiposenal": "Clavo de bronce\r\n",
+          "situacion": "En zona ajardinada en la interseccion de calle Menorca con calle Ibiza, junto a pipican  y fuente ornamental.",
+          "categoria": "Red 4o orden"
+        },
+        "observation_date_utc": "2022-01-03T00:00:00+00:00",
+        "observed_before_gp": false,
+        "published_precision_indicators": {
+          "n_standard": 0.002,
+          "e_standard": 0.001,
+          "hz_standar": 0.003,
+          "desviacia": 0
+        },
+        "units_and_survey_method_verified": false,
+        "physical_identity_in_2012_verified": false,
+        "historical_image_correspondence_verified": false,
+        "independent_of_pnoa_adjustment_verified": false,
+        "usable_as_checkpoint": false
+      },
+      {
+        "objectid": 79,
+        "xy_epsg25830": [
+          728667.2029999997,
+          4371131.661
+        ],
+        "attributes": {
+          "objectid": 79,
+          "punto": "307",
+          "z_etrs89": 3.93,
+          "n_standard": 0.002,
+          "e_standard": 0.001,
+          "hz_standar": 0.002,
+          "desviacia": 0,
+          "fecha_obs": 1641168000000,
+          "tiposenal": "Clavo de bronce",
+          "situacion": "Esquina calle Baleares y calle Menorca, junto esquina sur del colegio CEIP El Grao",
+          "categoria": "Red 4o orden"
+        },
+        "observation_date_utc": "2022-01-03T00:00:00+00:00",
+        "observed_before_gp": false,
+        "published_precision_indicators": {
+          "n_standard": 0.002,
+          "e_standard": 0.001,
+          "hz_standar": 0.002,
+          "desviacia": 0
+        },
+        "units_and_survey_method_verified": false,
+        "physical_identity_in_2012_verified": false,
+        "historical_image_correspondence_verified": false,
+        "independent_of_pnoa_adjustment_verified": false,
+        "usable_as_checkpoint": false
+      },
+      {
+        "objectid": 80,
+        "xy_epsg25830": [
+          729465.1380000003,
+          4371205.634
+        ],
+        "attributes": {
+          "objectid": 80,
+          "punto": "308",
+          "z_etrs89": 2.189,
+          "n_standard": 0.001,
+          "e_standard": 0.001,
+          "hz_standar": 0.001,
+          "desviacia": 0,
+          "fecha_obs": 1637798400000,
+          "tiposenal": "Clavo",
+          "situacion": "En Avenida Ingeniero Manuel Soto con Avenida del Puerto, en medianera separadora entre sentidos de circulacion en lado sur de rotonda.",
+          "categoria": "Red 4o orden"
+        },
+        "observation_date_utc": "2021-11-25T00:00:00+00:00",
+        "observed_before_gp": false,
+        "published_precision_indicators": {
+          "n_standard": 0.001,
+          "e_standard": 0.001,
+          "hz_standar": 0.001,
+          "desviacia": 0
+        },
+        "units_and_survey_method_verified": false,
+        "physical_identity_in_2012_verified": false,
+        "historical_image_correspondence_verified": false,
+        "independent_of_pnoa_adjustment_verified": false,
+        "usable_as_checkpoint": false
+      },
+      {
+        "objectid": 81,
+        "xy_epsg25830": [
+          728234.7019999996,
+          4370686.4690000005
+        ],
+        "attributes": {
+          "objectid": 81,
+          "punto": "311",
+          "z_etrs89": 5.092,
+          "n_standard": 0.002,
+          "e_standard": 0.001,
+          "hz_standar": 0.002,
+          "desviacia": 0,
+          "fecha_obs": 1641168000000,
+          "tiposenal": "Clavo de bronce\r\n",
+          "situacion": "En Paseo de Alameda, en lado sur de rotonda existente frente a Centro Comercial, junto al antiguo cauce del rio Turia.",
+          "categoria": "Red 4o orden"
+        },
+        "observation_date_utc": "2022-01-03T00:00:00+00:00",
+        "observed_before_gp": false,
+        "published_precision_indicators": {
+          "n_standard": 0.002,
+          "e_standard": 0.001,
+          "hz_standar": 0.002,
+          "desviacia": 0
+        },
+        "units_and_survey_method_verified": false,
+        "physical_identity_in_2012_verified": false,
+        "historical_image_correspondence_verified": false,
+        "independent_of_pnoa_adjustment_verified": false,
+        "usable_as_checkpoint": false
+      },
+      {
+        "objectid": 83,
+        "xy_epsg25830": [
+          729558.5020000003,
+          4370401.119999999
+        ],
+        "attributes": {
+          "objectid": 83,
+          "punto": "316",
+          "z_etrs89": 3.581,
+          "n_standard": 0.001,
+          "e_standard": 0.001,
+          "hz_standar": 0.002,
+          "desviacia": 0,
+          "fecha_obs": 1641168000000,
+          "tiposenal": "Clavo de bronce\r\n",
+          "situacion": "En Puente de Astilleros, en interseccion entre calle Puente de Astilleros y calle Parque de Nazaret, en parte superior de las escaleras.",
+          "categoria": "Red 4o orden"
+        },
+        "observation_date_utc": "2022-01-03T00:00:00+00:00",
+        "observed_before_gp": false,
+        "published_precision_indicators": {
+          "n_standard": 0.001,
+          "e_standard": 0.001,
+          "hz_standar": 0.002,
+          "desviacia": 0
+        },
+        "units_and_survey_method_verified": false,
+        "physical_identity_in_2012_verified": false,
+        "historical_image_correspondence_verified": false,
+        "independent_of_pnoa_adjustment_verified": false,
+        "usable_as_checkpoint": false
+      }
+    ],
+    "counts": {
+      "inside_aoi": 9,
+      "observed_before_gp": 0,
+      "eligible_independent_checkpoints": 0
+    },
+    "absolute_accuracy": {
+      "rmse_x_m": null,
+      "rmse_y_m": null,
+      "status": "BLOCKED"
+    }
+  }
+}
