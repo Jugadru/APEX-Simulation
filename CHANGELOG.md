@@ -4,6 +4,10 @@
 
 - 048 Side-by-Side Dynamics integrada pela PR #207 (`9869ca5`), FAST pós-merge 46273343071 PASS; 047 continua oficial. 049 Switchback permanece na PR #208, pendente de homologação. [Contrato](docs/APEX_074_SIDE_BY_SIDE.md).
 
+## Unreleased — Racecraft 39R.6 (isolated research)
+
+- Causal receding-window longitudinal comparison against fixed-origin continuations, matched 0.4/1s horizons, explicit C2 seam errors, current weather and forecast diagnostics; derived per-sample cache. Native isolated core PASS; integrated CI pending. [Contract and evidence](docs/racecraft/039R6_RECEDING_HORIZON.md).
+
 ## Unreleased — Racecraft 39R.5 (isolated research)
 
 - Adaptive longitudinal progress candidates with analytic proxy kinematic bounds, explicit missing geometry and sampled rival-forecast uncertainty vetoes. Independent arithmetic oracle PASS; native integrated CI pending. [Contract and evidence](docs/racecraft/039R5_ADAPTIVE_TRAJECTORY.md).
