@@ -2,6 +2,37 @@
   "schema": 1,
   "suites": [
     {
+      "id": "racecraft_prediction_039r4",
+      "paths": [
+        "scripts/experimental/race_gap_prediction_039r4.gd",
+        "scripts/experimental/race_prediction_session_039r4.gd",
+        "scripts/experimental/race_utility_policy_039r3.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/gap_prediction_039r4_test.gd",
+        "tests/prediction_session_039r4_test.gd",
+        "tests/prediction_live_039r4_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "gap_prediction_039r4_test.gd",
+          "marker": "GAP_PREDICTION_039R4_PASS"
+        },
+        {
+          "script": "prediction_session_039r4_test.gd",
+          "marker": "PREDICTION_SESSION_039R4_PASS"
+        },
+        {
+          "script": "prediction_live_039r4_test.gd",
+          "marker": "PREDICTION_LIVE_039R4_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "racecraft_utility_039r3",
       "paths": [
         "scripts/experimental/race_utility_policy_039r3.gd",
