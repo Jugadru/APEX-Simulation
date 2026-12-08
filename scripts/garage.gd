@@ -4,6 +4,7 @@ const SAVE_PATH := "user://apex_garage_050.json"
 const StaffMarket = preload("res://scripts/core/staff_market_0648.gd")
 const StaffArchitecture = preload("res://scripts/core/staff_architecture_bridge.gd")
 const StaffIdentity = preload("res://scripts/core/staff_professional_identity.gd")
+const StaffOrganization = preload("res://scripts/core/staff_organization_positions.gd")
 const StaffContracts = preload("res://scripts/core/staff_contracts.gd")
 const SoulStaff = preload("res://scripts/core/staff_soul_0650.gd")
 const SaveMigration = preload("res://scripts/core/apex_save_migration_0650.gd")
@@ -246,6 +247,11 @@ func staff_organization_snapshot(team_name: String) -> Dictionary:
 func staff_identity_snapshot(team_name: String) -> Dictionary:
 	var raw: Variant = team_data.get(team_name, null)
 	return StaffIdentity.project(team_name, raw if raw is Dictionary else {})
+
+## Structural view for future Atlantic Midnight consumers. Never creates a team.
+func staff_positions_snapshot(team_name: String) -> Dictionary:
+	var raw: Variant = team_data.get(team_name, null)
+	return StaffOrganization.project(team_name, raw if raw is Dictionary else {})
 
 func _retain_staff_identity(team_name: String, state: Dictionary, before: Dictionary) -> void:
 	var proposal: Variant = StaffIdentity.retained_registry(team_name, before, state)
