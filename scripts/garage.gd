@@ -5,6 +5,7 @@ const StaffMarket = preload("res://scripts/core/staff_market_0648.gd")
 const StaffArchitecture = preload("res://scripts/core/staff_architecture_bridge.gd")
 const StaffIdentity = preload("res://scripts/core/staff_professional_identity.gd")
 const StaffOrganization = preload("res://scripts/core/staff_organization_positions.gd")
+const StaffHumanMarket = preload("res://scripts/core/staff_human_market_index.gd")
 const StaffContracts = preload("res://scripts/core/staff_contracts.gd")
 const SoulStaff = preload("res://scripts/core/staff_soul_0650.gd")
 const SaveMigration = preload("res://scripts/core/apex_save_migration_0650.gd")
@@ -252,6 +253,10 @@ func staff_identity_snapshot(team_name: String) -> Dictionary:
 func staff_positions_snapshot(team_name: String) -> Dictionary:
 	var raw: Variant = team_data.get(team_name, null)
 	return StaffOrganization.project(team_name, raw if raw is Dictionary else {})
+
+## Observed cross-team market; no team creation or hiring authority.
+func staff_human_market_snapshot() -> Dictionary:
+	return StaffHumanMarket.project(team_data)
 
 func _retain_staff_identity(team_name: String, state: Dictionary, before: Dictionary) -> void:
 	var proposal: Variant = StaffIdentity.retained_registry(team_name, before, state)
