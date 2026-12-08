@@ -98,6 +98,24 @@ func _run() -> void:
     check(game.garage.staff_hire_candidate(rival,"Engenheiro","eng_b",2,0).contains("Clara"),"rival hires same released professional")
     game._refresh_staff()
     check(org.details.text.contains(rival) and not org.details.text.contains("Sem contrato ativo"),"directory displays actual observed employer")
+    # 0.5.2: scouting is an evidence view, not a command or a talent score.
+    var scouting_state: Dictionary = game.garage.team_data.duplicate(true)
+    var scouting_files := files(game.garage.save_path)
+    select_filter(org,7)
+    check(org.listing.item_count==12,"scouting catalogue accessible")
+    var found := false
+    for i in range(org.listing.item_count):
+        if org.listing.get_item_metadata(i)["key"]=="catalog:eng_b":
+            org.listing.select(i)
+            org.listing.item_selected.emit(i)
+            found=true
+            break
+    check(found and org.heading.text.contains("Clara"),"scouting dossier")
+    check(org.details.text.contains(rival) and org.details.text.contains("Declaração do catálogo"),"observed employer and declared source")
+    check(org.details.text.contains("Não avaliados: desempenho, potencial, personalidade"),"explicit unknown talent")
+    game._refresh_staff()
+    check(org.selected_key=="catalog:eng_b","scouting selection retained")
+    check(game.garage.team_data==scouting_state and files(game.garage.save_path)==scouting_files,"scouting read-only")
     tabs.current_tab=1
     check(game.staff_market_buttons["eng_b"].disabled and game.staff_market_buttons["eng_b"].tooltip_text.contains("contrato ativo"),"market button blocks employed professional")
     var blocked_state: Dictionary = game.garage.team_data.duplicate(true)

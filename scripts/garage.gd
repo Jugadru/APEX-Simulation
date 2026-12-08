@@ -6,6 +6,7 @@ const StaffArchitecture = preload("res://scripts/core/staff_architecture_bridge.
 const StaffIdentity = preload("res://scripts/core/staff_professional_identity.gd")
 const StaffOrganization = preload("res://scripts/core/staff_organization_positions.gd")
 const StaffHumanMarket = preload("res://scripts/core/staff_human_market_index.gd")
+const StaffScouting = preload("res://scripts/core/staff_scouting_052.gd")
 const StaffContracts = preload("res://scripts/core/staff_contracts.gd")
 const SoulStaff = preload("res://scripts/core/staff_soul_0650.gd")
 const SaveMigration = preload("res://scripts/core/apex_save_migration_0650.gd")
@@ -257,6 +258,10 @@ func staff_positions_snapshot(team_name: String) -> Dictionary:
 ## Observed cross-team market; no team creation or hiring authority.
 func staff_human_market_snapshot() -> Dictionary:
 	return StaffHumanMarket.project(team_data)
+
+## Read-only scouting reports. Does not initialize teams or authorize contracts.
+func staff_scouting_snapshot() -> Dictionary:
+	return StaffScouting.project(team_data)
 
 func staff_hiring_plan(team_name: String, role: String, candidate_id: String) -> Dictionary:
 	var candidate := StaffMarket.candidate(role, candidate_id)
