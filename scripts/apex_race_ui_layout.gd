@@ -24,8 +24,8 @@ static func _layout_ui(host) -> void:
 		garage_card.position = Vector2((sz.x - garage_width) * 0.5, (sz.y - garage_height) * 0.5)
 		garage_card.size = Vector2(garage_width, garage_height)
 	if host.staff_root != null:
-		var staff_width: float = minf(1240.0, maxf(420.0, sz.x - 36.0))
-		var staff_height: float = minf(850.0, maxf(380.0, sz.y - 32.0))
+		var staff_width: float = minf(1720.0, maxf(420.0, sz.x - 72.0))
+		var staff_height: float = minf(970.0, maxf(380.0, sz.y - 64.0))
 		host.staff_card.position = Vector2((sz.x - staff_width)*0.5, (sz.y - staff_height)*0.5)
 		host.staff_card.size = Vector2(staff_width, staff_height)
 	if host.game_root == null:
