@@ -2,6 +2,42 @@
   "schema": 1,
   "suites": [
     {
+      "id": "racecraft_causal_estimation_e1",
+      "paths": [
+        "scripts/experimental/race_causal_estimator_e1.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "scripts/experimental/race_multi_agent_session_039r9.gd",
+        "scripts/experimental/race_safe_abort_session_039r8.gd",
+        "scripts/experimental/race_adaptive_defense_session_039r7.gd",
+        "scripts/experimental/race_receding_session_039r6.gd",
+        "scripts/experimental/race_trajectory_session_039r5.gd",
+        "scripts/experimental/race_prediction_session_039r4.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "tests/causal_estimator_e1_test.gd",
+        "tests/causal_seam_e1_test.gd",
+        "tests/causal_live_e1_test.gd",
+        "tools/research/compare_causal_estimators_e1.py"
+      ],
+      "fast_tests": [
+        {
+          "script": "causal_estimator_e1_test.gd",
+          "marker": "CAUSAL_ESTIMATOR_E1_PASS"
+        },
+        {
+          "script": "causal_seam_e1_test.gd",
+          "marker": "CAUSAL_SEAM_E1_PASS"
+        },
+        {
+          "script": "causal_live_e1_test.gd",
+          "marker": "CAUSAL_LIVE_E1_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "racecraft_multi_agent_039r9",
       "paths": [
         "scripts/experimental/race_interaction_graph_039r9.gd",
