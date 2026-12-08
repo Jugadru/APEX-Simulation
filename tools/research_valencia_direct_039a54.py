@@ -132,6 +132,95 @@ class Catalog(HTMLParser):
             except ValueError: return
             self.candidates.append((n,u))
 
+PINNED={"0722_3-1":"0a3bc4456c027bde8b37feb73ecc6994a3c0fb073526da6594ebf6fb3c51d62d","0722_3-2":"7cfe387e4ba88dd44c4686983bc72a04a4e7c8a8adc3386b8bdd294117846896"}
+CSW="https://catalogo.icv.gva.es/geonetwork/srv/spa/csw"
+CKAN="https://dadesobertes.gva.es/api/3/action/package_show?id=ortofoto-de-2012-pnoa-de-la-comunitat-valenciana-en-rgb-y-50-cm-de-resolucion"
+CNIG_SPATIAL="https://centrodedescargas.cnig.es/CentroDescargas/buscador.do"
+def overlap_audit(first,second):
+    """Compare exact matching original pixel centers within the AOI, no interpolation."""
+    with rasterio.open(first) as a,rasterio.open(second) as b:
+        bounds=box(*a.bounds).intersection(box(*b.bounds)).intersection(AREA).bounds
+        if len(bounds)!=4: raise ValueError("no overlap")
+        windows=[]
+        for ds in (a,b):
+            t=ds.transform
+            if ds.crs.to_epsg()!=25830 or (t.a,t.b,t.d,t.e)!=(.5,0,0,-.5): raise ValueError("unaligned CRS/grid")
+            w=rasterio.windows.from_bounds(*bounds,transform=t)
+            vals=[w.col_off,w.row_off,w.width,w.height]
+            if any(abs(x-round(x))>1e-6 for x in vals): raise ValueError("fractional overlap")
+            windows.append(Window(*map(round,vals)))
+        wa,wb=windows
+        if (wa.width,wa.height)!=(wb.width,wb.height): raise ValueError("unequal overlap windows")
+        count=0; equal=0; sums=np.zeros(3,dtype=np.int64); squares=np.zeros(3,dtype=np.int64); maximum=np.zeros(3,dtype=np.int64)
+        for y in range(0,int(wa.height),128):
+            h=min(128,int(wa.height)-y)
+            aw=Window(wa.col_off,wa.row_off+y,wa.width,h)
+            bw=Window(wb.col_off,wb.row_off+y,wb.width,h)
+            valid=np.all(a.read_masks(window=aw)>0,axis=0)&np.all(b.read_masks(window=bw)>0,axis=0)
+            d=a.read(window=aw).astype(np.int16)-b.read(window=bw).astype(np.int16)
+            v=d[:,valid].astype(np.int64)
+            if not v.shape[1]: continue
+            count+=v.shape[1];equal+=int(np.count_nonzero(np.all(v==0,axis=0)))
+            sums+=np.abs(v).sum(axis=1);squares+=(v*v).sum(axis=1);maximum=np.maximum(maximum,np.abs(v).max(axis=1))
+        return {"bounds_epsg25830":list(bounds),"width_px":int(wa.width),"height_px":int(wa.height),"valid_pairs":count,"equal_rgb_pixels":equal,"mae_rgb":(sums/count).tolist() if count else None,"rmse_rgb":np.sqrt(squares/count).tolist() if count else None,"max_abs_rgb":maximum.tolist(),"not_positional_accuracy":True}
+
+def metadata_audit(report):
+    import xml.etree.ElementTree as ET
+    for label,u in [("ckan",CKAN),("icv_csw",CSW+"?"+urlencode({"service":"CSW","version":"2.0.2","request":"GetRecordById","id":"spaicv0202_2012CVAL0050","elementSetName":"full","outputSchema":"http://www.isotc211.org/2005/gmd"}))]:
+        rec={};report["requests"][label]=rec
+        try:
+            raw=get(u,rec)
+            if label=="ckan":
+                d=json.loads(raw)["result"]
+                rec["license_fields"]={k:d.get(k) for k in ("id","license_id","license_title","license_url","metadata_modified")}
+                rec["resource_urls"]=[x.get("url") for x in d.get("resources",[]) if isinstance(x.get("url"),str) and approved(x["url"])]
+            else:
+                if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper(): raise ValueError("unsafe XML")
+                root=ET.fromstring(raw)
+                names={"fileIdentifier","title","dateStamp","beginPosition","endPosition","useLimitation","otherConstraints","accessConstraints","useConstraints","DQ_AbsoluteExternalPositionalAccuracy","DQ_QuantitativeResult","lineage","statement","MD_LegalConstraints"}
+                selected=[]
+                for el in root.iter():
+                    k=el.tag.split("}")[-1]
+                    if k not in names: continue
+                    text=" ".join(" ".join(el.itertext()).split())
+                    if text and len(text)<=5000: selected.append({"element":k,"text":text})
+                rec["metadata_elements"]=selected[:120]
+                rec["metadata_record_found"]=any(e["element"]=="fileIdentifier" and "spaicv0202_2012CVAL0050" in e["text"] for e in selected)
+        except Exception as exc: rec.update(status="BLOCKED",error=type(exc).__name__,detail=str(exc)[:250])
+
+class SearchForms(HTMLParser):
+    """Inspect public search controls; never submit passwords, consent or unknown actions."""
+    def __init__(self,base):
+        super().__init__();self.base=base;self.forms=[];self.current=None;self.links=[]
+    def handle_starttag(self,tag,attrs):
+        a=dict(attrs)
+        if tag=="form":
+            self.current={"action":urljoin(self.base,a.get("action") or self.base),"method":a.get("method","get").lower(),"controls":[]}
+            self.forms.append(self.current)
+        elif self.current is not None and tag in ("input","select","button"):
+            n=a.get("name")
+            if n: self.current["controls"].append({"name":n,"tag":tag,"type":a.get("type",""),"disabled":"disabled" in a})
+        elif tag=="a" and a.get("href"):
+            u=urljoin(self.base,a["href"])
+            if approved(u) and "detalleArchivo" in urlsplit(u).path: self.links.append(u)
+    def handle_endtag(self,tag):
+        if tag=="form":self.current=None
+
+def cnig_inventory(report):
+    tr=Transformer.from_crs("EPSG:25830","EPSG:4258",always_xy=True)
+    bb=tr.transform_bounds(*AOI,densify_pts=21)
+    # Actual official spatial entrypoint and known BBOX protocol.
+    u=CNIG_SPATIAL+"?"+urlencode({"BBOX":",".join(f"{x:.8f}" for x in bb),"crs":"EPSG:4258"})
+    rec={};report["requests"]["cnig_spatial"]=rec
+    try:
+        raw=get(u,rec)
+        h=SearchForms(rec["final_url"]);h.feed(raw.decode("utf8",errors="replace"))
+        rec["forms"]=[f for f in h.forms if approved(f["action"])][:20]
+        rec["detail_links_observed"]=sorted(set(h.links))[:40]
+        rec["named_2012_candidates"]=sorted(set(re.findall(r"PNOA[-_]ANUAL[-_]2012[-_][A-Za-z0-9_-]+\.tif",raw.decode("utf8",errors="replace"),re.I)))
+        # Deliberately no guess of servlet parameter semantics or synthetic file IDs.
+    except Exception as exc: rec.update(status="BLOCKED",error=type(exc).__name__,detail=str(exc)[:250])
+
 def self_tests():
     checks=[]
     def check(n,ok):
@@ -169,6 +258,15 @@ def self_tests():
         check("exact_mask_union",np.count_nonzero(m)==11 and not m[0,0])
         coverage(path,m)
         check("duplicate_mask_not_counted",np.count_nonzero(m)==11)
+    with tempfile.TemporaryDirectory() as d:
+        from rasterio.transform import from_origin
+        p1,p2=Path(d)/"a.tif",Path(d)/"b.tif"
+        for p,v in ((p1,20),(p2,25)):
+            with rasterio.open(p,"w",driver="GTiff",width=4,height=3,count=3,dtype="uint8",crs="EPSG:25830",transform=from_origin(AOI[0],AOI[3],.5,.5)) as ds:
+                ds.write(np.full((3,3,4),v,dtype="uint8"))
+        o=overlap_audit(p1,p2)
+        check("overlap_exact_pairs",o["valid_pairs"]==12 and o["equal_rgb_pixels"]==0)
+        check("overlap_rgb_difference",o["mae_rgb"]==[5.,5.,5.] and o["rmse_rgb"]==[5.,5.,5.] and o["not_positional_accuracy"])
     return checks
 
 def main():
@@ -183,6 +281,7 @@ def main():
     if a.self_test_only: return
     mask=np.zeros((ROWS,COLS),dtype=bool)
     samples={}
+    retained={}
     total=0
     with tempfile.TemporaryDirectory() as tmp:
         rec={};report["requests"]["wfs"]=rec
@@ -203,6 +302,7 @@ def main():
                 if total>=MAX_TOTAL: raise ValueError("total byte budget exhausted")
                 get(sheet["download_url"],rec,min(MAX_FILE,MAX_TOTAL-total),f)
                 total+=rec["bytes"]
+                if rec["sha256"]!=PINNED[sheet["sheet"]]: raise ValueError("source changed since validated receipt")
                 if unquote(Path(urlsplit(rec["final_url"]).path).name)!=sheet["filename"]:
                     raise ValueError("redirect filename identity mismatch")
                 raster,ss=raster_receipt(f,"ICV",sheet["filename"],[sheet["sheet"]])
@@ -211,10 +311,18 @@ def main():
                 rec["coverage"]=coverage(f,mask)
                 rec["status"]="original_candidate_received_validated"
                 samples.update(ss)
+                retained[sheet["sheet"]]=f
+                with rasterio.open(f) as ds:
+                    rec["source_metadata"]={"tags":{k:str(v)[:1000] for k,v in ds.tags().items() if re.search(r"date|time|copyright|author|software|description|source|accuracy",k,re.I)},"compression":str(ds.compression),"overviews":ds.overviews(1),"colorinterp":[str(v) for v in ds.colorinterp]}
             except Exception as exc:
                 rec.update(status="BLOCKED",error=type(exc).__name__,detail=str(exc)[:250])
             finally:
-                f.unlink(missing_ok=True);save()
+                if sheet["sheet"] not in retained: f.unlink(missing_ok=True)
+                save()
+        if len(retained)==2:
+            try: report["overlap_audit"]=overlap_audit(retained["0722_3-1"],retained["0722_3-2"])
+            except Exception as exc: report["overlap_audit"]={"status":"BLOCKED","error":type(exc).__name__,"detail":str(exc)[:250]}
+        for f in retained.values(): f.unlink(missing_ok=True)
         good=[x for x in report["files"] if x.get("status")=="original_candidate_received_validated"]
         report["original_raster_acquired"]=bool(good)
         report["original_sheet_count"]=len(good)
@@ -245,5 +353,7 @@ def main():
                 except Exception as exc: rr.update(status="BLOCKED",error=type(exc).__name__,detail=str(exc)[:250])
                 finally: f.unlink(missing_ok=True)
         except Exception as exc: rec.update(status="BLOCKED",error=type(exc).__name__,detail=str(exc)[:250])
+    metadata_audit(report)
+    cnig_inventory(report)
     save()
 if __name__=="__main__": main()
