@@ -10,6 +10,7 @@ on:
       - 'tools/research_valencia_remaining_039a54.py'
       - 'tools/research_valencia_reference_039a54.py'
       - 'tools/research_valencia_auxiliary_039a54.py'
+      - 'tools/research_valencia_survey_039a54.py'
       - '.github/workflows/valencia-original-039a54.yml'
   workflow_dispatch:
 permissions:
@@ -118,7 +119,7 @@ jobs:
 
   auxiliary-reference-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -128,7 +129,7 @@ jobs:
           python-version: '3.12'
       - name: Install pinned auxiliary vector runtime
         run: |
-          python -m pip install --only-binary=:all: 'numpy==2.2.6' 'rasterio==1.4.3' 'shapely==2.1.1' 'pyproj==3.7.2' 'pyshp==2.3.1'
+          python -m pip install --only-binary=:all: 'numpy==2.2.6' 'rasterio==1.4.3' 'shapely==2.1.1' 'pyproj==3.7.2' 'pyshp==2.3.1' 'pypdf==5.9.0'
           python -m pip check
       - name: Test nested archive and attribution geometry contracts
         run: python tools/research_valencia_auxiliary_039a54.py --self-test-only --output research-039a54-auxiliary/self-tests.json

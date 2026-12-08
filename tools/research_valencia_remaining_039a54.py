@@ -30,7 +30,7 @@ def allowed_url(url):
 
 def search_action(url):
     p=urlsplit(url)
-    return allowed_url(url) and p.netloc==CNIG_HOST and p.path in ("/CentroDescargas/buscador.do","/CentroDescargas/buscadorCatalogo.do") and not p.fragment
+    return allowed_url(url) and p.netloc==CNIG_HOST and p.path in ("/CentroDescargas/buscador.do","/CentroDescargas/buscadorCatalogo.do","/CentroDescargas/buscar.do") and not p.fragment
 
 class PublicSession:
     def __init__(self):

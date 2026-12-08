@@ -163,9 +163,36 @@ def cnig_protocol(report):
         rr["exact_direct_links"]=[{"filename":n,"url":u} for n,u in exact_links(q)]
         rr["public_forms"]=[{"action":urlsplit(f["action"]).path,"method":f["method"],"field_names":sorted(f["fields"])} for f in q.forms][:20]
         rr["search_filter_names"]=sorted(set(re.findall(r'\bname\s*=\s*["\x27](filtro\.[A-Za-z0-9_.]+)["\x27]',raw.decode("utf8",errors="replace"))))[:60]
+        # The actual listing form (observed in dce1ddc) includes both sheet filters.
+        # Use its declared action, no hidden download identifiers or state.
+        forms=[f for f in q.forms if f["method"]=="post" and urlsplit(f["action"]).path=="/CentroDescargas/buscar.do" and {"codSerie","numHoja","filtroNumHoja","numHoja25","keySearch"}.issubset(f["fields"])]
+        if len(forms)==1:
+            search={};report["cnig_listing_sheet_query"]=search
+            fields={"codSerie":"PNOAH","numHoja":"722","filtroNumHoja":"722","keySearch":"2012"}
+            raw=s.request(forms[0]["action"],search,fields=fields)
+            result=parse(raw,search["final_url"])
+            search["submitted_public_fields"]=fields
+            search["named_candidates"]=candidate_names(result)
+            search["exact_direct_links"]=[{"filename":n,"url":u} for n,u in exact_links(result)]
+            search["body_changed_from_listing"]=search["sha256"]!=rr["sha256"]
+            # Only public literal TIFF links, never construct a download ID.
+            import tempfile
+            from research_valencia_browser_039a543 import raster_receipt
+            report["cnig_listing_originals"]=[]
+            for n,u in exact_links(result)[:2]:
+                rec={"filename":n};report["cnig_listing_originals"].append(rec)
+                with tempfile.TemporaryDirectory() as tmp:
+                    path=Path(tmp)/n
+                    try:
+                        s.request(u,rec,path=path,limit=256*1024*1024)
+                        if PurePosixPath(urlsplit(rec["final_url"]).path).name!=n:raise ValueError("filename mismatch")
+                        raster,_=raster_receipt(path,"CNIG",n,[])
+                        if raster["sha256"]!=rec["sha256"]:raise ValueError("transfer hash mismatch")
+                        rec.update(status="received_validated_candidate",raster=raster)
+                    except Exception as e:rec.update(status="BLOCKED",error=type(e).__name__,detail=str(e)[:240])
         # No claim of successful filtering merely from HTTP200.
     except Exception as e:rr.update(status="BLOCKED",error=type(e).__name__,detail=str(e)[:240])
-    report["cnig_cog_acquired"]=False
+    report["cnig_cog_acquired"]=any(x.get("status")=="received_validated_candidate" and x.get("raster",{}).get("layout_tag")=="COG" for x in report.get("cnig_listing_originals",[]))
 
 def survey_sheet_inventory(report):
     """Public IGN monument sheets: source bytes only, no automatic checkpoint promotion."""
@@ -202,6 +229,12 @@ def survey_sheet_inventory(report):
             data,rec=acquire(u,4*1024*1024)
             if not data.startswith(b"%PDF-"):raise ValueError("not PDF")
             rec["status"]="received_pdf_bytes"
+            try:
+                from research_valencia_survey_039a54 import inspect_pdf
+                rec["survey_candidate"]=inspect_pdf(data,PurePosixPath(urlsplit(u).path).stem)
+            except Exception as exc:
+                rec["survey_parse_status"]="BLOCKED"
+                rec["survey_parse_error"]={"type":type(exc).__name__,"detail":str(exc)[:240]}
         except Exception as e:rec.update(status="BLOCKED",error=type(e).__name__,detail=str(e)[:200])
         report["survey_sheet_pdf_receipts"].append(rec)
     report["survey_checkpoint_gate"]={"eligible":0,"status":"BLOCKED","reason":"document acquisition does not establish image correspondence or independence"}
@@ -231,7 +264,8 @@ def tests():
     base="https://centrodedescargas.cnig.es/CentroDescargas/"
     check("select_actual_search_scripts",select_search_scripts([base+"proj4js/proj4.js",base+"js/funciones.js",base+"js/hojas50.js",base+"js/funciones.js"])==[base+"js/funciones.js",base+"js/hojas50.js"])
     check("reject_unapproved_script_origin",not select_search_scripts(["https://evil.test/CentroDescargas/js/funciones.js",base+"js/funciones.js?x=1"]))
-    return checks
+    from research_valencia_survey_039a54 import tests as survey_tests
+    return checks+survey_tests()
 
 def main():
     a=argparse.ArgumentParser();a.add_argument("--output",type=Path,required=True);a.add_argument("--self-test-only",action="store_true");p=a.parse_args()
