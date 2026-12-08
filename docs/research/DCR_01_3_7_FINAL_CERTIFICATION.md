@@ -928,3 +928,167 @@ Main advanced to 8d85c473c22704fd691e559aae20358f678b5513, PR #272 Staff 0.5.2.1
 | 48131537373 | 16210066772 | 074-matrix-GBR-Seco-42 | sha256:2a999c6761bba00659e5b35d39f4c6a9be80069dcf2dda53bf7a04aee0ec77c6 | 3898 | PASS |
 | 48131537345 | 16210710013 | 0731-matrix-GBR-Seco-123 | sha256:03af3e19d8b988d86fd34edca5990f8fd4bfae3d9bf1fd5a95cedc2b0a10240d | 3848 | PASS |
 | 48131537373 | 16211006179 | 074-matrix-JPN-Chuva intensa-123 | sha256:be547ad1d962b113a4f75e37c661264abd62738fe71b7b3ccd5939c0bb42585a | 3901 | PASS |
+
+
+## DCR.01.3.7 — final scoped technical certification, Staff 0.5.2.1 (2026-12-08)
+
+Current main/base 8d85c473c22704fd691e559aae20358f678b5513, exact head 192f11fbe87852e83a0a2f9299aceb28e953f2bf, synthetic merge 17862bec796037ff85b4a077897bfab85389b6a3, tree 58a5d6267f5458149211579461b7121b29aa8f57, draft/unmerged. Live identity rechecked after receipts. PR #213 unchanged d8752f57dbbb554bd46ee1172d32c55f42fa8da4. All 183 distinct checks retrieved with pagination 100+83: 151 success, 32 conditional skips, zero failures/pending, nine applicable workflows success, ten skipped. No skip promoted to PASS. Original exact job logs independently checked for FAST 48152004187/job 147781280155, Lab 48152003698/job 147781278044, geometry 48152003987/job 147781282453, tactical aggregate 48152003746/job 147819337473; all exact merge checkout. FAST import PASS, 57 track, 16 performance checks, five fixtures, APEX_PREMERGE_PASS exact identity and actual receipt with all five log SHA256 and markers matched in Python. Lab 51 tests OK, 182 scripts, 339 edges, zero cycles, 104 registered fixtures none missing (existence only). Hybrid aggregate PASS, 60 comparisons, 5 fixtures, 16 jobs, 76 primary calls, 4 anchor boundaries. Geometry job SUCCESS.
+
+All 150 original ZIPs recovered locally, actual Python SHA256 and CRC audit PASS, total archive bytes 23333886, 150 unique entries. Independent JS SHA256 (abc known vector PASS) over official sorted catalogue agrees with Python over actual downloaded bytes: ASCII manifest artifact_id:sha256_without_prefix:size_in_bytes newline, 12326 bytes, SHA256 99ce0f77abce8d2a7a64f34fa2317ae9f222d7304d0f0ca33dfb4f83c81f42ff. 327 logs, 147 import logs and 180 other logs with anchored PASS/OK markers; zero anchored SCRIPT ERROR, Parse Error, ERROR: or *_FAIL markers. 108 parsed embedded JSON objects with failures arrays, all empty. Sixteen summary.json records PASS exact merge. Seventeen PNGs retained, no subjective visual approval claimed. 598 independent directed/integration ZIP receipts across historical #256 (148), #265 (150), prior #271 (150), current #271 (150), not unique test cases; preserve 1037 historical distinct tests and 41 controls, seven independent bundle rebuilds and 27 exact dist files, previous native cold/warm hosted runtime proof, historical original DCR.01.1 provenance and linter evidence. No further code corrections justified by this observation.
+
+**Decision: PASS for the defined DCR.01.3.7 technical infrastructure certification and exact current-base integration.** This closes the remaining identified technical gate, superseding earlier pending snapshots; no waiver or coverage reduction. The tested scope is not universal software security or a production release. Original manual dispatch not accessible; exact hosted reproduced job bodies executed instead. CodeQL opt-in remains NOT_RUN and optional under existing workflow; owner-only live authenticated command NOT_RUN, authorization not impersonated. Prior Bandit advisories retained, not represented as a clean scan. No personal runner by explicit instruction, no FULL, no merge, no force push, no release, no change to #213. DCR.02 may proceed as isolated research after this scoped technical gate, NOT_STARTED in this turn; promotion/merge remain separate authorization and live identity gates, must revalidate if main changes. No artistic protocol or asset work mixed into this infrastructure PR.
+
+### Complete independent receipts, #271 Staff 0.5.2.1
+
+| Run | Artifact | Name | Official SHA256 | Bytes | Independent ZIP audit |
+|---|---:|---|---|---:|---|
+| 48152003699 | 16212539170 | 073-endurance-v21 | sha256:33e6882889fabf47ae6aea67b987e35ed94f087630b6bcf5258f2856325f1134 | 3604 | PASS |
+| 48152003746 | 16212994114 | apex-grouped-production-anchor-error | sha256:0ed96443d0d3f77fd91f847d2a7000ff9a409d115061edffa02780d936ba762b | 6036 | PASS |
+| 48152003699 | 16213188286 | 073-matrix-BEL-Seco-42 | sha256:d9056ab93f73a89d90cb2a7fe7c6825bf65cebef864f64c352bb61d0a4611939 | 3896 | PASS |
+| 48152003822 | 16213209333 | 074-isolated-perf-GBR | sha256:5b48d063002037651cf953d6e63b412e68c75a32eb30eaa5d37ac8ab1e523399 | 5237 | PASS |
+| 48152004691 | 16213459812 | apex-aero-MON-Chuva intensa-2026 | sha256:5d8cfe3e40ce37287261acde7aed8ec89dbe1c442e6f695ebafca24294f2b968 | 4324 | PASS |
+| 48152003576 | 16213487842 | 0731-endurance-v21 | sha256:8fd0216edb3cf37aef84464e537a4461af6a74a68b24f43fbe50da4c9919fded | 3565 | PASS |
+| 48152003699 | 16213529122 | 073-matrix-GBR-Seco-123 | sha256:40cd40f4196ee1a73ca64be66ae5a7ced309525c59a6a4291fe3275b76046347 | 3900 | PASS |
+| 48152003699 | 16213619012 | 073-endurance-full | sha256:351879212825ee82a3e1d633540a8e9ac9a0c8c6e917d4cd9fbd44890b0eb363 | 3806 | PASS |
+| 48152003576 | 16213622412 | 0731-matrix-GBR-Seco-123 | sha256:fce16149b2b362464497b20717501aacb02d1b2f7d81f9d5b45e46d248f83402 | 3858 | PASS |
+| 48152003576 | 16213703266 | 0731-isolated-perf-SIN | sha256:0cf4c02d9ca8c871dc2a3471a360957525151bbbc8901c4a351622914c8631e1 | 5146 | PASS |
+| 48152003699 | 16213708218 | 073-matrix-GBR-Chuva intensa-123 | sha256:5ad58ec25add5677963c0f2f20901d6297ae4bc3fd0781126067c8f5485d4d7f | 3897 | PASS |
+| 48152003576 | 16213728953 | 0731-matrix-SIN-Seco-42 | sha256:c64309c58618f18570b9f68f8e58b48348dd917c4d67370c67a048fb384bf891 | 3857 | PASS |
+| 48152003746 | 16213764243 | apex-grouped-production-anchor-mega | sha256:5d931e2194df53d38e11fa6f397cb88c51e8c44324c57077c30b1b420e1b2501 | 5898 | PASS |
+| 48152003822 | 16213779844 | 074-matrix-BEL-Chuva intensa-42 | sha256:b386245f53d2818396f4951691133827d4b60f29030e68747651884b2bf43420 | 3859 | PASS |
+| 48152003873 | 16213833197 | apex-engineer-MON-Seco-123 | sha256:670ffbf3394c5d60c0dcee6da6c13c7d262ddae0300bbd5f962607c85be516f2 | 3512 | PASS |
+| 48152003576 | 16213919187 | 0731-matrix-MON-Chuva intensa-123 | sha256:7780f64405e02d951f8ef8bfec5a40ae98c789199c1600a0277b96840e748989 | 3857 | PASS |
+| 48152003746 | 16213958369 | apex-grouped-production-GBR-Seco-123 | sha256:651a4d526cf7e5a2e6359fa078bef9ed280fcb56d3b1b57f55fbee27cbf8bbce | 6547 | PASS |
+| 48152004691 | 16213958948 | apex-aero-p15 | sha256:3f91bd9747e4bafd77ec53e64bec9ac7edfeed536714308e432698a2b60ae480 | 19045016 | PASS |
+| 48152004691 | 16214214609 | apex-aero-ITA-Chuva intensa-42 | sha256:a548214c8bab098d9177c5eb08b2765a26314fdd35d4c67d57a100701b728056 | 5368 | PASS |
+| 48152003699 | 16214223242 | 073-isolated-perf-GBR | sha256:668f17892e96417f5a1f91590b58c2f38c6fc0e9130d140cb2d991644e372d3e | 5214 | PASS |
+| 48152003822 | 16214259142 | 074-matrix-JPN-Chuva intensa-123 | sha256:33f56e4404a35036fe44a4d786cdddcc3e94486326ebb1cd7c9acd63e0f48eba | 3909 | PASS |
+| 48152003576 | 16214269129 | 0731-matrix-MON-Seco-42 | sha256:8491a4b7d125c4723a2cdc973e5475f4e12cd5026f1d77d8040a18550c2c3911 | 3857 | PASS |
+| 48152003699 | 16214309585 | 073-isolated-perf-SIN | sha256:964f4887cd95926cee7a6da83af1e231c3c943043e427e16595fdd9cf4b26483 | 5232 | PASS |
+| 48152003873 | 16214357649 | apex-engineer-native-ui | sha256:ee6e2b4dc9fbd8401896bbc508cec354c7d73419c7947bbc9629d0fe2448f121 | 3122876 | PASS |
+| 48152003873 | 16214412759 | apex-engineer-MON-Chuva intensa-123 | sha256:8228bfa7797427b8125570b61aea7e3c509dc122dec0d91b494361b16f7bea6f | 3518 | PASS |
+| 48152003699 | 16214493085 | 073-isolated-perf-MON | sha256:64aa2d207f3d693674dadddc2360cbb1a40c47b926e41344f730a2b0bf41ff8b | 5239 | PASS |
+| 48152003576 | 16214549803 | 0731-isolated-perf-MON | sha256:c8bd98d5a7033f08db8754424a4044090b4552bd310cb02bcd75725fd587c049 | 5149 | PASS |
+| 48152003822 | 16214594991 | 074-isolated-perf-MON | sha256:d970abfa6ea45b673dcdad73065edeb9faa33b22033e2b35e475ad97a0345131 | 5013 | PASS |
+| 48152003873 | 16214683960 | apex-engineer-ITA-Seco-42 | sha256:e2765d9320e4db78e33fb636bf55d5a62b989f759710c9e846fce63dfe8264ef | 3511 | PASS |
+| 48152003699 | 16214729590 | 073-isolated-perf-BEL | sha256:a8786c957a0aad8ce7795ffcb6ee751894c0e353938eb870fce50bf15fe194ec | 5215 | PASS |
+| 48152003873 | 16214754198 | apex-engineer-ITA-Chuva intensa-42 | sha256:55d1c017fefc98a0db1fab7d6cbec3fe06f7e04777dde076259a72ef805f3847 | 3516 | PASS |
+| 48152003873 | 16214878637 | apex-engineer-ITA-Chuva intensa-123 | sha256:dfbbd648cc21fd11f3b04d6ecf820da6a0d54ea47e4803c14dcd3b4471b7111e | 3514 | PASS |
+| 48152003822 | 16214897907 | 074-endurance-GBR-v21 | sha256:6e3741cd688a9ac2aa1dfa984be8fe7e2aca4e5ed7169ee3f36cd42f593feac3 | 3603 | PASS |
+| 48152003746 | 16215056259 | apex-grouped-production-anchor-corner | sha256:cd458501bc84a7b34862ad5a63b704261d2e4d886a6317e988e472f12bed155e | 7255 | PASS |
+| 48152003699 | 16215517857 | 073-matrix-GBR-Seco-42 | sha256:a0a89107d50bc745e6bea5dc6e59846c425989e698960ea2b531e10a01dcd65a | 3895 | PASS |
+| 48152003873 | 16215701523 | apex-engineer-MON-Chuva intensa-42 | sha256:1e35606158ef0e358d45daa1f9f338fe0767173476099d4e1497f75e4b1a3367 | 3513 | PASS |
+| 48152003746 | 16215810762 | apex-grouped-production-anchor-traffic | sha256:6a6908d0d4d70038d86d3f078d5562a14769884d11e298af0fe2e118da93af4a | 5476 | PASS |
+| 48152003822 | 16215820726 | 074-isolated-perf-BEL | sha256:34b05a27faa2456ec6f01574d7c6992ff373a46cd92f0fe71bb69e1b5f18a0f1 | 5157 | PASS |
+| 48152003873 | 16215940779 | apex-engineer-GBR-Seco-42 | sha256:cd05930226903a3100bfd732c7cc5307a24b44f5d1e9cc377bb903f6603b50cd | 3511 | PASS |
+| 48152003699 | 16215991681 | 073-matrix-ITA-Chuva intensa-42 | sha256:58160b7e66242ef92d7718a8e265b9ebe012893da7f8908f4e459969d0a918c2 | 3905 | PASS |
+| 48152003873 | 16216051044 | apex-engineer-GBR-Seco-123 | sha256:73b1799ab4086fb46f593a00cd30935cb40bf36033c3a970e61afc650ec51b59 | 3511 | PASS |
+| 48152003576 | 16216190726 | 0731-matrix-GBR-Chuva intensa-123 | sha256:d9bdf8a9e20a54db8a839919351b9fb5f3ef180f02e9b6acd650498c2008e156 | 3863 | PASS |
+| 48152003873 | 16216235786 | apex-engineer-GBR-Chuva intensa-42 | sha256:f343d663fc203a46d1207387b00c2f72b79f5c24da503329341e69327e405d02 | 3516 | PASS |
+| 48152003822 | 16216300165 | 074-endurance-ITA-full | sha256:8c9b47ddf05284857564e9a61fcc9e067a96c22242fc37710bb4a987cf543af6 | 3793 | PASS |
+| 48152003576 | 16216340095 | 0731-isolated-perf-ITA | sha256:2f63fa034f979c052a03b2345dbc94065b4b10954dc9e4dfec87b7946e448769 | 5152 | PASS |
+| 48152003822 | 16216395879 | 074-matrix-JPN-Seco-123 | sha256:7c04b8da40ccc03167d0384f290f6f5179211656d34a3ba8019f06991a015398 | 3896 | PASS |
+| 48152003699 | 16216480404 | 073-matrix-MON-Seco-123 | sha256:c17e71b1f7cec2ec0d6d14e9de07cb7d923d5661d5c5978bfc62c19f22d0f7f4 | 3896 | PASS |
+| 48152003822 | 16216581055 | 074-isolated-perf-ITA | sha256:6ab2358defbd79632749da934bad551da60c7e8857410248e0a4984a556e2e36 | 5245 | PASS |
+| 48152004691 | 16216610248 | apex-aero-MON-Seco-19 | sha256:c63c4a36da05f826682ac39e3e43caf9e7d54d667c25f7f6a8d0a58e326573cb | 28099 | PASS |
+| 48152003822 | 16216618110 | 074-endurance-JPN-full | sha256:6d581613aef462199c54d6cd3b5870bce1d24767726525cddc3a105f4140d4cf | 3818 | PASS |
+| 48152003822 | 16216678322 | 074-matrix-ITA-Seco-42 | sha256:829a497f730620a4f1e791356ec4e36dbd3e1504a5640e3dd421342c78a3db48 | 3862 | PASS |
+| 48152003822 | 16216712853 | 074-matrix-MON-Seco-42 | sha256:21f71fab5efd699473a368727b153132adc7f13f9f94417b4439e90113032f29 | 3901 | PASS |
+| 48152003576 | 16216722204 | 0731-matrix-SIN-Chuva intensa-123 | sha256:327833e33aded4435a2490cf244b9735e53dde0e1a6977c5b6c32418feabbe1d | 3865 | PASS |
+| 48152003822 | 16216726371 | 074-matrix-GBR-Seco-42 | sha256:277d997848bf80048f332d873c139088f3856a5f07d7f9617d006582a63031c9 | 3899 | PASS |
+| 48152004691 | 16216743127 | apex-aero-ITA-Chuva intensa-7 | sha256:54aeaebc974e96a1a4b28d5bc5e49dd51c013aa994d1848139a6b387eac49095 | 5842 | PASS |
+| 48152003699 | 16216757204 | 073-matrix-SIN-Seco-42 | sha256:9410eb7ed8dc7d352531bc463a1bb9d4cdfcab7540edc50cbcaba90a728c16cb | 3894 | PASS |
+| 48152003746 | 16216795576 | apex-grouped-production-ITA-Seco-42 | sha256:fa56fc75f6557ff17e9c1063ac85ec43ba3db181d66fabf25fdf2fd11ade4a23 | 7637 | PASS |
+| 48152003576 | 16216830227 | 0731-matrix-MON-Seco-123 | sha256:5020da8a573359dce322a6ef0acb4acef2a06da7b96d323c6e4e0ae45b8f2c3d | 3861 | PASS |
+| 48152004691 | 16216857398 | apex-aero-ITA-Chuva intensa-2026 | sha256:efcfde5902a763886b36c17437ffd585c3b7b120595698ae76fc0af3a6b70bca | 5109 | PASS |
+| 48152003746 | 16216870024 | apex-grouped-production-MON-Seco-123 | sha256:b820bd5f7662e3199337e2a95164e7297f30851322dc2b562dd176dc0a20850c | 32941 | PASS |
+| 48152003746 | 16216890402 | apex-grouped-production-ITA-Chuva intensa-42 | sha256:5472d02fad6c7845197a63ce07e645caa4f53b3943aa9a848e14be02d2e1b65c | 6289 | PASS |
+| 48152003822 | 16216925193 | 074-matrix-SIN-Seco-42 | sha256:2ba77f20044d34434d1ceea121005f12ba04cdf40c6a95bcdc378333d3311d79 | 3883 | PASS |
+| 48152003822 | 16216966348 | 074-matrix-MON-Chuva intensa-42 | sha256:18ce9207f760d1f866b7abd51e7f20206f34c312baeb020b5b1cb1caab2c12ab | 3882 | PASS |
+| 48152003576 | 16216976587 | 0731-matrix-ITA-Seco-123 | sha256:a8b86ba564cf15dc1da6baeeffb2c9df0543c33ffca6674c8fae649ba8d74a9d | 3859 | PASS |
+| 48152003822 | 16216988113 | 074-matrix-MON-Chuva intensa-123 | sha256:369355a80322aeb169e08ddba469c1732668c444c56a5205272e7461ec705310 | 3789 | PASS |
+| 48152003576 | 16217002021 | 0731-matrix-BEL-Seco-42 | sha256:201396491108bfc6bbc8d0909f9f38c9627acca5395f8c7d45541c5c86dacc86 | 3853 | PASS |
+| 48152004691 | 16217023077 | apex-aero-GBR-Seco-123 | sha256:b2ed9440847d6731311d386f6a689e1c1fdb81b358893be5e4a1b7612edd6f06 | 20799 | PASS |
+| 48152004691 | 16217023257 | apex-aero-ITA-Seco-7 | sha256:f9c5bec106f61cf16840f99635db5bd5a3b4745f8995172af2fed205089610b3 | 23125 | PASS |
+| 48152003576 | 16217031039 | 0731-isolated-perf-BEL | sha256:83947d8c5144425c2cf2a35a20a3a583acdee876294d76197b80f2732fc0eb4d | 5129 | PASS |
+| 48152003873 | 16217060194 | apex-engineer-ITA-Seco-123 | sha256:fcaf59184a5b6684d39845c2f37b5da4e4ccf7960110c584cb799dd4d4468f4d | 3508 | PASS |
+| 48152003822 | 16217086531 | 074-matrix-SIN-Chuva intensa-42 | sha256:3cbaf0467a361d1c89c9004bf24d2dbbbb70cf8b1e0a629bb1828ad188c81445 | 3895 | PASS |
+| 48152003576 | 16217121969 | 0731-matrix-GBR-Chuva intensa-42 | sha256:d80388b97b0db8827da2447e8d36420a2f2f3b4422e6489e7274ed81a69c0337 | 3864 | PASS |
+| 48152003746 | 16217146353 | apex-grouped-production-GBR-Seco-42 | sha256:ebeba5597c07ab4e3cb2c06f255b2337768d52c53a8a282328e1092abd52ab2b | 6552 | PASS |
+| 48152003746 | 16217156063 | apex-grouped-production-ITA-Seco-123 | sha256:74846696043105f18c9be7a90715f45d807054ad618d0f793b1d78d6be1b2bc7 | 8623 | PASS |
+| 48152003822 | 16217176066 | 074-matrix-JPN-Chuva intensa-42 | sha256:49f45570acc618895003fc1f3bfd46a20ac335efb61e847161874fb6886194e6 | 3909 | PASS |
+| 48152003746 | 16217206186 | apex-grouped-production-GBR-Chuva intensa-123 | sha256:059c0c0e7aa15e5cca7ca75e4d41fb357332b29714766363eae8f4a4d7d7041e | 7550 | PASS |
+| 48152003576 | 16217231198 | 0731-matrix-ITA-Chuva intensa-123 | sha256:41f122b00e15b665ff59a7742507ebc01e772932e884f7350364a0f430e35374 | 3860 | PASS |
+| 48152003746 | 16217231273 | apex-grouped-production-GBR-Chuva intensa-42 | sha256:f6b7f7ab7b6bee63ba348c6ba41637097cc9349ea44bb1ccd98a3ca998d61ad1 | 6801 | PASS |
+| 48152004691 | 16217231862 | apex-aero-MON-Chuva intensa-19 | sha256:2998a46fc806d9708f5d19c5e865c6d1de51231a8db713a3fec3e3ace2ff14ce | 4625 | PASS |
+| 48152003699 | 16217250062 | 073-matrix-BEL-Chuva intensa-42 | sha256:3a580c35c2307b6be2108f3a6d745022602d1c8c0ee0b945891c7cee6d69b9be | 3903 | PASS |
+| 48152003576 | 16217265187 | 0731-matrix-MON-Chuva intensa-42 | sha256:262829d77bc7bb69cdc9910c42ffbdc239033ea9c4ff6fec64eb37b4a23eb6ba | 3860 | PASS |
+| 48152003576 | 16217272401 | 0731-matrix-SIN-Chuva intensa-42 | sha256:4078244bc3c463842f1eaa3f30ce1c364776d9783d587ca39df723e6870d6685 | 3864 | PASS |
+| 48152003576 | 16217356235 | 0731-endurance-full | sha256:d7c73af79b16f3d3da4dd8b39eba4385f3c6339eee72d1cd9fd11681e6a73312 | 3760 | PASS |
+| 48152003822 | 16217402355 | 074-matrix-ITA-Chuva intensa-123 | sha256:db33a4a6fcc57bac2c7343928ff54b56541525769f7586e696cd0084c85a2dc4 | 3864 | PASS |
+| 48152003822 | 16217417481 | 074-matrix-GBR-Seco-123 | sha256:b14fb862c86ceef4b1653457ee0494b56a0f7a536922c00a1c62722aaefbf3b1 | 3901 | PASS |
+| 48152003699 | 16217431013 | 073-matrix-MON-Chuva intensa-42 | sha256:e6c8cdd3d292a7326bd1ed8ece1f8e51b9ea3034553760d9732d0aba94e6b1dd | 3901 | PASS |
+| 48152003576 | 16217435222 | 0731-isolated-perf-GBR | sha256:f12ee0b7381c871c316518c6829ad97f8be8bb6e4051aa998e95ed7636c0dfe1 | 5125 | PASS |
+| 48152003822 | 16217485182 | 074-isolated-perf-JPN | sha256:670f6ccd5a48746d3e7b55fe84b727232d6c397a2a360ddb560bc785b09a7766 | 5242 | PASS |
+| 48152003746 | 16217486473 | apex-grouped-production-MON-Seco-42 | sha256:0f06ace2349a2527b4ae46e1bc8adfbf90c52505e6d1906a058d4e75de9bd42c | 28408 | PASS |
+| 48152003699 | 16217490622 | 073-isolated-perf-ITA | sha256:34ff37cbaae283a1bbd87e92e22cded47b6d818c49c3b8740a953daa3e1406d2 | 5259 | PASS |
+| 48152003746 | 16217496515 | apex-grouped-production-MON-Chuva intensa-123 | sha256:58c7732c0b1ae21ed2864429038a6a50d0506b48c00c3bc33fcff85cb53ad22a | 6326 | PASS |
+| 48152003699 | 16217511001 | 073-matrix-ITA-Seco-42 | sha256:47d79e5896049c24062d532ccbade73ded5706c934f5384642a742d1c34c146d | 3896 | PASS |
+| 48152003873 | 16217515456 | apex-engineer-MON-Seco-42 | sha256:a6586e36beabd43268aa86b82834ecdd75166100c540ce8116a8fdbb355f3266 | 3510 | PASS |
+| 48152003576 | 16217520384 | 0731-matrix-GBR-Seco-42 | sha256:24b3ad3607b9e301013ec991e9739a179669426b1a973b1c18bd064cc13ea435 | 3855 | PASS |
+| 48152004187 | 16217550614 | apex-lab-observation-1 | sha256:a54708f4d486da0d29808080396c39fb5387439df15edbf227bc5974f7bc03e6 | 882 | PASS |
+| 48152004691 | 16217602164 | apex-aero-MON-Seco-42 | sha256:191b01ddfd888c861f05e3096efc5fb476fd4db79188f41d405404bd9f788719 | 26805 | PASS |
+| 48152004691 | 16217706975 | apex-aero-MON-Chuva intensa-123 | sha256:479ee72e96a3c7059af8a37d80c8e99c5c29a62be39e45a496156f4b6dcb1b1c | 4321 | PASS |
+| 48152004691 | 16217717230 | apex-aero-MON-Seco-123 | sha256:b028879108b78ec4854c8d320390acf7de1c4acd4d7d4d28d772032b69d626ff | 28592 | PASS |
+| 48152004691 | 16217717351 | apex-aero-ITA-Chuva intensa-19 | sha256:0051b458da4774a11756d0a3896c1da8605c57e4f055e5ecc72b42fc90121861 | 4922 | PASS |
+| 48152004691 | 16217731229 | apex-aero-ITA-Seco-42 | sha256:c8beb29ce6a2ff121108f2a1afa17f40c692d6935e3d6a1ca082206141098b23 | 39588 | PASS |
+| 48152004187 | 16217735416 | apex-core2-ci-logs | sha256:8b99dd439c5216f96c130dcc8b4fd7663d33f38ddc46830e66f59c0c69a54843 | 14683 | PASS |
+| 48152003873 | 16217780262 | apex-engineer-GBR-Chuva intensa-123 | sha256:d44066c76221354f3f28275b97bb4fd819635c1f0b47efde9272e84a57b4cca3 | 3516 | PASS |
+| 48152004691 | 16217785737 | apex-aero-GBR-Seco-7 | sha256:8239d02fd30bfb7d2e38d7e6353f80d4d60ef82ecb7277034d7f3c96953f5990 | 21122 | PASS |
+| 48152003699 | 16218151123 | 073-matrix-ITA-Seco-123 | sha256:afa91dfb72bf03f4fea39b26edfbb69622836aefb84ba30b888d1ed43efd542e | 3898 | PASS |
+| 48152004691 | 16218161900 | apex-aero-GBR-Chuva intensa-123 | sha256:f4e8ef9452366c1d67936664627ff8432ce7d9aa45af66eca88a0677150a588a | 5589 | PASS |
+| 48152003699 | 16218325825 | 073-matrix-MON-Chuva intensa-123 | sha256:ffca93d561cf488b6d80adde50baa0f9403efc8423b04f1682c21db3b4203e84 | 3903 | PASS |
+| 48152004691 | 16218365152 | apex-aero-GBR-Seco-19 | sha256:d9c431d78856f1e9568ff6105bfbeeb13e75c81762b2ecbe5cb65e5923644cbf | 21309 | PASS |
+| 48152003746 | 16218805254 | apex-grouped-production-MON-Chuva intensa-42 | sha256:3c0392bf016f50a3e86149a56750f41e335ecb2a6c257e9b531c2c00b6841c8c | 6476 | PASS |
+| 48152003822 | 16218836088 | 074-isolated-perf-SIN | sha256:70ae6f8fea6f637730cd42a369da5be8aa891b385936a8a1b49f34fbe506dcc7 | 5236 | PASS |
+| 48152003822 | 16218940593 | 074-matrix-SIN-Chuva intensa-123 | sha256:893240eea7cce5a8d0fb44d3bbcfba7214f37ddce8d1a5c6c6a8794cddaa492a | 3866 | PASS |
+| 48152003987 | 16218975394 | metric-geometry-research | sha256:da558f3b8e0ac90c1acac39b395ca22a945f319fd874df89c62e338a0709cfa9 | 144200 | PASS |
+| 48152004691 | 16218980076 | apex-aero-MON-Seco-7 | sha256:8125e51407692efebd7d753550893f91f8b11bd65123774d956d3ae069a9bb95 | 28602 | PASS |
+| 48152003822 | 16218985857 | 074-matrix-SIN-Seco-123 | sha256:5fad17e1d3b8cb03966bc91fc5ba831dc0178f7565cb562bd7dda1b87ea9c0bd | 3861 | PASS |
+| 48152003822 | 16219006474 | 074-matrix-BEL-Seco-42 | sha256:7f0ad8cf3c6256afb1641df77c9d912c8d23e592688979f27c0613a0d4d6e885 | 3857 | PASS |
+| 48152003822 | 16219030330 | 074-matrix-JPN-Seco-42 | sha256:f1f08ee7a20a0fbbb1b9d9f28bc19f77f9cdf5f28e8c52b5978da53815ff1578 | 3907 | PASS |
+| 48152003822 | 16219040983 | 074-matrix-ITA-Seco-123 | sha256:f929994438de6f01317e4a99b2b8091eac7abba1dc647c51cbb7d8ab22e73580 | 3875 | PASS |
+| 48152003576 | 16219065035 | 0731-matrix-SIN-Seco-123 | sha256:ce8e61d0229e6483c4e4a6f514f669a63f242f10a1bf41b818f7e7ba6b4a02b8 | 3852 | PASS |
+| 48152004691 | 16219120710 | apex-aero-GBR-Seco-2026 | sha256:8926e3c971afa23644089ef57036df5d1fa533bc3d49cc00836f3de9f2b76c35 | 21268 | PASS |
+| 48152003822 | 16219132004 | 074-matrix-GBR-Chuva intensa-123 | sha256:829cdea237263d5fce68b795e1f6d6b18ff7bd56208582d290760af4bd116b7f | 3911 | PASS |
+| 48152003746 | 16219395027 | apex-grouped-production-ITA-Chuva intensa-123 | sha256:12cb08ab9769ec81408ab5e8020d38917cc5f893ad4eb73f6df97e0b308dbac8 | 6376 | PASS |
+| 48152004691 | 16219461309 | apex-aero-ITA-Seco-123 | sha256:f8901148ed9cb22f8dcea52a74243c6aa6e24b31448003158e3e7a0e132ed227 | 22558 | PASS |
+| 48152003699 | 16219470466 | 073-matrix-SIN-Seco-123 | sha256:29aa7677e63ae48ab5331978efd9d517c08b894933fe7b529f82c0dd1126de8c | 3889 | PASS |
+| 48152003699 | 16219495610 | 073-matrix-MON-Seco-42 | sha256:9c4d10e2f52fc331dcf6c819cdd9ede34106ce8196ff58694e13a0cbb4e0694c | 3896 | PASS |
+| 48152004691 | 16219600489 | apex-aero-MON-Chuva intensa-42 | sha256:8762ebed578832467ded373ac5d1fa291b32a1e076481d6e8b1f02e20b38f71a | 4790 | PASS |
+| 48152003699 | 16219640559 | 073-matrix-GBR-Chuva intensa-42 | sha256:08f3596193570dc8e52f1c513ba4e21232747f996c5e8d7cffc8edfc48dd9019 | 3903 | PASS |
+| 48152003576 | 16219685765 | 0731-matrix-BEL-Chuva intensa-123 | sha256:77514525e97bfa5279ea6f7b16aa7ed1891f0dfe20f1a5fea7e1ed1dc362e873 | 3858 | PASS |
+| 48152003699 | 16219690973 | 073-matrix-BEL-Chuva intensa-123 | sha256:b0a31ae59ebf4a6d5d550b273e29c84cfe966c6fb40dd3954d8d56a82c2bb969 | 3897 | PASS |
+| 48152003822 | 16219715807 | 074-matrix-BEL-Chuva intensa-123 | sha256:72b62c7329cb41db7aed7b47bd4df4db0509cd5558dbd708481778ae58ac2ee5 | 3856 | PASS |
+| 48152003822 | 16219791687 | 074-matrix-GBR-Chuva intensa-42 | sha256:39528285825212efd6e0261f0deeefbfbb86ce5d1584cd6a697d449cb6879cbc | 3886 | PASS |
+| 48152003699 | 16219845137 | 073-matrix-SIN-Chuva intensa-42 | sha256:c6899a8771c5360c21a1ba3bfdcebe5dd798d74c15909316316eae1dd4e2de30 | 3895 | PASS |
+| 48152004691 | 16219916111 | apex-aero-MON-Seco-2026 | sha256:8a8e21e5a450a6e6f570e11ef25a7bb25c4fc6f6d4926ffdaafe7b438307bc07 | 27561 | PASS |
+| 48152004691 | 16219941152 | apex-aero-GBR-Chuva intensa-42 | sha256:842b950de13eef450f298853ea68d492ac67f5bd4d39efbbb179c41a3a8e239c | 4969 | PASS |
+| 48152004691 | 16219961049 | apex-aero-GBR-Chuva intensa-2026 | sha256:40b7f0903a6f079930c9c2bd1b953492c745bd616e62c5aa71df78e07669facf | 5584 | PASS |
+| 48152004691 | 16219966738 | apex-aero-GBR-Chuva intensa-19 | sha256:3c991c9d16aeaafd274449325ba2430c6644e4f600f7f4b650ae1ccea07f6f8c | 5579 | PASS |
+| 48152004691 | 16219971229 | apex-aero-ITA-Chuva intensa-123 | sha256:d818bb0e73973c13a7cd0bb462712e0d9ee8914ce659143d352ccde66d62ec12 | 5108 | PASS |
+| 48152003576 | 16219985453 | 0731-matrix-BEL-Seco-123 | sha256:8e3e195c9b48561818b85380a4e0f676c2092d77d6b97922269a8f3e27a22165 | 3852 | PASS |
+| 48152003822 | 16220006087 | 074-matrix-ITA-Chuva intensa-42 | sha256:b4abd12892d35fcf14962e51cc1ecac4a7c2c8f3928e7011c648a2ba9edd4df1 | 3865 | PASS |
+| 48152004691 | 16220016763 | apex-aero-ITA-Seco-2026 | sha256:6cb09a18e454012a7d9c1bb44b44041c9bb92ff401301762d2ced95566902d60 | 22392 | PASS |
+| 48152003576 | 16220046062 | 0731-matrix-BEL-Chuva intensa-42 | sha256:58f687af77003f39f38c27e57fc5e2d103e3f5da4ca96e3d866fed17197505d4 | 3856 | PASS |
+| 48152003822 | 16220155857 | 074-matrix-MON-Seco-123 | sha256:56923e73e17da6dfec524b1b7a2fa514c7ba2688214044916c45b80389716cfc | 3905 | PASS |
+| 48152003576 | 16220235067 | 0731-matrix-ITA-Seco-42 | sha256:dd9bd8f858a261d684dcbc5ce9e2323bf6b4860dfdd9529d61823e9b1ae43568 | 3858 | PASS |
+| 48152004691 | 16220241207 | apex-aero-MON-Chuva intensa-7 | sha256:3f3951cda129b9ddc9c2b9e2f01f4ee1ca4484599c4d479dfe4c88be65dd4f1e | 4803 | PASS |
+| 48152004691 | 16220270290 | apex-aero-GBR-Chuva intensa-7 | sha256:e688e7aa0cc673c312795b1d07ad52012deb1b111727e5a6cfbdc88d299097ae | 5428 | PASS |
+| 48152003699 | 16220335332 | 073-matrix-SIN-Chuva intensa-123 | sha256:911b19559ea6cd4aedc54eaf02e99f69ca6b3e3fdbac7b73ec98d7c1a4009195 | 3901 | PASS |
+| 48152003576 | 16220390674 | 0731-matrix-ITA-Chuva intensa-42 | sha256:611da4fe2cc534dd5bed49115e13dcf084b4f4736ff1bcb76688334943414031 | 3864 | PASS |
+| 48152003699 | 16220410995 | 073-matrix-ITA-Chuva intensa-123 | sha256:e7f799ccebade6df7bca4c048f00ee5b678bdb8aca1a4c9d6f20843f157d500a | 3903 | PASS |
+| 48152003822 | 16220415491 | 074-matrix-BEL-Seco-123 | sha256:7b6d57c92b52a15222f98dd2c000d2799876485bd8bfa59de08c17700d3b8968 | 3861 | PASS |
+| 48152004691 | 16220431169 | apex-aero-GBR-Seco-42 | sha256:e6c6ef351805ac4031c23b826d282fb266d08127556c59280947e12828bc6c21 | 21057 | PASS |
+| 48152004691 | 16220445786 | apex-aero-ITA-Seco-19 | sha256:8785c4cc5ac16cc82a79ad7f46424c0a2eed754e8bf887c48f8048ac275596a5 | 22470 | PASS |
+| 48152003699 | 16220455486 | 073-matrix-BEL-Seco-123 | sha256:417c0eaf37aca9b02b37f0dbaeaf33492df43e5df616c8394b5ce8f7ef83935d | 3895 | PASS |
