@@ -271,9 +271,10 @@ def self_tests():
 
 def main():
     from research_valencia_remaining_039a54 import self_tests as remaining_tests, cnig_search, legal_terms
+    from research_valencia_reference_039a54 import self_tests as reference_tests, pinned_transfer, geodetic_inventory
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");a=p.parse_args()
     a.output.parent.mkdir(parents=True,exist_ok=True)
-    report={"checkpoint":"39A.5.4.direct","self_tests":self_tests()+remaining_tests(),"requests":{},"sheets":[],"files":[],"cnig_files":[],
+    report={"checkpoint":"39A.5.4.direct","self_tests":self_tests()+remaining_tests()+reference_tests(),"requests":{},"sheets":[],"files":[],"cnig_files":[],
             "original_raster_acquired":False,"aoi_coverage_verified":False,"capture_date_verified":False,"positional_accuracy_verified":False,"redistribution_authorized":False,"sporting_ready":False,"motion_authorized":False,"acquisition_status":"BLOCKED"}
     def save():
         a.output.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf8")
@@ -301,7 +302,7 @@ def main():
             f=Path(tmp)/sheet["filename"]
             try:
                 if total>=MAX_TOTAL: raise ValueError("total byte budget exhausted")
-                get(sheet["download_url"],rec,min(MAX_FILE,MAX_TOTAL-total),f)
+                pinned_transfer(sheet["download_url"],rec,f,sheet["sheet"])
                 total+=rec["bytes"]
                 if rec["sha256"]!=PINNED[sheet["sheet"]]: raise ValueError("source changed since validated receipt")
                 if unquote(Path(urlsplit(rec["final_url"]).path).name)!=sheet["filename"]:
@@ -358,6 +359,7 @@ def main():
         cnig_search(report,tmp,samples,total,MAX_FILE,MAX_TOTAL)
     metadata_audit(report)
     legal_terms(report)
+    geodetic_inventory(report)
     # Product-specific CC BY evidence is independent of publication approval.
     csw=report["requests"].get("icv_csw",{})
     report["product_license_cc_by_4_0_confirmed"]=bool(csw.get("metadata_record_found") and any(x.get("text")=="CC BY 4.0" for x in csw.get("metadata_elements",[])))

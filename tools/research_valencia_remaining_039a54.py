@@ -74,10 +74,13 @@ class PublicSession:
 
 class CatalogPage(HTMLParser):
     def __init__(self,base):
-        super().__init__(convert_charrefs=True);self.base=base;self.forms=[];self.current=None;self.links=[];self.text=[];self.skip=0
+        super().__init__(convert_charrefs=True);self.base=base;self.forms=[];self.current=None;self.links=[];self.text=[];self.skip=0;self.anchors=[];self.anchor=None;self.scripts=[]
     def handle_starttag(self,tag,attrs):
         a=dict(attrs)
         if tag in ("script","style"):self.skip+=1
+        if tag=="script" and a.get("src"):
+            u=urljoin(self.base,a["src"])
+            if allowed_url(u) and urlsplit(u).netloc==CNIG_HOST:self.scripts.append(u)
         if tag=="form":
             self.current={"action":urljoin(self.base,a.get("action") or self.base),"method":a.get("method","get").lower(),"fields":{}}
             self.forms.append(self.current)
@@ -85,14 +88,19 @@ class CatalogPage(HTMLParser):
             typ=a.get("type","text").lower()
             if typ in ("text","hidden","search"):
                 self.current["fields"][a["name"]]=a.get("value","")
-        elif tag=="a" and a.get("href"):
-            u=urljoin(self.base,a["href"])
-            if allowed_url(u):self.links.append(u)
+        elif tag=="a":
+            u=urljoin(self.base,a.get("href",""))
+            self.anchor={"url":u if allowed_url(u) else None,"text":"","handler":bool(a.get("onclick"))}
+            if a.get("href") and allowed_url(u):self.links.append(u)
     def handle_endtag(self,tag):
         if tag in ("script","style"):self.skip=max(0,self.skip-1)
         if tag=="form":self.current=None
+        if tag=="a" and self.anchor is not None:
+            self.anchors.append(self.anchor);self.anchor=None
     def handle_data(self,s):
-        if not self.skip:self.text.append(s)
+        if not self.skip:
+            self.text.append(s)
+            if self.anchor is not None:self.anchor["text"]+=s
 
 def parse(raw,url):
     p=CatalogPage(url);p.feed(raw.decode("utf8",errors="replace"));return p
@@ -122,7 +130,7 @@ def exact_links(p):
     return sorted(found.items())
 
 def candidate_names(p):
-    return sorted({n for n in re.findall(r"PNOA[-_]ANUAL[-_]2012[-_][A-Za-z0-9_-]+\.tif"," ".join(p.text),re.I) if cnig_name(n)})
+    return sorted({n if n.lower().endswith(".tif") else n+".TIF" for n in re.findall(r"PNOA[-_]ANUAL[-_]2012[-_][A-Za-z0-9_-]+[-_]0722[-_][12](?:\.tif)?(?![A-Za-z0-9_-])"," ".join(p.text),re.I) if cnig_name(n if n.lower().endswith(".tif") else n+".TIF")})
 
 def legal_terms(report):
     for label,url in (("icv_terms",ICV_TERMS),("icv_terms_es",ICV_TERMS_ES)):
@@ -137,6 +145,36 @@ def legal_terms(report):
             rec["cc_by_4_0_explicit"]=any(re.search(r"CC\s*BY\s*4\.0",s,re.I) for s in lines)
             if rec["cc_by_4_0_explicit"]:break
         except Exception as exc:rec.update(status="BLOCKED",error=type(exc).__name__,detail=str(exc)[:200])
+
+def auxiliary_inventory(pages,report,tmp,session):
+    """Follow only labelled, official public archive links; no guessed file IDs."""
+    import zipfile
+    anchors=[]
+    for p in pages:
+        for a in p.anchors:
+            if re.search(r"informaci[oó]n auxiliar|informació auxiliar|auxiliar|fecha.{0,20}vuelo|fecha.{0,20}toma",a["text"],re.I):
+                u=a["url"]
+                anchors.append({"text":" ".join(a["text"].split())[:200],"url":u if u and not urlsplit(u).query else None,"has_handler":a["handler"]})
+    report["cnig_auxiliary_anchors"]=anchors[:30]
+    report["cnig_auxiliary_archives"]=[]
+    urls=sorted({a["url"] for a in anchors if a["url"] and urlsplit(a["url"]).path.lower().endswith(".zip")})
+    for i,u in enumerate(urls[:2]):
+        rr={};report["cnig_auxiliary_archives"].append(rr);f=Path(tmp)/f"auxiliary-{i}.zip"
+        try:
+            session.request(u,rr,path=f,limit=64*1024*1024)
+            with zipfile.ZipFile(f) as z:
+                members=z.infolist()
+                if len(members)>4000 or sum(x.file_size for x in members)>256*1024*1024:raise ValueError("archive expansion budget")
+                if any(Path(x.filename).is_absolute() or ".." in Path(x.filename).parts or "\\" in x.filename for x in members):raise ValueError("unsafe archive path")
+                rr["member_count"]=len(members)
+                rr["2012_members"]=[{"name":x.filename,"bytes":x.file_size} for x in members if "2012" in x.filename][:100]
+                rr["crc_ok"]=z.testzip() is None
+                if not rr["crc_ok"]:raise ValueError("CRC mismatch")
+                rr["status"]="archive_received_inventory_only"
+                # Dates must be derived from actual attributed geometries, never filenames.
+                rr["capture_date_verified"]=False
+        except Exception as exc:rr.update(status="BLOCKED",error=type(exc).__name__,detail=str(exc)[:200])
+        finally:f.unlink(missing_ok=True)
 
 def cnig_search(report,tmp,samples,total,max_file,max_total):
     import numpy as np
@@ -163,6 +201,7 @@ def cnig_search(report,tmp,samples,total,max_file,max_total):
             rec["result_count_hint"]=re.findall(r"\d[\d. ]{0,12}\s+ficheros"," ".join(q.text),re.I)[:4]
         except Exception as exc:rec.update(status="BLOCKED",error=type(exc).__name__,detail=str(exc)[:200])
         break
+    auxiliary_inventory(pages,report,tmp,session)
     links=dict(pair for p in pages for pair in exact_links(p))
     report["cnig_public_search_candidates"]=sorted({n for p in pages for n in candidate_names(p)})
     report["cnig_public_direct_links"]=[{"filename":n,"url":u} for n,u in sorted(links.items())]
@@ -195,4 +234,8 @@ def self_tests():
     p=parse(('<a href="/CentroDescargas/'+name+'">'+name+'</a><a href="https://evil.test/'+name+'">bad</a>').encode(),base)
     check("exact_named_link",len(exact_links(p))==1 and candidate_names(p)==[name])
     check("terms_origin_restricted",allowed_url(ICV_TERMS) and not allowed_url("https://icv.gva.es.evil.test/a"))
+    p=parse(b'<a href="/aux.zip">Informaci\xc3\xb3n auxiliar</a>',base)
+    check("auxiliary_label_observed",p.anchors[0]["text"]=="Información auxiliar" and p.anchors[0]["url"].endswith("/aux.zip"))
+    p=parse(name.removesuffix(".TIF").encode(),base)
+    check("catalog_name_without_extension",candidate_names(p)==[name])
     return checks

@@ -8,6 +8,7 @@ on:
       - 'tools/research_valencia_browser_039a543.py'
       - 'tools/research_valencia_direct_039a54.py'
       - 'tools/research_valencia_remaining_039a54.py'
+      - 'tools/research_valencia_reference_039a54.py'
       - '.github/workflows/valencia-original-039a54.yml'
   workflow_dispatch:
 permissions:
@@ -91,7 +92,7 @@ jobs:
 
   direct-original-acquisition:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
