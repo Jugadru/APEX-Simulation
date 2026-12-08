@@ -2,6 +2,45 @@
   "schema": 1,
   "suites": [
     {
+      "id": "racecraft_safe_abort_039r8",
+      "paths": [
+        "scripts/experimental/race_intent_lifecycle_039r8.gd",
+        "scripts/experimental/race_safe_abort_session_039r8.gd",
+        "scripts/experimental/race_rear_defense_policy_039r7.gd",
+        "scripts/experimental/race_adaptive_defense_session_039r7.gd",
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "scripts/experimental/race_receding_session_039r6.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_trajectory_session_039r5.gd",
+        "scripts/experimental/race_gap_prediction_039r4.gd",
+        "scripts/experimental/race_prediction_session_039r4.gd",
+        "scripts/experimental/race_utility_policy_039r3.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/intent_lifecycle_039r8_test.gd",
+        "tests/safe_abort_session_039r8_test.gd",
+        "tests/safe_abort_live_039r8_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "intent_lifecycle_039r8_test.gd",
+          "marker": "INTENT_LIFECYCLE_039R8_PASS"
+        },
+        {
+          "script": "safe_abort_session_039r8_test.gd",
+          "marker": "SAFE_ABORT_SESSION_039R8_PASS"
+        },
+        {
+          "script": "safe_abort_live_039r8_test.gd",
+          "marker": "SAFE_ABORT_LIVE_039R8_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "racecraft_adaptive_defense_039r7",
       "paths": [
         "scripts/experimental/race_rear_defense_policy_039r7.gd",
