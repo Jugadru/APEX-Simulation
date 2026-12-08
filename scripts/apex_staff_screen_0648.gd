@@ -1,13 +1,13 @@
 extends RefCounted
 ## APEX v0.6.5.0 — Soul Staff 1.0: gestão humana, contratos 0648 preservados.
 ## Tela nativa escalável; nenhum controle é conectado ao motor de corrida.
-const UI = preload("res://scripts/apex_management_style.gd")
-const ORANGE := Color("#FF7900")
-const WHITE := Color("#F3F5F7")
-const MUTED := Color("#B6C0CB")
-const BACK := Color("#111c28")
-const SURFACE := Color("#07121c")
-const GREEN := Color("#8cdb34")
+const Atlantic = preload("res://scripts/apex_atlantic_organization_041.gd")
+const ORANGE := Color("#FF8547")
+const WHITE := Color("#E5EDF5")
+const MUTED := Color("#B4C8DB")
+const BACK := Color("#151D28")
+const SURFACE := Color("#253447")
+const GREEN := Color("#8BB7DE")
 const StaffMarket = preload("res://scripts/core/staff_market_0648.gd")
 const SoulStaff = preload("res://scripts/core/staff_soul_0650.gd")
 
@@ -30,14 +30,14 @@ static func _add_meter(host, parent: Control, name: String) -> ProgressBar:
 
 static func _build_staff(host) -> void:
     host.staff_root = host._full_cover()
-    host.staff_root.theme = UI.theme()
+    host.staff_root.theme = Atlantic.midnight()
     host.staff_root.name = "SoulStaffScreen"
     var backdrop := ColorRect.new()
     backdrop.color = BACK
     backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     host.staff_root.add_child(backdrop)
     host.staff_card = host._panel(host.staff_root, SURFACE)
-    host.staff_card.add_theme_stylebox_override("panel", UI.box())
+    host.staff_card.add_theme_stylebox_override("panel", Atlantic.box(SURFACE))
     host.staff_card.name = "StaffCard"
     host.staff_card.minimum_size_changed.connect(host._layout_ui, CONNECT_DEFERRED)
     var outer := VBoxContainer.new()
@@ -45,7 +45,7 @@ static func _build_staff(host) -> void:
     host.staff_card.add_child(outer)
     var top := HBoxContainer.new()
     outer.add_child(top)
-    var title: Label = host._label(top, "EQUIPE & STAFF  /  GESTÃO HUMANA", 24, ORANGE)
+    var title: Label = host._label(top, "ATLANTIC MIDNIGHT  /  STAFF", 24, ORANGE)
     title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     host._button(top, "← VOLTAR", host._navigate_back, 130)
     host._button(top, "MENU", host._show_menu, 90)
@@ -54,6 +54,20 @@ static func _build_staff(host) -> void:
     note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     host.staff_budget_label = host._label(outer, "", 17, WHITE)
     host.staff_payroll_label = host._label(outer, "", 12, MUTED)
+    var workspace := TabContainer.new()
+    workspace.name = "StaffWorkspace"
+    workspace.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    outer.add_child(workspace)
+    var organization := Atlantic.new()
+    organization.build()
+    workspace.add_child(organization)
+    workspace.set_tab_title(0, "Organização")
+    var legacy := VBoxContainer.new()
+    legacy.name = "Management"
+    legacy.add_theme_constant_override("separation", 6)
+    workspace.add_child(legacy)
+    workspace.set_tab_title(1, "Gestão")
+    outer = legacy
     host.staff_culture_summary = host._label(outer, "", 15, GREEN)
     host.staff_culture_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     host.staff_factory_summary = host._label(outer, "", 12, MUTED)
@@ -94,7 +108,7 @@ static func _build_staff(host) -> void:
     host.staff_relations_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     for role in StaffMarket.ROLES:
         var section = host._panel(list, SURFACE)
-        section.add_theme_stylebox_override("panel", UI.box())
+        section.add_theme_stylebox_override("panel", Atlantic.box(SURFACE))
         var column = host._vbox(section, 5)
         var top_row := HBoxContainer.new()
         column.add_child(top_row)
@@ -162,6 +176,8 @@ static func _refresh_staff(host) -> void:
             status if not status.is_empty() else "1 ação disponível; custo abatido imediatamente do caixa virtual."]
     else:
         host.staff_action_hint.text = "Ações de gestão exigem uma temporada ativa. No GP avulso, perfis e relações permanecem consultivos."
+    var org = host.staff_card.find_child("Organization", true, false)
+    org.refresh(host.selected_team, host.garage.staff_positions_snapshot(host.selected_team), host.garage.staff_identity_snapshot(host.selected_team))
     var relationships: Array[String] = host.garage.staff_soul_relations(host.selected_team)
     host.staff_relations_label.text = "RELAÇÕES ENTRE DEPARTAMENTOS\n" + (
         "\n".join(relationships) if not relationships.is_empty() else "Contrate pelo menos dois titulares para gerar relações de equipe.")
@@ -184,9 +200,8 @@ static func _refresh_staff(host) -> void:
             meters["group"].hide()
             release.disabled = true
         else:
-            label.text = "TITULAR  %s  |  Habilidade %d/100 • N%d  |  salário %s/GP  |  %d GP(s) restantes  |  %s" % [
-                str(position.get("name", "")), int(position.get("skill", 0)),
-                StaffMarket.level(int(position.get("skill", 0))), StaffMarket.money(int(position.get("salary", 0))),
+            label.text = "TITULAR  %s  |  salário %s/GP  |  %d GP(s) restantes  |  %s" % [
+                str(position.get("name", "")), StaffMarket.money(int(position.get("salary", 0))),
                 int(position.get("remaining_gps", 0)), str(position.get("specialty", ""))]
             traits_label.text = "PERSONALIDADE  %s   •   ESTILO  %s   •   Perfil %s" % [
                 str(position.get("personality", "Profissional")), str(position.get("style", "Equilibrado")),
@@ -200,7 +215,7 @@ static func _refresh_staff(host) -> void:
             var entry: Dictionary = candidate
             var button: Button = host.staff_market_buttons[str(entry["id"])]
             var soul: Dictionary = SoulStaff.profile(entry)
-            button.text = "CONTRATAR   %s  |  Hab. %d  |  %s / %s  |  bônus %s  |  %s/GP" % [
-                str(entry["name"]), int(entry["skill"]), str(soul["personality"]), str(soul["style"]),
+            button.text = "CONTRATAR   %s  |  %s / %s  |  bônus %s  |  %s/GP" % [
+                str(entry["name"]), str(soul["personality"]), str(soul["style"]),
                 StaffMarket.money(int(entry["signing"])), StaffMarket.money(int(entry["salary"]))]
             button.disabled = not position.is_empty() or int(state["budget"]) < int(entry["signing"])
