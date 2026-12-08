@@ -270,9 +270,10 @@ def self_tests():
     return checks
 
 def main():
+    from research_valencia_remaining_039a54 import self_tests as remaining_tests, cnig_search, legal_terms
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");a=p.parse_args()
     a.output.parent.mkdir(parents=True,exist_ok=True)
-    report={"checkpoint":"39A.5.4.direct","self_tests":self_tests(),"requests":{},"sheets":[],"files":[],"cnig_files":[],
+    report={"checkpoint":"39A.5.4.direct","self_tests":self_tests()+remaining_tests(),"requests":{},"sheets":[],"files":[],"cnig_files":[],
             "original_raster_acquired":False,"aoi_coverage_verified":False,"capture_date_verified":False,"positional_accuracy_verified":False,"redistribution_authorized":False,"sporting_ready":False,"motion_authorized":False,"acquisition_status":"BLOCKED"}
     def save():
         a.output.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf8")
@@ -353,7 +354,12 @@ def main():
                 except Exception as exc: rr.update(status="BLOCKED",error=type(exc).__name__,detail=str(exc)[:250])
                 finally: f.unlink(missing_ok=True)
         except Exception as exc: rec.update(status="BLOCKED",error=type(exc).__name__,detail=str(exc)[:250])
+        # Use source samples already acquired in this run, no repeated original download.
+        cnig_search(report,tmp,samples,total,MAX_FILE,MAX_TOTAL)
     metadata_audit(report)
-    cnig_inventory(report)
+    legal_terms(report)
+    # Product-specific CC BY evidence is independent of publication approval.
+    csw=report["requests"].get("icv_csw",{})
+    report["product_license_cc_by_4_0_confirmed"]=bool(csw.get("metadata_record_found") and any(x.get("text")=="CC BY 4.0" for x in csw.get("metadata_elements",[])))
     save()
 if __name__=="__main__": main()

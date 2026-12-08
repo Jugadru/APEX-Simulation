@@ -7,6 +7,7 @@ on:
       - 'tools/research_valencia_portal_039a542.py'
       - 'tools/research_valencia_browser_039a543.py'
       - 'tools/research_valencia_direct_039a54.py'
+      - 'tools/research_valencia_remaining_039a54.py'
       - '.github/workflows/valencia-original-039a54.yml'
   workflow_dispatch:
 permissions:
