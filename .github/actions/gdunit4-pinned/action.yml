@@ -238,6 +238,7 @@ runs:
         echo -e "\e[34m -----------------\e[0m"
 
     - name: 'Set .NET SDK version'
+      id: sdk-version
       if: ${{ steps.version_check.outcome == 'success' && !cancelled() && (inputs.godot-net == 'true' || inputs.godot-force-mono == 'true') }}
       shell: bash
       env:
@@ -249,14 +250,14 @@ runs:
           exit 1
         fi
         sdk_version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x"
-        printf 'SDK_VERSION=%s\n' "$sdk_version" >> "$GITHUB_ENV"
+        printf 'sdk-version=%s\n' "$sdk_version" >> "$GITHUB_OUTPUT"
         echo "Using .NET version: '$sdk_version'"
 
     - name: 'Setup .NET SDK'
       if: ${{ steps.version_check.outcome == 'success' && !cancelled() && (inputs.godot-net == 'true' || inputs.godot-force-mono == 'true') }}
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
       with:
-        dotnet-version: '${{ env.SDK_VERSION }}'
+        dotnet-version: '${{ steps.sdk-version.outputs.sdk-version }}'
 
     - name: 'Restore .Net Project'
       if: ${{ steps.version_check.outcome == 'success' && !cancelled() && (inputs.godot-net == 'true' || inputs.godot-force-mono == 'true') }}
