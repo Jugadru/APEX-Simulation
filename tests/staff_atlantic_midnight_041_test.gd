@@ -116,6 +116,15 @@ func _run() -> void:
     game._refresh_staff()
     check(org.selected_key=="catalog:eng_b","scouting selection retained")
     check(game.garage.team_data==scouting_state and files(game.garage.save_path)==scouting_files,"scouting read-only")
+    # 0.5.2.1: watch only by explicit user intent, preserve person across employers.
+    check(org.watch_button.visible and not org.watch_button.disabled and org.watch_target=="person:"+person_id,"explicit stable watch target")
+    var watch_budget: int = game.garage.get_team(game.selected_team).budget
+    org.watch_button.pressed.emit()
+    check(game.garage.staff_watchlist_snapshot(game.selected_team).targets==["person:"+person_id],"watch action persists")
+    check(game.garage.get_team(game.selected_team).budget==watch_budget,"watch no charge")
+    select_filter(org,8)
+    check(org.listing.item_count==1 and org.details.text.contains(rival) and org.details.text.contains("Pessoa identificada"),"watchlist shows actual employer")
+    check(org.watch_button.text.contains("Deixar"),"remove contextual action")
     tabs.current_tab=1
     check(game.staff_market_buttons["eng_b"].disabled and game.staff_market_buttons["eng_b"].tooltip_text.contains("contrato ativo"),"market button blocks employed professional")
     var blocked_state: Dictionary = game.garage.team_data.duplicate(true)
@@ -127,6 +136,10 @@ func _run() -> void:
     check(not game.staff_market_buttons["eng_b"].disabled,"release re-enables candidate")
     game.staff_market_buttons["eng_b"].pressed.emit()
     check(game.garage.staff_identity_snapshot(game.selected_team).active_by_role.Engenheiro==person_id,"UI rehire retains ID")
+    tabs.current_tab=0
+    check(org.details.text.contains(game.selected_team) and org.watch_target=="person:"+person_id,"watch target follows rehire")
+    org.watch_button.pressed.emit()
+    check(org.listing.item_count==0 and not org.watch_button.visible and game.garage.staff_watchlist_snapshot(game.selected_team).targets.is_empty(),"remove through UI")
     game._show_menu()
     check(not game.staff_root.visible and game.menu_root.visible,"return to menu")
     print("ATLANTIC_041_RESULT passed=",passed," failed=",failed)
