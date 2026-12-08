@@ -57,7 +57,7 @@ def inspect_inner(raw):
             result["layers"].append(row)
             try:
                 if not {"shp","shx","dbf","prj"}.issubset(paths):raise ValueError("missing mandatory shapefile components or CRS")
-                crs=CRS.from_wkt(z.read(paths["prj"]).decode("utf8-sig"))
+                crs=CRS.from_wkt(z.read(paths["prj"]).decode("utf-8-sig"))
                 tr=Transformer.from_crs(crs,"EPSG:25830",always_xy=True)
                 encoding=z.read(paths["cpg"]).decode("ascii").strip() if "cpg" in paths else "latin1"
                 if encoding=="65001":encoding="utf-8"
@@ -107,6 +107,18 @@ def geodetic_alternative(report):
     # No point is promoted simply because it occurs in a geodetic catalogue.
     report["absolute_accuracy"]={"status":"BLOCKED","eligible_independent_checkpoints":0,"rmse_x_m":None,"rmse_y_m":None}
 
+def roi_catalog(report):
+    """Historical survey catalogue; never treat sheet membership as independence."""
+    rr={};report["roi_2012_catalog"]=rr
+    url="https://centrodedescargas.cnig.es/CentroDescargas/catalogo.do?Serie=COREI"
+    s=PublicSession()
+    raw=s.request(url,rr)
+    p=parse(raw,rr["final_url"])
+    rr["spreadsheet_links"]=[u for u in sorted(set(p.links)) if urlsplit(u).path.lower().endswith((".xls",".xlsx",".zip")) and not urlsplit(u).query and urlsplit(u).netloc=="centrodedescargas.cnig.es"][:20]
+    rr["catalog_reference"]="https://datos.gob.es/es/catalogo/e00125901-spaignroi201307150000"
+    rr["catalog_fragments"]=[" ".join(t.split())[:400] for t in p.text if re.search(r"octubre|v[eé]rtices|ETRS89|MTN50",t,re.I)][:15]
+    rr["independent_checkpoint_count"]=0
+
 def cnig_protocol(report):
     """Inspect real public search JS, rather than resubmit the known ineffective form."""
     s=PublicSession();rec={};report["cnig_search_protocol"]=rec
@@ -143,8 +155,9 @@ def tests():
         w.record(datetime.date(2012,7,20),.5)
     b=io.BytesIO()
     with zipfile.ZipFile(b,"w") as z:
-        for k,v in [("shp",shp.getvalue()),("shx",shx.getvalue()),("dbf",dbf.getvalue()),("prj",CRS.from_epsg(25830).to_wkt().encode())]:z.writestr("fixture."+k,v)
+        for k,v in [("shp",shp.getvalue()),("shx",shx.getvalue()),("dbf",dbf.getvalue()),("prj",CRS.from_epsg(25830).to_wkt().encode("utf-8-sig"))]:z.writestr("fixture."+k,v)
     q=inspect_inner(b.getvalue())
+    assert q["layers"] and q["layers"][0]["status"]=="parsed", q["layers"]
     check("nested_shapefile_intersection",q["layers"][0]["covered_area_fraction"]==1)
     check("date_attribute_preserved",q["layers"][0]["records"][0]["attributes"]["FECHA"]=="2012-07-20")
     check("no_icv_lineage_assumption",not q["icv_pixel_lineage_verified"])
@@ -159,7 +172,7 @@ def main():
         print("APEX_039A54_AUXILIARY "+json.dumps(r,ensure_ascii=True),flush=True)
     save()
     if p.self_test_only:return
-    for name,fn in [("auxiliary",inspect_aux),("geodetic",geodetic_alternative),("cnig_protocol",cnig_protocol)]:
+    for name,fn in [("auxiliary",inspect_aux),("geodetic",geodetic_alternative),("roi_catalog",roi_catalog),("cnig_protocol",cnig_protocol)]:
         try:fn(r)
         except Exception as e:r[name+"_error"]={"type":type(e).__name__,"detail":str(e)[:240]}
         save()

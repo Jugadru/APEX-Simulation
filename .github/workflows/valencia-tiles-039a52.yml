@@ -74,7 +74,7 @@ jobs:
           try: decode(b"<ServiceException/>")
           except (ValueError,OSError): pass
           else: raise AssertionError("invalid image accepted")
-          def get(source,row,col):
+          def get_once(source,row,col):
               base,layer=sources[source]
               bbox=box(row,col)
               params={"SERVICE":"WMS","VERSION":"1.3.0","REQUEST":"GetMap","LAYERS":layer,"STYLES":"","CRS":"EPSG:25830","BBOX":",".join(map(str,bbox)),"WIDTH":size,"HEIGHT":size,"FORMAT":"image/png","TRANSPARENT":"TRUE"}
@@ -95,6 +95,17 @@ jobs:
               except Exception as e:
                   report.update(error=type(e).__name__,detail=str(e)[:300])
                   return report,None
+          def get(source,row,col):
+              report,pixels=get_once(source,row,col)
+              if report["status"]=="received":
+                  report["attempt_count"]=1
+                  return report,pixels
+              # Retry only an unsuccessful tile, never change its grid or acceptance.
+              first={k:report[k] for k in ("status","error","detail") if k in report}
+              report,pixels=get_once(source,row,col)
+              report["attempt_count"]=2
+              report["first_attempt"]=first
+              return report,pixels
           # Full ICV mosaic; IGN comparison uses five distributed tiles to limit service load.
           primary=[("ICV",r,c) for r in range(rows) for c in range(cols)]
           comparison=[("IGN",r,c) for r,c in sorted({(0,0),(0,cols-1),(rows-1,0),(rows-1,cols-1),(rows//2,cols//2)})]
