@@ -8,7 +8,12 @@ var phase_markers: Array = []
 func mark_phase(label: String) -> void:
 	phase_markers.append({"name":label,"uptime_ms":uptime_ms(),"ticks_usec":Time.get_ticks_usec()})
 
-func run_renderer(render: bool, limit: int) -> Dictionary:
+const INSPECTION_TARGETS := [1,21,66,285,446]
+const INSPECTION_SECONDS := 25.0
+
+func run_renderer(render: bool, limit: int, inspection_target: int=0) -> Dictionary:
+	if inspection_target!=0 and (not render or not inspection_target in INSPECTION_TARGETS or OS.get_environment("APEX_RENDERDOC_APPROVED")!="1"):
+		return {"error":"invalid or unapproved capture target"}
 	if limit!=(640 if render else 144) or render==(DisplayServer.get_name().to_lower()=="headless"):
 		return {"error":"renderer fixture mode or bound"}
 	if render and OS.get_environment("APEX_RENDERER_BENCH_APPROVED")!="1":
@@ -57,6 +62,7 @@ func run_renderer(render: bool, limit: int) -> Dictionary:
 	var before_models: int=host.world_view.live_cars.size()
 	var update_us: Array=[]
 	var draw_rows: Array=[]
+	var inspection: Dictionary={}
 	mark_phase("playback")
 	var tree_start: int=Time.get_ticks_usec()
 	var last_draw: int=tree_start
@@ -83,6 +89,21 @@ func run_renderer(render: bool, limit: int) -> Dictionary:
 				return await _finish_result({"error":"renderer draw or viewport coverage"})
 			draw_rows.append([i+1,now-last_draw,draws])
 			last_draw=now
+		if i+1==inspection_target:
+			# Hold the same submitted car state. This is a subsequent-frame
+			# inspection, NOT a capture of the original initialization stall.
+			var pose_before: String=Codec.digest(host.world_view.occupation)
+			inspection={"snapshot":i+1,"pose_sha256":pose_before,"trace_sha256":trace_hash,
+				"draw_calls_before_hold":draw_rows[-1][2],"hold_seconds":INSPECTION_SECONDS}
+			print("RENDERDOC_047_HOLD ",JSON.stringify(inspection)," — F12 once while held")
+			var until: int=Time.get_ticks_usec()+int(INSPECTION_SECONDS*1000000)
+			while Time.get_ticks_usec()<until:
+				await tree.process_frame
+				if host.is_processing() or host.race.running or session.tick!=limit or tree.root.size!=Vector2i(1920,1080):
+					return await _finish_result({"error":"inspection state changed"})
+			if Codec.digest(host.world_view.occupation)!=pose_before:
+				return await _finish_result({"error":"inspection pose changed"})
+			print("RENDERDOC_047_HOLD_DONE ",inspection_target)
 		if i==0: mark_phase("first_iteration_done")
 		if i==26: mark_phase("iteration27_done")
 		if Time.get_ticks_usec()-tree_start>MAX_WALL_USEC:
@@ -91,7 +112,7 @@ func run_renderer(render: bool, limit: int) -> Dictionary:
 	mark_phase("playback_done")
 	if Codec.sporting_hash(host.race,session.policy)!=frozen_hash or Codec.digest(session.hashes)!=frozen_hashes or Codec.digest(trace)!=trace_hash:
 		return await _finish_result({"error":"renderer mutated sporting or trace data"})
-	var report: Dictionary={"schema":2,"phase_markers":phase_markers,"fixture":"fixed_tick_renderer_047","mode":"physical" if render else "headless_smoke",
+	var report: Dictionary={"schema":2,"phase_markers":phase_markers,"inspection":inspection,"fixture":"fixed_tick_renderer_047","mode":"renderdoc_inspection" if inspection_target!=0 else ("physical" if render else "headless_smoke"),
 		"ticks":limit,"cars":24,"track":"ITA","seed":660,"initial_hash":prepared.initial_hash,"command_hash":prepared.command_hash,
 		"official_prefix_checked":144,"sporting_hashes":Array(session.hashes),"trace_sha256":trace_hash,
 		"trace_bytes":trace_bytes,"simulation_tick_us":tick_us,"capture_us":capture_us,"capture_elapsed_us":capture_elapsed,

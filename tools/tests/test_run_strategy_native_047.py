@@ -9,6 +9,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from run_strategy_native_047 import plan,command,isolated_env,verify,sha256_file,execute,generated_uids,mango_summary,mango_config
 from compare_strategy_native_047 import InvalidReport
 from types import SimpleNamespace
+from analyze_renderdoc_047 import summarize_actions, execute as execute_renderdoc
 from run_renderer_nvidia_047 import parse_query, summarize, PHASES, validate_markers, execute as execute_nvidia
 
 class NativeRunner(unittest.TestCase):
@@ -142,6 +143,22 @@ class NativeRunner(unittest.TestCase):
             with self.assertRaisesRegex(InvalidReport,"explicit Linux idle"):
                 execute_nvidia(SimpleNamespace(approve_idle_hardware=False))
             launch.assert_not_called()
+    def test_renderdoc_action_tree(self):
+        flags=SimpleNamespace(Drawcall=1,Dispatch=2,Copy=4,Clear=8,Resolve=16,Present=32)
+        def action(event,name,flag,children=()):
+            return SimpleNamespace(eventId=event,name=name,flags=flag,children=children,numIndices=12,numInstances=1)
+        tree=[action(1,"Pass",0,[action(2,"Draw",1),action(3,"Draw",1),action(4,"Compute",2)]),action(5,"Present",32)]
+        result=summarize_actions(tree,flags,lambda a:a.name)
+        self.assertEqual(result["action_count"],5)
+        self.assertEqual(result["counts"]["Drawcall"],2)
+        self.assertEqual(result["counts"]["Dispatch"],1)
+        self.assertEqual(result["draw_groups"],{"Pass":2})
+        self.assertEqual(result["actions"][1]["parents"],["Pass"])
+        with self.assertRaises(InvalidReport): summarize_actions([action(1,"Empty",0)],flags,lambda a:a.name)
+        with patch("analyze_renderdoc_047.inspect") as replay:
+            with self.assertRaisesRegex(InvalidReport,"explicit local replay"):
+                execute_renderdoc(SimpleNamespace(approve_local_replay=False))
+            replay.assert_not_called()
     def test_no_implicit_execution(self):
         with patch("run_strategy_native_047.sys.platform","linux"), patch("run_strategy_native_047.subprocess.run") as launch:
             with self.assertRaisesRegex(InvalidReport,"explicit idle"):
