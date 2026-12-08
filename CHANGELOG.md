@@ -4,6 +4,10 @@
 
 - 048 Side-by-Side Dynamics integrada pela PR #207 (`9869ca5`), FAST pós-merge 46273343071 PASS; 047 continua oficial. 049 Switchback permanece na PR #208, pendente de homologação. [Contrato](docs/APEX_074_SIDE_BY_SIDE.md).
 
+## Unreleased — Racecraft 39R.9 (isolated research)
+
+- Simultaneous observational interaction graph, participant-indexed diagnostic conflicts, connected groups and per-driver partial views, cached per accepted sample. Native isolated graph PASS; integrated CI pending. [Contract and evidence](docs/racecraft/039R9_MULTI_AGENT.md).
+
 ## Unreleased — Racecraft 39R.8 (isolated research)
 
 - Causal diagnostic intention lifecycle with immediate cancellation, rival identity, continuation gates, cooldown and fresh evidence. Native isolated lifecycle PASS; integrated candidate CI pending. [Contract and evidence](docs/racecraft/039R8_SAFE_ABORT.md).
