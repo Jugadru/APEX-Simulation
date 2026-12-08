@@ -911,6 +911,22 @@
       "checks": []
     },
     {
+      "id": "staff_human_market_05",
+      "paths": [
+        "scripts/core/staff_human_market_index.gd",
+        "scripts/core/staff_*.gd",
+        "scripts/garage.gd",
+        "tests/staff_human_market_05_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "staff_human_market_05_test.gd",
+          "marker": "STAFF_HUMAN_MARKET_05_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "factory_slot_reservations_0924",
       "paths": [
         "scripts/core/workshop_0656.gd",
