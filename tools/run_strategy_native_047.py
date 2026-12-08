@@ -2,6 +2,9 @@
 """Explicit operator-only Linux benchmark runner. Never dispatches remote jobs."""
 from __future__ import annotations
 import argparse
+import csv
+import math
+import statistics
 import hashlib
 import json
 import os
@@ -82,7 +85,7 @@ def command(godot,root):
 def isolated_env(run_dir,variant,profile):
     env=dict(os.environ)
     for key in list(env):
-        if key.startswith("APEX_") or key.startswith("GODOT_"):
+        if key.startswith(("APEX_","GODOT_","MANGOHUD_")) or key=="MANGOHUD":
             env.pop(key)
     for key,name in (("XDG_DATA_HOME","data"),("XDG_CONFIG_HOME","config"),("XDG_CACHE_HOME","cache"),("XDG_STATE_HOME","state")):
         p=run_dir/name
@@ -98,11 +101,77 @@ def write_json(path,value):
         json.dump(value,stream,indent=2,ensure_ascii=False,allow_nan=False)
         stream.write("\n")
 
-def run_one(root,godot,run_dir,variant,profile,prefix,commit,binary_digest,prior_uids):
+MANGO_COLUMNS=("fps","frametime","cpu_load","gpu_load","cpu_temp","gpu_temp",
+               "gpu_core_clock","gpu_mem_clock","gpu_vram_used","gpu_power","ram_used","elapsed")
+MANGO_METADATA=("os","cpu","gpu","ram","kernel","driver","cpuscheduler")
+MANGO_VERSION="0.6.9.1-2build1"
+
+def mango_identity():
+    exe=Path("/usr/bin/mangohud")
+    require(exe.is_file() and os.access(exe,os.X_OK),"MangoHud unavailable")
+    version=subprocess.check_output(["dpkg-query","-W","-f=${Version}","mangohud:amd64"],
+                                    text=True,timeout=10).strip()
+    require(version==MANGO_VERSION,"unvalidated MangoHud package version: "+version)
+    return {"path":str(exe),"package_version":version,"launcher_sha256":sha256_file(exe)}
+
+def mango_config(folder):
+    require(not any(c in str(folder) for c in ",;\n\r"),"unsupported MangoHud output path")
+    return ("fps,frametime,gpu_stats,cpu_stats,gpu_temp,cpu_temp,gpu_core_clock,"
+            "gpu_mem_clock,vram,ram,autostart_log=1,log_duration=0,log_interval=100,"
+            "permit_upload=0,output_folder="+str(folder))
+
+def mango_summary(folder):
+    files=[p for p in folder.glob("*.csv") if not p.name.endswith("_summary.csv")]
+    require(len(files)==1,"expected exactly one MangoHud sample CSV")
+    path=files[0]
+    require(not path.is_symlink() and path.is_file() and 0<path.stat().st_size<=8*1024*1024,
+            "invalid MangoHud CSV")
+    with path.open(encoding="utf-8",newline="") as stream:
+        rows=list(csv.reader(stream))
+    require(len(rows)>=53 and tuple(rows[0])==MANGO_METADATA and len(rows[1])==len(MANGO_METADATA)
+            and tuple(rows[2])==MANGO_COLUMNS,"MangoHud header or sample count")
+    meta=dict(zip(MANGO_METADATA,rows[1]))
+    require("gtx 1650" in meta["gpu"].lower(),"MangoHud GPU mismatch")
+    samples=[]; last=-1
+    for row in rows[3:]:
+        require(len(row)==len(MANGO_COLUMNS),"MangoHud row width")
+        values=[float(v) for v in row[:-1]]
+        require(all(math.isfinite(v) for v in values) and all(v>=0 for v in values),
+                "invalid MangoHud numeric value")
+        require(values[2]<=100 and values[3]<=100,"invalid MangoHud utilization")
+        require(re.fullmatch(r"[0-9]+",row[-1]) is not None,"invalid MangoHud elapsed")
+        elapsed=int(row[-1])
+        require(elapsed>last,"nonmonotonic MangoHud elapsed")
+        last=elapsed
+        samples.append((values,elapsed))
+    span=(samples[-1][1]-samples[0][1])/1e9
+    require(span>=4.0,"MangoHud sample window too short")
+    intervals=[(b[1]-a[1])/1e6 for a,b in zip(samples,samples[1:])]
+    return {"status":"SAMPLED_TELEMETRY","csv":path.name,"sha256":sha256_file(path),
+            "metadata":meta,"samples":len(samples),"first_elapsed_ns":samples[0][1],
+            "last_elapsed_ns":samples[-1][1],"span_seconds":span,
+            "median_sample_interval_ms":statistics.median(intervals),
+            "max_sample_interval_ms":max(intervals),
+            "sampled_metrics":{key:{"median":statistics.median(v[0][i] for v in samples),
+                                    "max":max(v[0][i] for v in samples)}
+                               for i,key in enumerate(MANGO_COLUMNS[:-1])},
+            "limitations":["100 ms periodic samples, not individual frames or GPU execution times.",
+                           "Logger-relative clock; may include setup/teardown and miss first draw; no tick-level alignment.",
+                           "GPU VRAM and system RAM are sampled device/system values; zero may indicate unavailable sensor."]}
+
+def run_one(root,godot,run_dir,variant,profile,prefix,commit,binary_digest,prior_uids,mango=None):
     run_dir.mkdir()
     env=isolated_env(run_dir,variant,profile)
     args=command(godot,root)
-    write_json(run_dir/"invocation.json",{"argv":args,"variant":variant,"profile":profile})
+    render_env=env.copy()
+    if mango is not None:
+        require(mango_identity()==mango,"MangoHud launcher or package changed")
+        folder=run_dir/"mangohud"
+        folder.mkdir()
+        render_env["MANGOHUD_CONFIG"]=mango_config(folder)
+        args=[mango["path"],*args]
+    write_json(run_dir/"invocation.json",{"argv":args,"variant":variant,"profile":profile,
+                                        "mangohud":mango,"mangohud_config":render_env.get("MANGOHUD_CONFIG")})
     # Import once per fresh isolated data/cache before timed measurement.
     # The editor import is excluded from all native receipt timings.
     with (run_dir/"import.log").open("x",encoding="utf-8") as log:
@@ -117,7 +186,7 @@ def run_one(root,godot,run_dir,variant,profile,prefix,commit,binary_digest,prior
     verify(root,godot,commit,binary_digest,imported_uids)
     write_json(run_dir/"generated_uids.json",imported_uids)
     with (run_dir/"run.log").open("x",encoding="utf-8") as log:
-        proc=subprocess.run(args,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
+        proc=subprocess.run(args,env=render_env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
     write_json(run_dir/"post_run_status.json",worktree_status(root))
     verify(root,godot,commit,binary_digest,imported_uids)
     require(proc.returncode==0,"native benchmark failed")
@@ -130,6 +199,8 @@ def run_one(root,godot,run_dir,variant,profile,prefix,commit,binary_digest,prior
     require(receipt.get("variant")==variant and receipt.get("profile") is profile,"wrong receipt variant")
     validate(receipt,prefix)
     write_json(run_dir/"receipt_identity.json",{"path":str(receipts[0].relative_to(run_dir)),"sha256":digest})
+    if mango is not None:
+        write_json(run_dir/"mangohud_report.json",mango_summary(folder))
     return (receipt,digest),imported_uids
 
 def execute(args):
@@ -143,10 +214,11 @@ def execute(args):
     verify(root,godot,args.commit,args.godot_sha256)
     prefix=official_prefix()
     schedule=plan(args.reference,args.candidate,args.pairs,args.profile)
+    mango=mango_identity() if args.mangohud else None
     out.mkdir(parents=False,exist_ok=False)
     manifest={"source_commit":args.commit,"godot_sha256":args.godot_sha256,
               "source_clean_at_start":True,"operator_idle_confirmation":True,
-              "profile":args.profile,"schedule":schedule,"status":"STARTED",
+              "profile":args.profile,"schedule":schedule,"status":"STARTED","mangohud":mango,
               "note":"Operator confirmation and locally measured provenance; not independent hardware attestation."}
     write_json(out/"manifest.json",manifest)
     collected={}
@@ -155,7 +227,7 @@ def execute(args):
         for i,variant,profile in schedule:
             verify(root,godot,args.commit,args.godot_sha256,allowed_uids)
             result,allowed_uids=run_one(root,godot,out/f"{i:02d}-{variant}",variant,profile,prefix,
-                                       args.commit,args.godot_sha256,allowed_uids)
+                                       args.commit,args.godot_sha256,allowed_uids,mango)
             collected[i,variant]=result
             if (i,args.reference) in collected and (i,args.candidate) in collected:
                 a=collected[i,args.reference][0]; b=collected[i,args.candidate][0]
@@ -169,6 +241,16 @@ def execute(args):
         report["godot_sha256"]=args.godot_sha256
         report["generated_uid_sha256"]=allowed_uids
         report["receipt_sha256"]=[[collected[i,args.reference][1],collected[i,args.candidate][1]] for i in range(1,args.pairs+1)]
+        report["external_telemetry"]=None
+        if mango is not None:
+            require(mango_identity()==mango,"MangoHud launcher or package changed")
+            reports=[json.loads((out/f"{i:02d}-{variant}"/"mangohud_report.json").read_text())
+                     for i,variant,_ in schedule]
+            require(all(x["metadata"]==reports[0]["metadata"] for x in reports),
+                    "MangoHud environment changed")
+            report["external_telemetry"]={"instrument":mango,"reports":[
+                {"pair":i,"variant":variant,**x} for (i,variant,_),x in zip(schedule,reports)],
+                "note":"Separate overlay-enabled cohort; no direct clock alignment or performance acceptance."}
         write_json(out/"comparison.json",report)
     except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError,KeyboardInterrupt) as exc:
         write_json(out/"blocked.json",{"status":"BLOCKED","reason":str(exc) or type(exc).__name__,"completed_receipts":len(collected)})
@@ -185,6 +267,7 @@ def main():
     p.add_argument("--candidate",choices=("compact","adaptive"),required=True)
     p.add_argument("--pairs",type=int,default=3)
     p.add_argument("--profile",action="store_true")
+    p.add_argument("--mangohud",action="store_true",help="optional separate sampled telemetry cohort")
     p.add_argument("--approve-idle-hardware",action="store_true")
     try:
         print(execute(p.parse_args()))

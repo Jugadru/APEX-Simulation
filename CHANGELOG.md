@@ -1,5 +1,9 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Experimental — 047 MangoHud sampled telemetry (not released)
+
+- Optional operator-only external CSV capture, isolated configuration and raw SHA256, package-bound, separate overlay-enabled cohort. No runtime gameplay changes; CI and physical APEX validation pending.
+
 ## Unreleased — Staff Architecture Bridge 0.3 Professional Identity (candidate)
 
 - Identidade persistente de instâncias legadas, registro no Garage existente, projeção somente leitura e retenção após rescisão/expiração. Sem novos efeitos, transferências ou avaliação histórica. [Contrato](docs/APEX_STAFF_IDENTITY_03.md).

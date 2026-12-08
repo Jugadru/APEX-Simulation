@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from run_strategy_native_047 import plan,command,isolated_env,verify,sha256_file,execute,generated_uids
+from run_strategy_native_047 import plan,command,isolated_env,verify,sha256_file,execute,generated_uids,mango_summary,mango_config
 from compare_strategy_native_047 import InvalidReport
 from types import SimpleNamespace
 
@@ -17,11 +17,13 @@ class NativeRunner(unittest.TestCase):
         for args in (("control","compact",2,False),("compact","control",3,False),("control","adaptive",13,False)):
             with self.assertRaises(InvalidReport): plan(*args)
     def test_isolated_paths_and_flags(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"APEX_FAST_LAB":"1","GODOT_TEST_OVERRIDE":"bad"}):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"APEX_FAST_LAB":"1","GODOT_TEST_OVERRIDE":"bad","MANGOHUD":"1","MANGOHUD_CONFIG":"fps_limit=1"}):
             root=Path(tmp)
             env=isolated_env(root,"adaptive",True)
             self.assertNotIn("APEX_FAST_LAB",env)
             self.assertNotIn("GODOT_TEST_OVERRIDE",env)
+            self.assertNotIn("MANGOHUD",env)
+            self.assertNotIn("MANGOHUD_CONFIG",env)
             for key in ("XDG_DATA_HOME","XDG_CONFIG_HOME","XDG_CACHE_HOME","XDG_STATE_HOME"):
                 self.assertEqual(Path(env[key]).parent,root)
                 self.assertTrue(Path(env[key]).is_dir())
@@ -90,6 +92,32 @@ class NativeRunner(unittest.TestCase):
             (root/"script space.gd").write_text("extends Resource\n")
             with self.assertRaisesRegex(InvalidReport,"tracked source changed"):
                 generated_uids(root)
+    def test_mangohud_csv(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);p=root/"sample.csv"
+            header=("os,cpu,gpu,ram,kernel,driver,cpuscheduler\n"
+                    "Linux Mint 22.3,i5-7500,GeForce GTX 1650,16321628,kernel,driver,performance\n"
+                    "fps,frametime,cpu_load,gpu_load,cpu_temp,gpu_temp,gpu_core_clock,gpu_mem_clock,gpu_vram_used,gpu_power,ram_used,elapsed\n")
+            rows=[f"60,16.6,42,11,54,37,1410,6000,0.59,0,7.3,{i*100000000}\n" for i in range(50)]
+            p.write_text(header+"".join(rows))
+            (root/"sample_summary.csv").write_text("ignored\n")
+            result=mango_summary(root)
+            self.assertEqual(result["samples"],50)
+            self.assertEqual(result["span_seconds"],4.9)
+            self.assertEqual(result["median_sample_interval_ms"],100)
+            self.assertEqual(result["sampled_metrics"]["gpu_load"]["median"],11)
+            self.assertEqual(result["sha256"],sha256_file(p))
+            for broken in (header+"".join(rows[:-1]), header+"".join(rows[:-1]+[rows[0]]),
+                           header+"".join(rows).replace("60,16.6","nan,16.6",1),
+                           header.replace("GTX 1650","llvmpipe")+"".join(rows)):
+                p.write_text(broken)
+                with self.assertRaises(InvalidReport): mango_summary(root)
+            p.write_text(header+"".join(rows))
+            (root/"extra.csv").touch()
+            with self.assertRaises(InvalidReport): mango_summary(root)
+            self.assertIn("log_interval=100",mango_config(root))
+            self.assertIn("permit_upload=0",mango_config(root))
+            with self.assertRaises(InvalidReport): mango_config(root/"bad,path")
     def test_no_implicit_execution(self):
         with patch("run_strategy_native_047.sys.platform","linux"), patch("run_strategy_native_047.subprocess.run") as launch:
             with self.assertRaisesRegex(InvalidReport,"explicit idle"):
