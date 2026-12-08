@@ -258,6 +258,10 @@ func staff_positions_snapshot(team_name: String) -> Dictionary:
 func staff_human_market_snapshot() -> Dictionary:
 	return StaffHumanMarket.project(team_data)
 
+func staff_hiring_plan(team_name: String, role: String, candidate_id: String) -> Dictionary:
+	var candidate := StaffMarket.candidate(role, candidate_id)
+	return StaffHumanMarket.hiring_plan(team_data, team_name, role, candidate)
+
 func _retain_staff_identity(team_name: String, state: Dictionary, before: Dictionary) -> void:
 	var proposal: Variant = StaffIdentity.retained_registry(team_name, before, state)
 	if proposal is Dictionary:
@@ -271,10 +275,31 @@ func staff_hire_candidate(team_name: String, role: String, candidate_id: String,
 	var candidate: Dictionary = StaffMarket.candidate(role, candidate_id)
 	if candidate.is_empty():
 		return "Candidato ou departamento desconhecido."
+	# Preserve the legacy occupied-slot rejection before consulting the market.
+	var raw: Variant = team_data.get(team_name, null)
+	if raw is Dictionary and raw.get("staff_roster") is Dictionary and raw["staff_roster"].has(role):
+		return "Este departamento já tem um titular. Rescinda o contrato antes de contratar."
+	var plan := StaffHumanMarket.hiring_plan(team_data, team_name, role, candidate)
+	if not plan["allowed"]:
+		return str(plan["message"])
 	var state := get_team(team_name)
+	var previous := state.duplicate(true)
 	var before := StaffIdentity.project(team_name, state)
-	return _persist_staff_transaction(StaffContracts.hire(
-		state, role, candidate, season_serial, round_index), team_name, state, before)
+	if plan["origin_team_key"] != team_name:
+		candidate[StaffIdentity.ORIGIN_FIELD] = plan["origin_team_key"]
+	var result := StaffContracts.hire(state, role, candidate, season_serial, round_index)
+	if not result["changed"]:
+		return str(result["message"])
+	var retained: Variant = StaffIdentity.retained_registry(team_name, before, state)
+	if retained is Dictionary:
+		state[StaffIdentity.KEY] = retained
+		var verified := StaffHumanMarket.project(team_data)
+		if verified["status"] == "ok" and save():
+			return str(result["message"])
+	# Do not charge or keep a new employment in memory on failed commit.
+	state.clear()
+	state.merge(previous, true)
+	return "Falha ao confirmar contratação. Operação revertida."
 
 func staff_release(team_name: String, role: String) -> String:
 	var state := get_team(team_name)

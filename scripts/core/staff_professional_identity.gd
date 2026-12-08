@@ -5,6 +5,8 @@ extends RefCounted
 const Bridge = preload("res://scripts/core/staff_architecture_bridge.gd")
 const KEY := "staff_identity_registry"
 const SCHEMA := 1
+const TRANSFER_SCHEMA := 2
+const ORIGIN_FIELD := "staff_identity_origin_team_key"
 const PREFIX := "apex:legacy:v1:"
 const TEXT_FIELDS := ["name", "specialty"]
 
@@ -17,7 +19,7 @@ static func empty_registry() -> Dictionary:
     return {"schema": SCHEMA, "persons": {}}
 
 static func _valid_schema(value: Variant) -> bool:
-    return (value is int or value is float) and value == SCHEMA
+    return (value is int or value is float) and (value == SCHEMA or value == TRANSFER_SCHEMA)
 
 static func _valid_registry(raw: Variant, origin: String) -> bool:
     if not raw is Dictionary or raw.size() != 2 or not _valid_schema(raw.get("schema")) or not raw.get("persons") is Dictionary:
@@ -28,7 +30,7 @@ static func _valid_registry(raw: Variant, origin: String) -> bool:
             return false
         if not entry.get("legacy_catalog_id") is String or not entry.get("origin_team_key") is String:
             return false
-        if entry["origin_team_key"] != origin or entry.get("person_id") != id or person_id(origin, entry["legacy_catalog_id"]) != id:
+        if (raw["schema"] == SCHEMA and entry["origin_team_key"] != origin) or entry.get("person_id") != id or person_id(entry["origin_team_key"], entry["legacy_catalog_id"]) != id or str(id).is_empty():
             return false
         for field in entry:
             if not field in ["person_id", "origin_team_key", "legacy_catalog_id"] + TEXT_FIELDS:
@@ -45,7 +47,7 @@ static func project(origin: String, snapshot: Dictionary) -> Dictionary:
             result["diagnostics"].append("invalid_identity_registry")
             return result
         result["registry"] = snapshot[KEY].duplicate(true)
-        result["registry"]["schema"] = SCHEMA
+        result["registry"]["schema"] = int(snapshot[KEY]["schema"])
     var view := Bridge.project(origin, snapshot)
     if not view["diagnostics"].is_empty():
         result["status"] = "blocked"
@@ -56,8 +58,17 @@ static func project(origin: String, snapshot: Dictionary) -> Dictionary:
         if slot["status"] != "occupied":
             continue
         var p: Dictionary = slot["person"]
-        var id := person_id(origin, p["id"])
-        var entry: Dictionary = people.get(id, {"person_id": id, "origin_team_key": origin, "legacy_catalog_id": p["id"]}).duplicate(true)
+        var contract: Dictionary = snapshot["staff_roster"][slot["legacy_role"]]
+        var source: Variant = contract.get(ORIGIN_FIELD, origin)
+        if not source is String or str(source).strip_edges().is_empty():
+            result["status"] = "blocked"
+            result["diagnostics"].append("invalid_transfer_origin:" + slot["legacy_role"])
+            continue
+        var source_key: String = source
+        if source_key != origin:
+            result["registry"]["schema"] = TRANSFER_SCHEMA
+        var id := person_id(source_key, p["id"])
+        var entry: Dictionary = people.get(id, {"person_id": id, "origin_team_key": source_key, "legacy_catalog_id": p["id"]}).duplicate(true)
         for field in TEXT_FIELDS:
             if not p.has(field):
                 continue

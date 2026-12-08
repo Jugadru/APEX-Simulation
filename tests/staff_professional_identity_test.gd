@@ -28,6 +28,9 @@ func _initialize() -> void:
         for candidate in Market.MARKET[role]:
             for team_suffix in ["A|B", "A"]:
                 cases += 1
+                # Independent career saves, not competing employers of the same person.
+                path = "user://identity_03_qa_%d.json" % cases
+                g = Garage.new(path)
                 var team: String = "%s:%s" % [team_suffix,candidate.id]
                 var state := g.get_team(team)
                 var before := state.duplicate(true)
@@ -95,7 +98,7 @@ func _initialize() -> void:
     corrupt[Identity.KEY]=future.duplicate(true)
     g.save()
     check(g.staff_identity_snapshot(corrupt_team).diagnostics.has("invalid_identity_registry"),"future schema blocked")
-    check(g.staff_hire_candidate(corrupt_team,"Engenheiro","eng_a",1,0).contains("Rafael"),"legacy contract still operates")
+    check(g.staff_hire_candidate(corrupt_team,"Engenheiro","eng_a",1,0).contains("indisponível") and corrupt.staff_roster.is_empty(),"05.1 blocks new hire on unknown schema")
     check(corrupt[Identity.KEY]==future,"unsupported registry preserved")
     # JSON.parse_string converts every number to float. Compare against the
     # exact parsed representation of the original opaque payload (no filtering).
