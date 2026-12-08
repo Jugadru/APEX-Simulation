@@ -984,6 +984,33 @@
       "checks": []
     },
     {
+      "id": "staff_progressive_discovery_0522",
+      "paths": [
+        "scripts/core/staff_*.gd",
+        "scripts/garage.gd",
+        "scripts/apex_championship_flow.gd",
+        "scripts/apex_atlantic_organization_041.gd",
+        "scripts/apex_staff_screen_0648.gd",
+        "tests/staff_scouting_history_0522_test.gd",
+        "tests/staff_scouting_history_native_0522_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "staff_scouting_history_0522_test.gd",
+          "marker": "SCOUTING_HISTORY_0522_PASS"
+        },
+        {
+          "script": "staff_atlantic_midnight_041_test.gd",
+          "marker": "ATLANTIC_041_PASS"
+        },
+        {
+          "script": "staff_scouting_history_native_0522_test.gd",
+          "marker": "SCOUTING_NATIVE_0522_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "factory_slot_reservations_0924",
       "paths": [
         "scripts/core/workshop_0656.gd",

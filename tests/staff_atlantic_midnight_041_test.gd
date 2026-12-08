@@ -125,6 +125,14 @@ func _run() -> void:
     select_filter(org,8)
     check(org.listing.item_count==1 and org.details.text.contains(rival) and org.details.text.contains("Pessoa identificada"),"watchlist shows actual employer")
     check(org.watch_button.text.contains("Deixar"),"remove contextual action")
+    check(org.details.text.contains("nenhuma registrada"),"no invented previous observations")
+    check(game.garage.staff_observe_completed_gp(game.selected_team,2,1).changed,"capture a GP fixture")
+    game._refresh_staff()
+    check(org.details.text.contains("Temporada 2 · GP 1") and org.details.text.contains("histórico, não situação atual"),"history shown with provenance")
+    var observation_state: Dictionary = game.garage.team_data.duplicate(true)
+    var observation_files := files(game.garage.save_path)
+    game._refresh_staff()
+    check(game.garage.team_data==observation_state and files(game.garage.save_path)==observation_files,"history read-only")
     tabs.current_tab=1
     check(game.staff_market_buttons["eng_b"].disabled and game.staff_market_buttons["eng_b"].tooltip_text.contains("contrato ativo"),"market button blocks employed professional")
     var blocked_state: Dictionary = game.garage.team_data.duplicate(true)
@@ -138,6 +146,7 @@ func _run() -> void:
     check(game.garage.staff_identity_snapshot(game.selected_team).active_by_role.Engenheiro==person_id,"UI rehire retains ID")
     tabs.current_tab=0
     check(org.details.text.contains(game.selected_team) and org.watch_target=="person:"+person_id,"watch target follows rehire")
+    check(org.details.text.contains("Temporada 2 · GP 1") and org.details.text.contains(rival),"past employer remains distinct from current employer")
     org.watch_button.pressed.emit()
     check(org.listing.item_count==0 and not org.watch_button.visible and game.garage.staff_watchlist_snapshot(game.selected_team).targets.is_empty(),"remove through UI")
     game._show_menu()
