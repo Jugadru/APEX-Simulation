@@ -9,6 +9,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from run_strategy_native_047 import plan,command,isolated_env,verify,sha256_file,execute,generated_uids,mango_summary,mango_config
 from compare_strategy_native_047 import InvalidReport
 from types import SimpleNamespace
+from run_renderer_nvidia_047 import parse_query, summarize, PHASES, validate_markers, execute as execute_nvidia
 
 class NativeRunner(unittest.TestCase):
     def test_alternating_order(self):
@@ -118,6 +119,29 @@ class NativeRunner(unittest.TestCase):
             self.assertIn("log_interval=100",mango_config(root))
             self.assertIn("permit_upload=0",mango_config(root))
             with self.assertRaises(InvalidReport): mango_config(root/"bad,path")
+    def test_nvidia_phase_telemetry(self):
+        raw="GPU-ce32093a-108d-aecc-cfc1-8c4dc302fb1a, NVIDIA GeForce GTX 1650, 595.99.02, 4096, 1234, 50, 20, 44, 1410, 6000, [N/A], P2"
+        gpu=parse_query(raw)
+        self.assertIsNone(gpu["power.draw"])
+        self.assertEqual(gpu["memory.used"],1234)
+        for invalid in (raw.replace("4096","8192"),raw.replace("50, 20","101, 20"),raw.replace("44,","nan,"),raw+"\n"+raw):
+            with self.assertRaises(InvalidReport): parse_query(invalid)
+        times=[1000,3000,7000,8000,9000,10000,12000,16000]
+        markers=[{"name":name,"uptime_ms":ms,"ticks_usec":ms*1000} for name,ms in zip(PHASES,times)]
+        samples=[{"start_ns":ms*1000000,"end_ns":ms*1000000+10000000,"metrics":gpu.copy()} for ms in range(500,16500,500)]
+        report=summarize(samples,markers,500000000,16500000000)
+        capture=report["phase_metrics"]["capture"]
+        self.assertEqual(capture["queries"],7)
+        self.assertEqual(capture["metrics"]["utilization.gpu"]["samples"],5)
+        self.assertIsNone(capture["metrics"]["power.draw"]["median"])
+        self.assertEqual(report["phase_metrics"]["first_update_done"]["status"],"INSUFFICIENT_SAMPLES")
+        with self.assertRaises(InvalidReport): summarize(samples[:10],markers,500000000,16500000000)
+        broken=[dict(m) for m in markers];broken[2]["ticks_usec"]+=1000000
+        with self.assertRaises(InvalidReport): validate_markers(broken,500000000,16500000000)
+        with patch("run_renderer_nvidia_047.subprocess.Popen") as launch:
+            with self.assertRaisesRegex(InvalidReport,"explicit Linux idle"):
+                execute_nvidia(SimpleNamespace(approve_idle_hardware=False))
+            launch.assert_not_called()
     def test_no_implicit_execution(self):
         with patch("run_strategy_native_047.sys.platform","linux"), patch("run_strategy_native_047.subprocess.run") as launch:
             with self.assertRaisesRegex(InvalidReport,"explicit idle"):

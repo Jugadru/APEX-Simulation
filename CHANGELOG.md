@@ -1,5 +1,9 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Experimental — 047 NVIDIA-SMI phase telemetry (not released)
+
+- Read-only phase-bounded external GPU queries, raw evidence and conservative clock guards, exact physical replay trace contract. No production changes; CI and physical validation pending.
+
 ## Experimental — 047 fixed-tick replay renderer separation (not released)
 
 - Shared stock setup, detached presentation trace and isolated renderer playback with frozen sporting state. Headless coverage and explicit physical entry point. No default gameplay changes; CI/physical pending.

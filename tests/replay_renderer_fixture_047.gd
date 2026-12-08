@@ -2,6 +2,11 @@ extends "res://tests/strategy_native_fixture_047.gd"
 # Fixed-tick visual trace, separate from the live scheduler benchmark.
 # The trace is generated before playback; no replay seek/step during drawing.
 const DRAW_DELTA := 1.0/30.0
+var phase_markers: Array = []
+
+# Linux /proc/uptime shares the boot-time domain, with centisecond resolution.
+func mark_phase(label: String) -> void:
+	phase_markers.append({"name":label,"uptime_ms":uptime_ms(),"ticks_usec":Time.get_ticks_usec()})
 
 func run_renderer(render: bool, limit: int) -> Dictionary:
 	if limit!=(640 if render else 144) or render==(DisplayServer.get_name().to_lower()=="headless"):
@@ -13,6 +18,7 @@ func run_renderer(render: bool, limit: int) -> Dictionary:
 		return {"error":"Godot 4.7.2 required"}
 	if render and (RenderingServer.get_current_rendering_method()!="forward_plus" or not RenderingServer.get_video_adapter_name().to_lower().contains("gtx 1650")):
 		return {"error":"GTX 1650 Forward+ required"}
+	mark_phase("setup")
 	var prepared: Dictionary=await prepare_case("control",render,false)
 	if prepared.has("error"): return await _finish_result(prepared)
 	var tree: SceneTree=get_tree()
@@ -22,6 +28,7 @@ func run_renderer(render: bool, limit: int) -> Dictionary:
 	var trace: Array=[]
 	var tick_us: Array=[]
 	var capture_us: Array=[]
+	mark_phase("capture")
 	var capture_start: int=Time.get_ticks_usec()
 	host.presentation.reset()
 	host.presentation.capture_completed_tick(host.race.cars)
@@ -39,6 +46,7 @@ func run_renderer(render: bool, limit: int) -> Dictionary:
 		if Time.get_ticks_usec()-capture_start>MAX_WALL_USEC:
 			return await _finish_result({"error":"trace deadline"})
 	var capture_elapsed: int=Time.get_ticks_usec()-capture_start
+	mark_phase("trace_validation")
 	if session.tick!=limit or session.cursor!=2 or session.hashes.size()!=limit or Array(session.hashes).slice(0,144)!=EXPECTED_PREFIX or Codec.digest(host.race.racing_line_profile)!="19973693316d3a3f131efcb3ca57cd46ec6b68d9dfb616a3245572c45c969429":
 		return await _finish_result({"error":"canonical sporting trace mismatch"})
 	host.race.running=false
@@ -49,6 +57,7 @@ func run_renderer(render: bool, limit: int) -> Dictionary:
 	var before_models: int=host.world_view.live_cars.size()
 	var update_us: Array=[]
 	var draw_rows: Array=[]
+	mark_phase("playback")
 	var tree_start: int=Time.get_ticks_usec()
 	var last_draw: int=tree_start
 	# This camera/HUD is not following the live simulation; only the world
@@ -60,6 +69,7 @@ func run_renderer(render: bool, limit: int) -> Dictionary:
 		var start: int=Time.get_ticks_usec()
 		host.world_view.set_race_cars(trace[i],host.focused_id,DRAW_DELTA)
 		update_us.append(Time.get_ticks_usec()-start)
+		if i==0: mark_phase("first_update_done")
 		if host.world_view.live_cars.size()!=24:
 			return await _finish_result({"error":"renderer car coverage"})
 		for car in trace[i]:
@@ -73,12 +83,15 @@ func run_renderer(render: bool, limit: int) -> Dictionary:
 				return await _finish_result({"error":"renderer draw or viewport coverage"})
 			draw_rows.append([i+1,now-last_draw,draws])
 			last_draw=now
+		if i==0: mark_phase("first_iteration_done")
+		if i==26: mark_phase("iteration27_done")
 		if Time.get_ticks_usec()-tree_start>MAX_WALL_USEC:
 			return await _finish_result({"error":"renderer deadline"})
 	var render_elapsed: int=Time.get_ticks_usec()-tree_start
+	mark_phase("playback_done")
 	if Codec.sporting_hash(host.race,session.policy)!=frozen_hash or Codec.digest(session.hashes)!=frozen_hashes or Codec.digest(trace)!=trace_hash:
 		return await _finish_result({"error":"renderer mutated sporting or trace data"})
-	var report: Dictionary={"schema":1,"fixture":"fixed_tick_renderer_047","mode":"physical" if render else "headless_smoke",
+	var report: Dictionary={"schema":2,"phase_markers":phase_markers,"fixture":"fixed_tick_renderer_047","mode":"physical" if render else "headless_smoke",
 		"ticks":limit,"cars":24,"track":"ITA","seed":660,"initial_hash":prepared.initial_hash,"command_hash":prepared.command_hash,
 		"official_prefix_checked":144,"sporting_hashes":Array(session.hashes),"trace_sha256":trace_hash,
 		"trace_bytes":trace_bytes,"simulation_tick_us":tick_us,"capture_us":capture_us,"capture_elapsed_us":capture_elapsed,
