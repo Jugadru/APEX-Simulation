@@ -4,6 +4,10 @@
 
 - 048 Side-by-Side Dynamics integrada pela PR #207 (`9869ca5`), FAST pós-merge 46273343071 PASS; 047 continua oficial. 049 Switchback permanece na PR #208, pendente de homologação. [Contrato](docs/APEX_074_SIDE_BY_SIDE.md).
 
+## Unreleased — Racecraft E1.2 (isolated adaptive estimation research)
+
+- Causal past-prediction scoring, QR with reorthogonalization, hysteretic estimator selection and independent Python SVD reference. Native isolated tests PASS; integrated live CI pending. [Protocol and evidence](docs/racecraft/E12_ADAPTIVE_ESTIMATION.md).
+
 ## Unreleased — Racecraft E1 (isolated causal estimation research)
 
 - Five causal estimators, independent Python/SVD comparison, native synthetic error and unchanged-C2 seam tests, passive live experiment pending exact CI. [Protocol and evidence](docs/racecraft/E1_CAUSAL_ESTIMATION.md).
