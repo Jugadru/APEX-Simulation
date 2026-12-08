@@ -110,7 +110,7 @@ def geodetic_alternative(report):
 def roi_catalog(report):
     """Historical survey catalogue; never treat sheet membership as independence."""
     rr={};report["roi_2012_catalog"]=rr
-    url="https://centrodedescargas.cnig.es/CentroDescargas/catalogo.do?Serie=COREI"
+    url="https://centrodedescargas.cnig.es/CentroDescargas/detalleArchivo?sec=9000002"
     s=PublicSession()
     raw=s.request(url,rr)
     p=parse(raw,rr["final_url"])
@@ -118,6 +118,19 @@ def roi_catalog(report):
     rr["catalog_reference"]="https://datos.gob.es/es/catalogo/e00125901-spaignroi201307150000"
     rr["catalog_fragments"]=[" ".join(t.split())[:400] for t in p.text if re.search(r"octubre|v[eé]rtices|ETRS89|MTN50",t,re.I)][:15]
     rr["independent_checkpoint_count"]=0
+    rr["catalog_replacement"]="REDGE; detail 9000002 is ROI.ZIP, publication date 2023-11-01, not verified historical 2012 survey export"
+    rr["named_archive_observed"]="ROI.ZIP" in " ".join(p.text)
+
+# Exact filenames observed in the successful auxiliary report.
+SEARCH_SCRIPTS=("funciones.js","hojas50.js","configVisor.js","wicket_new.js","menunew.js","arriba.js")
+def select_search_scripts(urls):
+    by_name={}
+    for u in urls:
+        q=urlsplit(u)
+        n=PurePosixPath(q.path).name
+        if q.scheme=="https" and q.netloc=="centrodedescargas.cnig.es" and q.path=="/CentroDescargas/js/"+n and not q.query and not q.fragment and n in SEARCH_SCRIPTS:
+            by_name[n]=u
+    return [by_name[n] for n in SEARCH_SCRIPTS if n in by_name]
 
 def cnig_protocol(report):
     """Inspect real public search JS, rather than resubmit the known ineffective form."""
@@ -125,7 +138,7 @@ def cnig_protocol(report):
     raw=s.request(CNIG_FAMILY,rec)
     p=parse(raw,rec["final_url"])
     rec["public_script_paths"]=[urlsplit(u).path for u in p.scripts]
-    selected=[u for u in p.scripts if re.search(r"busca|catalog|visor|filtro|descarga",urlsplit(u).path,re.I)]
+    selected=select_search_scripts(p.scripts)
     rec["relevant_public_scripts"]=[]
     for u in selected[:6]:
         rr={};rec["relevant_public_scripts"].append(rr)
@@ -137,7 +150,61 @@ def cnig_protocol(report):
             rr["public_search_occurrences"]=len(matches)
             rr["public_search_excerpts"]=[js[max(0,m.start()-100):min(len(js),m.end()+130)] for m in matches[:12]]
         except Exception as e:rr.update(status="BLOCKED",error=type(e).__name__,detail=str(e)[:240])
+    # Only inspect an observed public search route, not hidden download identifiers.
+    rr={};report["cnig_listing_probe"]=rr
+    try:
+        # Same public catalog route family pattern published by the CNIG for PNOAP.
+        # PNOAH is confirmed product code; this is a query hypothesis, not a file URL.
+        url="https://centrodedescargas.cnig.es/CentroDescargas/buscar.do?"+urlencode({"filtro.codFamilia":"PNOAH"})
+        raw=s.request(url,rr)
+        q=parse(raw,rr["final_url"])
+        from research_valencia_remaining_039a54 import candidate_names, exact_links
+        rr["named_candidates"]=candidate_names(q)
+        rr["exact_direct_links"]=[{"filename":n,"url":u} for n,u in exact_links(q)]
+        rr["public_forms"]=[{"action":urlsplit(f["action"]).path,"method":f["method"],"field_names":sorted(f["fields"])} for f in q.forms][:20]
+        rr["search_filter_names"]=sorted(set(re.findall(r'\bname\s*=\s*["\x27](filtro\.[A-Za-z0-9_.]+)["\x27]',raw.decode("utf8",errors="replace"))))[:60]
+        # No claim of successful filtering merely from HTTP200.
+    except Exception as e:rr.update(status="BLOCKED",error=type(e).__name__,detail=str(e)[:240])
     report["cnig_cog_acquired"]=False
+
+def survey_sheet_inventory(report):
+    """Public IGN monument sheets: source bytes only, no automatic checkpoint promotion."""
+    from urllib.request import Request,build_opener
+    from urllib.parse import urljoin
+    from html.parser import HTMLParser
+    from research_valencia_original_039a54 import NoRedirect
+    root="https://datos-geodesia.ign.es/Red_Geodesica/Hoja0722/"
+    def acquire(url,limit):
+        q=urlsplit(url)
+        if q.scheme!="https" or q.netloc!="datos-geodesia.ign.es" or q.query or q.fragment or not (url==root or re.fullmatch(re.escape(root)+r"0722[0-9]{2}\.pdf",url)):
+            raise ValueError("not an observed official sheet resource")
+        with build_opener(NoRedirect()).open(Request(url,headers={"User-Agent":"APEX historical cartography research"}),timeout=25) as res:
+            if res.status!=200 or res.geturl()!=url:raise ValueError("unexpected response")
+            data=res.read(limit+1)
+            if len(data)>limit:raise ValueError("resource exceeds budget")
+            return data,{"url":url,"bytes":len(data),"sha256":digest(data),"http":res.status}
+    class Links(HTMLParser):
+        def __init__(self):super().__init__();self.links=[]
+        def handle_starttag(self,tag,attrs):
+            if tag=="a" and dict(attrs).get("href"):
+                u=urljoin(root,dict(attrs)["href"])
+                if re.fullmatch(re.escape(root)+r"0722[0-9]{2}\.pdf",u):self.links.append(u)
+    raw,rr=acquire(root,1024*1024)
+    p=Links();p.feed(raw.decode("utf8",errors="replace"))
+    report["survey_sheet_directory"]=rr
+    urls=sorted(set(p.links))
+    report["survey_sheet_pdf_inventory"]=urls
+    report["survey_sheet_pdf_receipts"]=[]
+    if len(urls)>20:raise ValueError("unexpected sheet inventory")
+    for u in urls:
+        rec={"url":u}
+        try:
+            data,rec=acquire(u,4*1024*1024)
+            if not data.startswith(b"%PDF-"):raise ValueError("not PDF")
+            rec["status"]="received_pdf_bytes"
+        except Exception as e:rec.update(status="BLOCKED",error=type(e).__name__,detail=str(e)[:200])
+        report["survey_sheet_pdf_receipts"].append(rec)
+    report["survey_checkpoint_gate"]={"eligible":0,"status":"BLOCKED","reason":"document acquisition does not establish image correspondence or independence"}
 
 def tests():
     checks=[]
@@ -161,6 +228,9 @@ def tests():
     check("nested_shapefile_intersection",q["layers"][0]["covered_area_fraction"]==1)
     check("date_attribute_preserved",q["layers"][0]["records"][0]["attributes"]["FECHA"]=="2012-07-20")
     check("no_icv_lineage_assumption",not q["icv_pixel_lineage_verified"])
+    base="https://centrodedescargas.cnig.es/CentroDescargas/"
+    check("select_actual_search_scripts",select_search_scripts([base+"proj4js/proj4.js",base+"js/funciones.js",base+"js/hojas50.js",base+"js/funciones.js"])==[base+"js/funciones.js",base+"js/hojas50.js"])
+    check("reject_unapproved_script_origin",not select_search_scripts(["https://evil.test/CentroDescargas/js/funciones.js",base+"js/funciones.js?x=1"]))
     return checks
 
 def main():
@@ -172,7 +242,7 @@ def main():
         print("APEX_039A54_AUXILIARY "+json.dumps(r,ensure_ascii=True),flush=True)
     save()
     if p.self_test_only:return
-    for name,fn in [("auxiliary",inspect_aux),("geodetic",geodetic_alternative),("roi_catalog",roi_catalog),("cnig_protocol",cnig_protocol)]:
+    for name,fn in [("auxiliary",inspect_aux),("geodetic",geodetic_alternative),("roi_catalog",roi_catalog),("survey_sheet",survey_sheet_inventory),("cnig_protocol",cnig_protocol)]:
         try:fn(r)
         except Exception as e:r[name+"_error"]={"type":type(e).__name__,"detail":str(e)[:240]}
         save()
