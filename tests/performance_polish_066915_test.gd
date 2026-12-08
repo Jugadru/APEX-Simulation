@@ -581,6 +581,7 @@ func _probe_renderer_fixture_047() -> void:
 	check(report.official_prefix_checked==144 and report.sporting_hashes.size()==144 and report.frozen_tick==144 and report.commands_consumed==2,"renderer canonical trace and frozen sporting endpoint")
 	check(report.simulation_tick_us.size()==144 and report.capture_us.size()==144 and report.renderer_update_us.size()==144,"renderer fixed workload coverage")
 	check(report.draw_rows.is_empty() and report.mode=="headless_smoke" and report.models_after_playback==24,"renderer smoke does not claim physical draws")
+	check(report.inspection.is_empty(),"ordinary renderer smoke has no inspection hold")
 	check(report.trace_sha256.length()==64 and report.trace_bytes>0 and report.pose_digest.length()==64,"renderer detached trace and pose receipts")
 	var phase_names: Array=[]
 	var ordered: bool=true

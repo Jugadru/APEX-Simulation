@@ -943,6 +943,47 @@
       "checks": []
     },
     {
+      "id": "staff_scouting_network_052",
+      "paths": [
+        "scripts/core/staff_*.gd",
+        "scripts/garage.gd",
+        "scripts/apex_atlantic_organization_041.gd",
+        "tests/staff_scouting_052_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "staff_scouting_052_test.gd",
+          "marker": "SCOUTING_052_PASS"
+        },
+        {
+          "script": "staff_atlantic_midnight_041_test.gd",
+          "marker": "ATLANTIC_041_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "staff_watchlist_0521",
+      "paths": [
+        "scripts/core/staff_*.gd",
+        "scripts/garage.gd",
+        "scripts/apex_atlantic_organization_041.gd",
+        "scripts/apex_staff_screen_0648.gd",
+        "tests/staff_watchlist_0521_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "staff_watchlist_0521_test.gd",
+          "marker": "WATCHLIST_0521_PASS"
+        },
+        {
+          "script": "staff_atlantic_midnight_041_test.gd",
+          "marker": "ATLANTIC_041_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "factory_slot_reservations_0924",
       "paths": [
         "scripts/core/workshop_0656.gd",

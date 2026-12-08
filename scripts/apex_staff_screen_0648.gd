@@ -60,6 +60,11 @@ static func _build_staff(host) -> void:
     outer.add_child(workspace)
     var organization := Atlantic.new()
     organization.build()
+    organization.watch_requested.connect(func(target: String, follow: bool):
+        var result: Dictionary = host.garage.staff_watchlist_set(host.selected_team, target, follow)
+        host._refresh_staff()
+        organization.show_watch_result(str(result["message"]))
+    )
     workspace.add_child(organization)
     workspace.set_tab_title(0, "Organização")
     var legacy := VBoxContainer.new()
@@ -177,7 +182,7 @@ static func _refresh_staff(host) -> void:
     else:
         host.staff_action_hint.text = "Ações de gestão exigem uma temporada ativa. No GP avulso, perfis e relações permanecem consultivos."
     var org = host.staff_card.find_child("Organization", true, false)
-    org.refresh(host.selected_team, host.garage.staff_positions_snapshot(host.selected_team), host.garage.staff_identity_snapshot(host.selected_team), host.garage.staff_human_market_snapshot())
+    org.refresh(host.selected_team, host.garage.staff_positions_snapshot(host.selected_team), host.garage.staff_identity_snapshot(host.selected_team), host.garage.staff_human_market_snapshot(), host.garage.staff_watchlist_snapshot(host.selected_team))
     var relationships: Array[String] = host.garage.staff_soul_relations(host.selected_team)
     host.staff_relations_label.text = "RELAÇÕES ENTRE DEPARTAMENTOS\n" + (
         "\n".join(relationships) if not relationships.is_empty() else "Contrate pelo menos dois titulares para gerar relações de equipe.")
