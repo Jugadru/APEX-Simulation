@@ -1,5 +1,9 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Experimental — 047 fixed-tick replay renderer separation (not released)
+
+- Shared stock setup, detached presentation trace and isolated renderer playback with frozen sporting state. Headless coverage and explicit physical entry point. No default gameplay changes; CI/physical pending.
+
 ## Experimental — 047 MangoHud sampled telemetry (not released)
 
 - Optional operator-only external CSV capture, isolated configuration and raw SHA256, package-bound, separate overlay-enabled cohort. No runtime gameplay changes; CI and physical APEX validation pending.

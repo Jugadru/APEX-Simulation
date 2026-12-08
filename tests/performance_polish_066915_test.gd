@@ -6,6 +6,7 @@ const Race = preload("res://scripts/race_engine.gd")
 const Replay = preload("res://scripts/core/race_replay_0660.gd")
 const Codec = preload("res://scripts/core/race_state_codec_0660.gd")
 const NativeFixture047 = preload("res://tests/strategy_native_fixture_047.gd")
+const RendererFixture047 = preload("res://tests/replay_renderer_fixture_047.gd")
 const Stint = preload("res://scripts/core/race_stint_optimizer.gd")
 const Perf = preload("res://scripts/debug/apex_perf_trace_0657.gd")
 var checks: int = 0
@@ -138,6 +139,7 @@ func _run() -> void:
 	_probe_cross_lap_047(race, nominated)
 	_probe_enabled_race_047(season.teams, ita)
 	await _probe_native_fixture_047()
+	await _probe_renderer_fixture_047()
 	check(race.cars.size() == 24, "real grid of 24 drivers")
 	var car: Dictionary = race.player_cars()[0]
 	var car_id: int = int(car.get("id",-1))
@@ -567,6 +569,21 @@ func _probe_native_fixture_047() -> void:
 			check(report.compact_exercised,"native fixture positive compact exercise")
 		print("STRATEGY_NATIVE_FIXTURE_047_SMOKE ",JSON.stringify({"variant":variant,"ticks":report.observed_ticks,"official_prefix_checked":report.official_prefix_checked,"mode":report.mode}))
 	check(not Stint.experimental_adaptive_retention_047 and not Stint.experimental_compact_state_047,"native fixture options reset")
+
+func _probe_renderer_fixture_047() -> void:
+	var fixture=RendererFixture047.new()
+	root.add_child(fixture)
+	var report: Dictionary=await fixture.run_renderer(false,144)
+	fixture.queue_free()
+	await process_frame
+	check(not report.has("error"),"renderer trace headless smoke "+str(report.get("error","")))
+	if report.has("error"): return
+	check(report.official_prefix_checked==144 and report.sporting_hashes.size()==144 and report.frozen_tick==144 and report.commands_consumed==2,"renderer canonical trace and frozen sporting endpoint")
+	check(report.simulation_tick_us.size()==144 and report.capture_us.size()==144 and report.renderer_update_us.size()==144,"renderer fixed workload coverage")
+	check(report.draw_rows.is_empty() and report.mode=="headless_smoke" and report.models_after_playback==24,"renderer smoke does not claim physical draws")
+	check(report.trace_sha256.length()==64 and report.trace_bytes>0 and report.pose_digest.length()==64,"renderer detached trace and pose receipts")
+	check(not Stint.experimental_compact_state_047 and not Stint.experimental_adaptive_retention_047,"renderer experimental flags reset")
+	print("RENDERER_047_SMOKE ",JSON.stringify({"ticks":report.ticks,"trace_sha256":report.trace_sha256,"frozen_tick":report.frozen_tick,"models":report.models_after_playback,"mode":report.mode}))
 
 func _finish() -> void:
 	if failures.is_empty():

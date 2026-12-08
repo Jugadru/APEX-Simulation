@@ -150,44 +150,12 @@ func run(variant: String, render: bool, instrument: bool, limit: int) -> Diction
 		return {"error":"Godot 4.7.2 required"}
 	if render and (RenderingServer.get_current_rendering_method()!="forward_plus" or not RenderingServer.get_video_adapter_name().to_lower().contains("gtx 1650")):
 		return {"error":"reference GTX 1650 Forward+ required"}
-	_reset_options()
-	Stint.experimental_exact_prefix_cache_047=variant!="control"
-	Stint.experimental_cross_lap_047=variant!="control"
-	Stint.experimental_compact_state_047=variant!="control"
-	Stint.experimental_adaptive_retention_047=variant=="adaptive"
-	profile=instrument
+	var prepared: Dictionary=await prepare_case(variant,render,instrument)
+	if prepared.has("error"): return await _finish_result(prepared)
 	var tree: SceneTree=get_tree()
-	host=load("res://scenes/main.tscn").instantiate()
-	tree.root.add_child(host)
-	for i in range(5): await tree.process_frame
-	host.set_process(false)
-	Fixture.configure(host,"stock",660)
-	var found: bool=false
-	for i in range(host.season_tracks.size()):
-		if str(host.season_tracks[i].code)=="ITA":
-			host.selected_track_index=i
-			found=true
-			break
-	if not found: return await _finish_result({"error":"Monza not found"})
-	host.replay_recording_enabled=true
-	host._start_race()
-	if not Fixture.matches(host,"stock",660) or host.race.lap_count!=53 or host.replay_session==null:
-		return await _finish_result({"error":"stock fixture mismatch"})
-	host._change_speed(5)
-	host._change_visual_setting(2)
 	var session=host.replay_session
-	if not session.enable_catalog_geometry_047() or session.experimental_position_segments:
-		return await _finish_result({"error":"geometry or segment defaults"})
-	session.experimental_position_segments=true
-	var compound: String=host.race.available_pit_compounds()[0]
-	for car in host.race.player_cars():
-		if not session.enqueue("order_pit",[int(car.id),compound],3):
-			return await _finish_result({"error":"command enqueue"})
-	var initial_hash: String=Codec.sporting_hash(host.race,session.policy)
-	var command_hash: String=JSON.stringify(session.commands).sha256_text()
-	for i in range(5): await tree.process_frame
-	if host.render_mode!=1 or not host.world_container.is_visible_in_tree() or (render and tree.root.size!=Vector2i(1920,1080)):
-		return await _finish_result({"error":"3D or exact viewport unavailable"})
+	var initial_hash: String=prepared.initial_hash
+	var command_hash: String=prepared.command_hash
 	if render: RenderingServer.frame_post_draw.connect(_post_draw)
 	var process_start_ticks: int=proc_start_ticks()
 	var start_uptime_ms: int=uptime_ms()
@@ -230,3 +198,45 @@ func run(variant: String, render: bool, instrument: bool, limit: int) -> Diction
 		return await _finish_result({"error":"incomplete render coverage"})
 	var report: Dictionary={"schema":3,"fixture":"stock_ui_v1","variant":variant,"profile":profile,"mode":"render" if render else "headless_smoke","full_race":false,"track":"ITA","seed":660,"laps":53,"cars":24,"requested_ticks":limit,"observed_ticks":session.tick,"exact_endpoint":session.tick==limit,"hashes":hashes,"initial_hash":initial_hash,"command_hash":command_hash,"official_prefix_checked":official_count,"commands_consumed":session.cursor,"elapsed_usec":ended-race_start_usec,"frames":frame_rows,"spike_rows":spike_rows,"first_draw_profile":first_draw_profile,"pipeline_baseline":pipeline_baseline,"pipeline_samples":pipeline_samples,"first_draw_tick":first_tick,"first_draw_elapsed_usec":first_draw_elapsed_usec,"last_draw_elapsed_usec":previous_usec-race_start_usec if previous_usec>0 else -1,"sync_checked":sync_checked,"sync_mismatches":sync_mismatches,"world_draw_frames":world_draw_frames,"memory_samples":memory_samples,"pid":OS.get_process_id(),"process_start_ticks":process_start_ticks,"start_uptime_ms":start_uptime_ms,"end_uptime_ms":uptime_ms(),"viewport":[tree.root.size.x,tree.root.size.y],"world_viewport":[host.world_viewport.size.x,host.world_viewport.size.y],"renderer":RenderingServer.get_current_rendering_method(),"display":DisplayServer.get_name(),"adapter":RenderingServer.get_video_adapter_name(),"godot":version.string,"compact_exercised":exercised}
 	return await _finish_result(report)
+
+# Common stock fixture setup; timing remains after this method returns.
+func prepare_case(variant: String, render: bool, instrument: bool) -> Dictionary:
+	_reset_options()
+	Stint.experimental_exact_prefix_cache_047=variant!="control"
+	Stint.experimental_cross_lap_047=variant!="control"
+	Stint.experimental_compact_state_047=variant!="control"
+	Stint.experimental_adaptive_retention_047=variant=="adaptive"
+	profile=instrument
+	var tree: SceneTree=get_tree()
+	host=load("res://scenes/main.tscn").instantiate()
+	tree.root.add_child(host)
+	for i in range(5): await tree.process_frame
+	host.set_process(false)
+	Fixture.configure(host,"stock",660)
+	var found: bool=false
+	for i in range(host.season_tracks.size()):
+		if str(host.season_tracks[i].code)=="ITA":
+			host.selected_track_index=i
+			found=true
+			break
+	if not found: return {"error":"Monza not found"}
+	host.replay_recording_enabled=true
+	host._start_race()
+	if not Fixture.matches(host,"stock",660) or host.race.lap_count!=53 or host.replay_session==null:
+		return {"error":"stock fixture mismatch"}
+	host._change_speed(5)
+	host._change_visual_setting(2)
+	var session=host.replay_session
+	if not session.enable_catalog_geometry_047() or session.experimental_position_segments:
+		return {"error":"geometry or segment defaults"}
+	session.experimental_position_segments=true
+	var compound: String=host.race.available_pit_compounds()[0]
+	for car in host.race.player_cars():
+		if not session.enqueue("order_pit",[int(car.id),compound],3):
+			return {"error":"command enqueue"}
+	var initial_hash: String=Codec.sporting_hash(host.race,session.policy)
+	var command_hash: String=JSON.stringify(session.commands).sha256_text()
+	for i in range(5): await tree.process_frame
+	if host.render_mode!=1 or not host.world_container.is_visible_in_tree() or (render and tree.root.size!=Vector2i(1920,1080)):
+		return {"error":"3D or exact viewport unavailable"}
+	return {"initial_hash":initial_hash,"command_hash":command_hash}
