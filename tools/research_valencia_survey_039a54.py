@@ -30,13 +30,18 @@ def extract_layout(text,expected):
         return matches[0]
     number=re.search(r"(?<!\d)0?"+re.escape(expected.lstrip("0"))+r"(?!\d)",unique_line(r"N[uú]mero"))
     if not number:raise ValueError("sheet identity mismatch")
-    lon=dms(list(DMS.finditer(unique_line(r"Longitud")))[-1])
-    lat=dms(list(DMS.finditer(unique_line(r"Latitud")))[-1])
+    def last_match(pattern,label):
+        row=unique_line(label)
+        matches=list(pattern.finditer(row))
+        if not matches:raise ValueError("unsupported coordinate row "+label+": "+row.strip()[:240])
+        return matches[-1]
+    lon=dms(last_match(DMS,r"Longitud"))
+    lat=dms(last_match(DMS,r"Latitud"))
     if not (-1.0<lon<0.5 and 38.8<lat<40.0):raise ValueError("unexpected geographic coordinate")
     # Independently check the rightmost UTM coordinate against geographic ETRS89;
     # ED50-only or wrong-column numbers must fail this internal consistency test.
-    x=decimal(list(METRIC.finditer(unique_line(r"X[.\s]*:")))[-1].group(1))
-    y=decimal(list(METRIC.finditer(unique_line(r"Y[.\s]*:")))[-1].group(1))
+    x=decimal(last_match(METRIC,r"X[.\s]*:").group(1))
+    y=decimal(last_match(METRIC,r"Y[.\s]*:").group(1))
     xx,yy=TR.transform(lon,lat)
     delta=math.hypot(x-xx,y-yy)
     if not math.isfinite(delta) or delta>1.0:raise ValueError("geographic/projected coordinate disagreement")
