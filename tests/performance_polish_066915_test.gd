@@ -582,6 +582,16 @@ func _probe_renderer_fixture_047() -> void:
 	check(report.simulation_tick_us.size()==144 and report.capture_us.size()==144 and report.renderer_update_us.size()==144,"renderer fixed workload coverage")
 	check(report.draw_rows.is_empty() and report.mode=="headless_smoke" and report.models_after_playback==24,"renderer smoke does not claim physical draws")
 	check(report.trace_sha256.length()==64 and report.trace_bytes>0 and report.pose_digest.length()==64,"renderer detached trace and pose receipts")
+	var phase_names: Array=[]
+	var ordered: bool=true
+	var prior_ms: int=-1
+	var prior_us: int=-1
+	for marker in report.phase_markers:
+		phase_names.append(marker.name)
+		ordered=ordered and int(marker.uptime_ms)>=0 and int(marker.uptime_ms)>=prior_ms and int(marker.ticks_usec)>=prior_us
+		prior_ms=int(marker.uptime_ms)
+		prior_us=int(marker.ticks_usec)
+	check(report.schema==2 and ordered and phase_names==["setup","capture","trace_validation","playback","first_update_done","first_iteration_done","iteration27_done","playback_done"],"renderer phase clock markers and order")
 	check(not Stint.experimental_compact_state_047 and not Stint.experimental_adaptive_retention_047,"renderer experimental flags reset")
 	print("RENDERER_047_SMOKE ",JSON.stringify({"ticks":report.ticks,"trace_sha256":report.trace_sha256,"frozen_tick":report.frozen_tick,"models":report.models_after_playback,"mode":report.mode}))
 

@@ -927,6 +927,22 @@
       "checks": []
     },
     {
+      "id": "staff_professional_exclusivity_051",
+      "paths": [
+        "scripts/core/staff_*.gd",
+        "scripts/garage.gd",
+        "scripts/apex_staff_screen_0648.gd",
+        "tests/staff_professional_exclusivity_051_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "staff_professional_exclusivity_051_test.gd",
+          "marker": "STAFF_EXCLUSIVITY_051_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "factory_slot_reservations_0924",
       "paths": [
         "scripts/core/workshop_0656.gd",

@@ -92,6 +92,23 @@ func _run() -> void:
     check(org.details.text.contains("Vaga disponível") and org.selected_key==stable,"released position stays")
     select_filter(org,6)
     check(org.listing.item_count==1 and org.heading.text.contains("Clara") and org.details.text.contains("Sem contrato ativo"),"departed identity available")
+    # 0.5.1: existing UI must not imply that a transferred employee is free.
+    var person_id: String = org.selected_key
+    var rival := "QA rival"
+    check(game.garage.staff_hire_candidate(rival,"Engenheiro","eng_b",2,0).contains("Clara"),"rival hires same released professional")
+    game._refresh_staff()
+    check(org.details.text.contains(rival) and not org.details.text.contains("Sem contrato ativo"),"directory displays actual observed employer")
+    tabs.current_tab=1
+    check(game.staff_market_buttons["eng_b"].disabled and game.staff_market_buttons["eng_b"].tooltip_text.contains("contrato ativo"),"market button blocks employed professional")
+    var blocked_state: Dictionary = game.garage.team_data.duplicate(true)
+    var blocked_files := files(game.garage.save_path)
+    game.staff_market_buttons["eng_b"].pressed.emit()
+    check(game.garage.team_data==blocked_state and files(game.garage.save_path)==blocked_files,"stale UI command rejected by Garage")
+    game.garage.staff_release(rival,"Engenheiro")
+    game._refresh_staff()
+    check(not game.staff_market_buttons["eng_b"].disabled,"release re-enables candidate")
+    game.staff_market_buttons["eng_b"].pressed.emit()
+    check(game.garage.staff_identity_snapshot(game.selected_team).active_by_role.Engenheiro==person_id,"UI rehire retains ID")
     game._show_menu()
     check(not game.staff_root.visible and game.menu_root.visible,"return to menu")
     print("ATLANTIC_041_RESULT passed=",passed," failed=",failed)

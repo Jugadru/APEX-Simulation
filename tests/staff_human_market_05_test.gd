@@ -3,6 +3,7 @@ const Index = preload("res://scripts/core/staff_human_market_index.gd")
 const Market = preload("res://scripts/core/staff_market_0648.gd")
 const Identity = preload("res://scripts/core/staff_professional_identity.gd")
 const Garage = preload("res://scripts/garage.gd")
+const Contracts = preload("res://scripts/core/staff_contracts.gd")
 var passed := 0
 var failed := 0
 
@@ -35,7 +36,7 @@ func file_bytes(path: String) -> Array:
 
 func _initialize() -> void:
     var blank := Index.project({})
-    check(blank.status=="ok" and blank.read_only and not blank.global_hiring_enabled,"empty scope read-only")
+    check(blank.status=="ok" and blank.read_only and blank.global_hiring_enabled,"empty scope read-only")
     check(blank.candidates.size()==12 and blank.people.is_empty(),"12 catalogue entries no fictitious people")
     for role in Market.ROLES:
         for spec in Market.MARKET[role]:
@@ -85,9 +86,14 @@ func _initialize() -> void:
     var bytes := file_bytes(path)
     check(game.staff_human_market_snapshot().people.is_empty() and game.team_data==before and file_bytes(path)==bytes,"Garage blank read no writes")
     game.staff_hire_candidate("A","Engenheiro","eng_b",1,0)
-    game.staff_hire_candidate("B","Engenheiro","eng_b",1,0)
+    # Reconstruct pre-0.5.1 clone using the historical contract mechanism,
+    # not the now-exclusive public Garage hiring route.
+    var legacy := game.get_team("B")
+    Contracts.hire(legacy,"Engenheiro",Market.candidate("Engenheiro","eng_b"),1,0)
+    legacy[Identity.KEY] = Identity.project("B",legacy)["registry"]
+    game.save()
     var two := game.staff_human_market_snapshot()
-    check(candidate(two,"eng_b").status=="ambiguous_legacy" and candidate(two,"eng_b").observed_active_count==2,"legacy hire authority unchanged in 0.5")
+    check(candidate(two,"eng_b").status=="ambiguous_legacy" and candidate(two,"eng_b").observed_active_count==2,"legacy clone preserved from pre-exclusivity save")
     game.staff_release("A","Engenheiro")
     var after := game.staff_human_market_snapshot()
     check(candidate(after,"eng_b").status=="ambiguous_legacy" and candidate(after,"eng_b").observed_active_count==1,"release observed")

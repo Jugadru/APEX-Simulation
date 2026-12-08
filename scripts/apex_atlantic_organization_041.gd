@@ -11,6 +11,7 @@ const FILTERS := ["all","direction","technical","competition","operations","mana
 const STATES := {"occupied":"Com titular","vacant":"Vaga disponível","not_supported":"Planejado · indisponível","unknown":"Dados indisponíveis"}
 var view: Dictionary = {}
 var identities: Dictionary = {}
+var market: Dictionary = {}
 var current_team := ""
 var selected_key := ""
 var filter: OptionButton
@@ -109,13 +110,14 @@ func build() -> void:
     details.name = "OrganizationDetails"
     label(self,"Planejado não significa vaga aberta. Contratos e decisões existentes continuam na aba Gestão.",15,MUTED)
 
-func refresh(team: String, positions: Dictionary, people: Dictionary) -> void:
+func refresh(team: String, positions: Dictionary, people: Dictionary, observed_market: Dictionary) -> void:
     if current_team != team:
         selected_key = ""
         filter.select(0)
     current_team = team
     view = positions.duplicate(true)
     identities = people.duplicate(true)
+    market = observed_market.duplicate(true)
     var occupied := 0
     var vacant := 0
     var planned := 0
@@ -138,6 +140,18 @@ func _append(key: String, title: String, data: Dictionary) -> void:
     var i := listing.add_item(title)
     listing.set_item_metadata(i,{"key":key,"data":data})
 
+func _observed_employment(id: String, local_role: String) -> String:
+    if not local_role.is_empty():
+        return local_role + " · " + current_team
+    if market.get("status") != "ok":
+        return "Situação de mercado desconhecida"
+    for person in market.get("people", []):
+        if person["person_id"] == id:
+            if person["employment"] == "observed_active":
+                return str(person["legacy_role"]) + " · " + str(person["employer_team_key"])
+            return "Sem contrato ativo observado"
+    return "Situação de mercado desconhecida"
+
 func _populate() -> void:
     listing.clear()
     var f: String = FILTERS[filter.selected]
@@ -150,7 +164,8 @@ func _populate() -> void:
             for id in ids:
                 var person: Dictionary = people[id]
                 var role := str(active.find_key(id)) if active.values().has(id) else ""
-                _append(id,"%s — %s" % [person.get("name","Nome indisponível"),role if not role.is_empty() else "Sem vínculo"],{"person":person,"role":role})
+                var employment := _observed_employment(id, role)
+                _append(id,"%s — %s" % [person.get("name","Nome indisponível"),employment],{"person":person,"role":role,"employment":employment})
     else:
         for p in view.get("positions",[]):
             if f != "all" and p["department"] != f:
@@ -196,7 +211,7 @@ func _select(index: int) -> void:
         var person: Dictionary = data["person"]
         context.text = "PERSONNEL DIRECTORY"
         heading.text = str(person.get("name","Nome indisponível"))
-        details.text = "Especialidade: %s\n\nVínculo atual: %s\n\nOrigem do registro: %s\n\nTrajetória anterior, ambições e perfil ampliado: ainda não disponíveis." % [person.get("specialty","Não registrada"),data["role"] if not str(data["role"]).is_empty() else "Sem contrato ativo",person["origin_team_key"]]
+        details.text = "Especialidade: %s\n\nVínculo observado: %s\n\nOrigem do registro: %s\n\nTrajetória anterior, ambições e perfil ampliado: ainda não disponíveis." % [person.get("specialty","Não registrada"),data["employment"],person["origin_team_key"]]
         return
     context.text = str(DEPARTMENTS.get(data["department"],data["department"])).to_upper() + " / POSIÇÃO"
     heading.text = data["label"]

@@ -177,7 +177,7 @@ static func _refresh_staff(host) -> void:
     else:
         host.staff_action_hint.text = "Ações de gestão exigem uma temporada ativa. No GP avulso, perfis e relações permanecem consultivos."
     var org = host.staff_card.find_child("Organization", true, false)
-    org.refresh(host.selected_team, host.garage.staff_positions_snapshot(host.selected_team), host.garage.staff_identity_snapshot(host.selected_team))
+    org.refresh(host.selected_team, host.garage.staff_positions_snapshot(host.selected_team), host.garage.staff_identity_snapshot(host.selected_team), host.garage.staff_human_market_snapshot())
     var relationships: Array[String] = host.garage.staff_soul_relations(host.selected_team)
     host.staff_relations_label.text = "RELAÇÕES ENTRE DEPARTAMENTOS\n" + (
         "\n".join(relationships) if not relationships.is_empty() else "Contrate pelo menos dois titulares para gerar relações de equipe.")
@@ -218,4 +218,6 @@ static func _refresh_staff(host) -> void:
             button.text = "CONTRATAR   %s  |  %s / %s  |  bônus %s  |  %s/GP" % [
                 str(entry["name"]), str(soul["personality"]), str(soul["style"]),
                 StaffMarket.money(int(entry["signing"])), StaffMarket.money(int(entry["salary"]))]
-            button.disabled = not position.is_empty() or int(state["budget"]) < int(entry["signing"])
+            var plan: Dictionary = host.garage.staff_hiring_plan(host.selected_team, role, str(entry["id"]))
+            button.disabled = not position.is_empty() or int(state["budget"]) < int(entry["signing"]) or not plan["allowed"]
+            button.tooltip_text = str(plan["message"]) if not plan["allowed"] else ""
