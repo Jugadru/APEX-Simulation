@@ -1,0 +1,117 @@
+{
+  "source_commit": "a3b456b4e839932696a3959dd85c4d14c07d5f76",
+  "run": 48165722575,
+  "job": 147829982842,
+  "artifact": 16224939471,
+  "artifact_sha256": "10009cf24a048687b2cee4234a78b9ac0f2b6a6983276223c8a556ab858167cf",
+  "artifact_crc_verified": true,
+  "report_sha256": "e443f0a0c333d01cc5006aa94269faf442a9f29fb812a6de0cbaed573bbbc13f",
+  "self_tests_sha256": "18c6899bf7ac225b7fe03335cc11304a1214b2fe5f3435092bb6fa19d39a4b2d",
+  "report": {
+    "checkpoint": "39A.5.4.regional",
+    "self_tests": [
+      "regional_coincident_not_identity",
+      "regional_outside_excluded",
+      "regional_nonfinite_rejected",
+      "regional_gpkg_native_fixture"
+    ],
+    "sporting_ready": false,
+    "motion_authorized": false,
+    "acquisition_status": "BLOCKED",
+    "source_catalog": "https://dadesobertes.gva.es/es/dataset/red-de-cuarto-orden-de-la-comunitat-valenciana1",
+    "network_historical_context": "Established 1995-1997, recalculated 2004; individual marker dates not inferred.",
+    "gpkg_transfer": {
+      "url": "https://terramapas.icv.gva.es/0102_Red4Orden?outputformat=gpkg&request=GetFeature&service=WFS&typename=VerticesRed4Orden&version=2.0.0",
+      "http": 200,
+      "bytes": 454656,
+      "sha256": "fa9281b12bc8f0c56cfd6df65cbb200e30342df24871801e9a09765aa9ffec7a",
+      "mime": "application/geopackage+sqlite3"
+    },
+    "layers": [
+      {
+        "layer": "VerticesRed4Orden",
+        "source_crs": "EPSG:25830",
+        "schema": {
+          "id": "str",
+          "numero": "str",
+          "descr": "str",
+          "ruta": "str",
+          "titulo": "str",
+          "x": "str",
+          "y": "str",
+          "h": "str",
+          "gbox": "str",
+          "id_n": "str",
+          "obs": "str"
+        },
+        "features": 1256,
+        "nonpoint_or_null": 0,
+        "candidates": [
+          {
+            "xy_epsg25830": [
+              728804.214,
+              4369510.297
+            ],
+            "attributes": {
+              "id": "812",
+              "numero": "4016",
+              "descr": "València",
+              "ruta": "https://icvficherosweb.icv.gva.es/01/geova/erva/Utilidades/red4orden/4016.pdf",
+              "titulo": "Puente Nazaret",
+              "x": "728804.214",
+              "y": "4369510.297",
+              "h": "11.891",
+              "gbox": "728804,214;4369510,297;61,86;",
+              "id_n": "4016",
+              "obs": ""
+            },
+            "nearest_municipal": {
+              "point": "316",
+              "distance_m": 1167.2686084494555
+            },
+            "same_physical_mark_verified": false,
+            "pre_2012_stability_verified": false,
+            "independent_of_pnoa_adjustment_verified": false,
+            "image_correspondence_verified": false,
+            "usable_as_checkpoint": false
+          },
+          {
+            "xy_epsg25830": [
+              730198.185,
+              4372338.332
+            ],
+            "attributes": {
+              "id": "817",
+              "numero": "4100",
+              "descr": "València",
+              "ruta": "https://icvficherosweb.icv.gva.es/01/geova/erva/Utilidades/red4orden/4100.pdf",
+              "titulo": "Paseo Marítimo",
+              "x": "730198.185",
+              "y": "4372338.332",
+              "h": "2.275",
+              "gbox": "730198,185;4372338,332;52,254;",
+              "id_n": "4100",
+              "obs": ""
+            },
+            "nearest_municipal": {
+              "point": "228",
+              "distance_m": 1.1162974506098995
+            },
+            "same_physical_mark_verified": false,
+            "pre_2012_stability_verified": false,
+            "independent_of_pnoa_adjustment_verified": false,
+            "image_correspondence_verified": false,
+            "usable_as_checkpoint": false
+          }
+        ]
+      }
+    ],
+    "regional_points_inside_aoi": 2,
+    "absolute_accuracy": {
+      "status": "BLOCKED",
+      "eligible_independent_checkpoints": 0,
+      "rmse_x_m": null,
+      "rmse_y_m": null
+    }
+  }
+}
