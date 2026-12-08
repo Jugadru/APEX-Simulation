@@ -4,6 +4,10 @@
 
 - 048 Side-by-Side Dynamics integrada pela PR #207 (`9869ca5`), FAST pós-merge 46273343071 PASS; 047 continua oficial. 049 Switchback permanece na PR #208, pendente de homologação. [Contrato](docs/APEX_074_SIDE_BY_SIDE.md).
 
+## Unreleased — Racecraft E1.3 (isolated closed-loop research)
+
+- Longitudinal feedback-controlled laboratory plant with strict original C2 audit of executed and unused plans, continuous proxy-limit vetoes, and independent Python integration oracle. Local native PASS; exact integration CI pending. [Protocol and evidence](docs/racecraft/E13_CLOSED_LOOP.md).
+
 ## Unreleased — Racecraft E1.2 (isolated adaptive estimation research)
 
 - Causal past-prediction scoring, QR with reorthogonalization, hysteretic estimator selection and independent Python SVD reference. Native isolated tests PASS; integrated live CI pending. [Protocol and evidence](docs/racecraft/E12_ADAPTIVE_ESTIMATION.md).

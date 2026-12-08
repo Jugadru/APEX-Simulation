@@ -2,6 +2,23 @@
   "schema": 1,
   "suites": [
     {
+      "id": "racecraft_closed_loop_e13",
+      "paths": [
+        "scripts/experimental/race_closed_loop_e13.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "tests/closed_loop_e13_test.gd",
+        "tools/research/verify_closed_loop_e13.py"
+      ],
+      "fast_tests": [
+        {
+          "script": "closed_loop_e13_test.gd",
+          "marker": "CLOSED_LOOP_E13_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "racecraft_adaptive_estimation_e12",
       "paths": [
         "scripts/experimental/race_adaptive_estimator_e12.gd",
