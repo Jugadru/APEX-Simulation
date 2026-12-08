@@ -895,6 +895,22 @@
       "checks": []
     },
     {
+      "id": "staff_atlantic_midnight_041",
+      "paths": [
+        "scripts/apex_atlantic_organization_041.gd",
+        "scripts/apex_staff_screen_0648.gd",
+        "scripts/apex_race_ui_layout.gd",
+        "tests/staff_atlantic_midnight_041_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "staff_atlantic_midnight_041_test.gd",
+          "marker": "ATLANTIC_041_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "factory_slot_reservations_0924",
       "paths": [
         "scripts/core/workshop_0656.gd",
