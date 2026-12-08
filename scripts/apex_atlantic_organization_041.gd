@@ -7,7 +7,8 @@ const TEXT := Color("#E5EDF5")
 const ACCENT := Color("#FF8547")
 const MUTED := Color("#B4C8DB")
 const DEPARTMENTS := {"direction":"Direção","technical":"Técnica","competition":"Competição","operations":"Operações","management":"Gestão"}
-const FILTERS := ["all","direction","technical","competition","operations","management","people"]
+const Scouting = preload("res://scripts/core/staff_scouting_052.gd")
+const FILTERS := ["all","direction","technical","competition","operations","management","people","scouting"]
 const STATES := {"occupied":"Com titular","vacant":"Vaga disponível","not_supported":"Planejado · indisponível","unknown":"Dados indisponíveis"}
 var view: Dictionary = {}
 var identities: Dictionary = {}
@@ -81,7 +82,10 @@ func build() -> void:
     filter.name = "DepartmentFilter"
     filter.custom_minimum_size.y = 42
     for f in FILTERS:
-        filter.add_item("Todas as posições" if f == "all" else ("Pessoas registradas" if f == "people" else DEPARTMENTS[f]))
+        if f == "scouting":
+            filter.add_item("Scouting — relatórios")
+        else:
+            filter.add_item("Todas as posições" if f == "all" else ("Pessoas registradas" if f == "people" else DEPARTMENTS[f]))
     add_child(filter)
     filter.item_selected.connect(_filter_changed)
     var body := HSplitContainer.new()
@@ -155,7 +159,10 @@ func _observed_employment(id: String, local_role: String) -> String:
 func _populate() -> void:
     listing.clear()
     var f: String = FILTERS[filter.selected]
-    if f == "people":
+    if f == "scouting":
+        for report in Scouting.from_market(market)["reports"]:
+            _append(report["report_id"], "%s — %s" % [report["name"] if report["name"] != null else "Nome não registrado", _scouting_status(report["status"])], report)
+    elif f == "people":
         if identities.get("status") == "ok":
             var people: Dictionary = identities["registry"]["persons"]
             var active: Dictionary = identities["active_by_role"]
@@ -181,7 +188,7 @@ func _populate() -> void:
         if listing.get_item_metadata(i)["key"] == selected_key:
             selected = i
             break
-    if selected < 0 and f != "people":
+    if selected < 0 and f != "people" and f != "scouting":
         for preferred in ["occupied","vacant"]:
             for i in range(listing.item_count):
                 if listing.get_item_metadata(i)["data"]["status"] == preferred:
@@ -207,6 +214,9 @@ func _select(index: int) -> void:
     var item: Dictionary = listing.get_item_metadata(index)
     selected_key = item["key"]
     var data: Dictionary = item["data"]
+    if FILTERS[filter.selected] == "scouting":
+        _show_scouting(data)
+        return
     if FILTERS[filter.selected] == "people":
         var person: Dictionary = data["person"]
         context.text = "PERSONNEL DIRECTORY"
@@ -238,4 +248,31 @@ func _select(index: int) -> void:
     elif data["status"] == "not_supported":
         lines.append("Contratação e atribuição ainda indisponíveis.")
     lines.append("Nenhuma nova autoridade operacional concedida.")
+    details.text = "\n\n".join(lines)
+
+func _scouting_status(status: String) -> String:
+    return str({"unobserved":"Sem observação", "employed":"Contrato ativo observado",
+        "unassigned":"Sem vínculo observado", "ambiguous_legacy":"Identidades distintas",
+        "observed_only":"Fora do catálogo", "unknown":"Situação desconhecida"}.get(status,"Situação desconhecida"))
+
+func _show_scouting(report: Dictionary) -> void:
+    context.text = "SCOUTING NETWORK / DOSSIÊ"
+    heading.text = str(report["name"]) if report["name"] != null else "Nome não registrado"
+    var lines := PackedStringArray([
+        "Fonte do perfil: " + ("Declaração do catálogo" if report["profile_source"] == "catalog_declaration" else "Registro profissional observado"),
+        "Especialidade: " + (str(report["specialty"]) if report["specialty"] != null else "Não registrada"),
+        "Situação: " + _scouting_status(report["status"]),
+        "Escopo: equipes registradas neste save, não toda a liga."
+    ])
+    if report["observations"].is_empty():
+        lines.append("Nenhum registro profissional observado.")
+    for record in report["observations"]:
+        var employment := "Vínculo não confirmado"
+        if record["employment"] == "observed_active":
+            employment = "Contrato ativo em " + str(record["employer_team_key"])
+        elif record["employment"] == "observed_unassigned":
+            employment = "Sem contrato ativo observado"
+        lines.append("Origem: " + str(record["origin_team_key"]) + " · " + employment)
+    lines.append("Não avaliados: desempenho, potencial, personalidade, ambições, interesse em propostas e trajetória cronológica.")
+    lines.append("Especialidade declarada não é comprovação de competência. Sem promessa de contratação.")
     details.text = "\n\n".join(lines)
