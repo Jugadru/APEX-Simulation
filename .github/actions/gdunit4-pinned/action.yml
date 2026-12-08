@@ -1,0 +1,409 @@
+name: 'GdUnit4 - Test Runner Action'
+description: 'This GitHub Action automates the execution of GdUnit4 unit tests within the Godot Engine 4.x environment.'
+author: Mike Schulze <mikeschulze.lpz@gmail.com>
+
+inputs:
+  godot-version:
+    description: 'The version of Godot in which the tests should be run.'
+    required: true
+  godot-status:
+    description: 'The Godot status (e.g., "stable", "rc1", "dev1")'
+    required: false
+    default: 'stable'
+  godot-net:
+    description: 'Set to true for Godot .Net (C#).'
+    required: false
+    default: 'false'
+  godot-force-mono:
+    description: 'Force test run to use Godot Mono version'
+    required: false
+    default: 'false'
+  version:
+    description: 'The version of GdUnit4 to use. (e.g. "v4.2.0", "latest", "master").'
+    required: false
+    default: latest
+  dotnet-version:
+    description: 'The used .NET version to run the test (e.g. "net7.0", "net8.0")'
+    required: false
+    default: net8.0
+  console-verbosity:
+    description: 'Console logger verbosity for C# tests (quiet|minimal|normal|detailed|diagnostic)'
+    required: false
+    default: 'minimal'
+  paths:
+    description: 'Comma-separated or newline-separated list of directories containing test to execute.'
+    required: true
+  arguments:
+    description: 'Additional arguments to run GdUnit4. (e.g. "--verbose")'
+    required: false
+  timeout:
+    description: 'The test execution timeout in minutes.'
+    required: false
+    default: '10'
+  retries:
+    description: 'The number of retries if the tests fail.'
+    required: false
+    default: '0'
+  warnings-as-errors:
+    description: 'Treat test warnings as errors (return code 101 will be treated as error)'
+    required: false
+    default: 'false'
+  headless:
+    description: >-
+      Run the tests in headless mode without a virtual display, requires GdUnit4 v7 or newer (v6 needs "--ignoreHeadlessMode").
+      Tests that need rendered output (e.g. screenshots) must run without it.
+    required: false
+    default: 'false'
+  publish-report:
+    description: 'Enable disable to publish the report. To disable to run on forked repositories.'
+    required: false
+    default: 'true'
+  upload-report:
+    description: 'Whether the report & logs should be uploaded.'
+    required: false
+    default: 'true'
+  project_dir:
+    description: >-
+      The project directory in which the action is to be executed. The specified directory must end with a path separator. e.g. ./MyProject/.
+      For C# projects it can also be the .NET solution root that holds the Godot project in a sub folder.
+    required: false
+    default: './'
+  report-name:
+    description: 'The name of the test report file.'
+    required: false
+    default: 'test-report.xml'
+
+outputs:
+  exit_code:
+    description: 'The exit code from the test run'
+    value: ${{ steps.test-run.outputs.exit_code }}
+
+  version_check_exit_code:
+    description: 'The exit code from the version compatibility check'
+    value: ${{ steps.version_check.outputs.exit_code }}
+
+branding:
+  icon: 'refresh-cw'
+  color: 'purple'
+
+runs:
+  using: 'composite'
+  steps:
+    # FIXME: workaround until will be merged: https://github.com/actions/runner/pull/1684
+    - shell: bash
+      run: |
+        echo "GITHUB_ACTION_PATH: ${GITHUB_ACTION_PATH}"
+        set -euo pipefail
+        test ! -e ./.gdunit4_action
+        cp -a "$GITHUB_ACTION_PATH/.gdunit4_action" ./.gdunit4_action
+
+    # Determine the actual GdUnit4 version that will be used
+    - name: 'Determine GdUnit4 Version'
+      id: determine-version
+      uses: ./.gdunit4_action/versioning
+      with:
+        version: ${{ inputs.version }}
+        project_dir: ${{ inputs.project_dir }}
+
+    # Verify version compatibility
+    - name: 'Check Version Compatibility'
+      uses: ./.gdunit4_action/versioning/check
+      id: version_check
+      with:
+        godot-version: ${{ inputs.godot-version }}
+        gdunit-version: ${{ env.GDUNIT_VERSION }}
+
+    - name: 'Set Cache Name'
+      shell: bash
+      env:
+        ACTION_USE_NET: ${{ inputs.godot-net == 'true' || inputs.godot-force-mono == 'true' }}
+        ACTION_RUN_GDSCRIPT_TESTS: ${{ inputs.godot-net == 'false' }}
+        ACTION_GODOT_VERSION: ${{ inputs.godot-version }}
+        ACTION_GODOT_STATUS: ${{ inputs.godot-status }}
+        ACTION_DOTNET_VERSION: ${{ inputs.dotnet-version }}
+      run: |
+        sanitize_single_line() {
+          printf '%s' "$1" | tr -d '\r\n'
+        }
+
+        sanitize_cache_component() {
+          sanitize_single_line "$1" | sed 's/[^[:alnum:]._-]/-/g'
+        }
+
+        append_github_env() {
+          local key="$1"
+          local value="$2"
+          local delimiter
+          if command -v uuidgen >/dev/null 2>&1; then
+            delimiter="EOF_$(uuidgen)"
+          else
+            delimiter="EOF_$(date +%s)_$RANDOM"
+          fi
+          {
+            printf '%s<<%s\n' "$key" "$delimiter"
+            printf '%s\n' "$value"
+            printf '%s\n' "$delimiter"
+          } >> "$GITHUB_ENV"
+        }
+
+        SAFE_RUNNER_OS="$(sanitize_cache_component "${RUNNER_OS}")"
+        SAFE_GODOT_VERSION="$(sanitize_cache_component "${ACTION_GODOT_VERSION}")"
+        SAFE_GODOT_STATUS="$(sanitize_cache_component "${ACTION_GODOT_STATUS}")"
+        SAFE_DOTNET_VERSION="$(sanitize_cache_component "${ACTION_DOTNET_VERSION}")"
+        SAFE_RUN_GDSCRIPT_TESTS="$(sanitize_single_line "${ACTION_RUN_GDSCRIPT_TESTS}")"
+
+        if [[ "${ACTION_USE_NET}" == 'true' ]]; then
+            CACHE_NAME_VALUE="${SAFE_RUNNER_OS}-Godot_v${SAFE_GODOT_VERSION}-${SAFE_GODOT_STATUS}-${SAFE_DOTNET_VERSION}"
+        else
+            CACHE_NAME_VALUE="${SAFE_RUNNER_OS}-Godot_v${SAFE_GODOT_VERSION}-${SAFE_GODOT_STATUS}"
+        fi
+
+        append_github_env "CACHE_NAME" "${CACHE_NAME_VALUE}"
+        append_github_env "RUN_GDSCRIPT_TESTS" "${SAFE_RUN_GDSCRIPT_TESTS}"
+
+    - name: 'Build Cache'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      id: godot-cache-binary
+      with:
+        path: '/home/runner/godot-linux'
+        key: ${{ env.CACHE_NAME }}-sha256-8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e
+        restore-keys: ${{ env.CACHE_NAME }}-sha256-8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e
+        enableCrossOsArchive: true
+
+    - name: 'Install Godot ${{ inputs.godot-version }}'
+      if: steps.godot-cache-binary.outputs.cache-hit != 'true'
+      uses: ./.gdunit4_action/godot-install
+      with:
+        godot-version: ${{ inputs.godot-version }}
+        godot-net: ${{inputs.godot-net == 'true' || inputs.godot-force-mono == 'true'}}
+        godot-status-version: ${{ inputs.godot-status }}
+        install-path: '/home/runner/godot-linux'
+
+    - name: 'print restored version - ${{ inputs.godot-version }}'
+      shell: bash
+      run: |
+        printf '%s  %s\n' '8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e' /home/runner/godot-linux/godot | sha256sum -c -
+        /home/runner/godot-linux/godot --version
+
+    - name: 'Install gdUnit4 plugin - ${{ env.GDUNIT_VERSION }}'
+      # We only install the plugin if required, for c# test is not need to install the plugin
+      if: ${{ steps.version_check.outcome == 'success' && !cancelled() && env.RUN_GDSCRIPT_TESTS == 'true' }}
+      shell: bash
+      env:
+        ACTION_PROJECT_DIR: ${{ inputs.project_dir }}
+        ACTION_VERSION: ${{ inputs.version }}
+        ACTION_USE_INSTALLED: ${{ inputs.version == 'installed' }}
+      run: |
+
+        echo -e "\e[33m Change to project directory: ${ACTION_PROJECT_DIR} \e[0m"
+        cd "${ACTION_PROJECT_DIR}"
+
+        if [[ "${ACTION_USE_INSTALLED}" == 'true' ]]; then
+          echo -e "\e[33m Info: Using the installed GdUnit4 plugin version ${GDUNIT_VERSION}. \e[0m"
+          chmod +x ./addons/gdUnit4/runtest.sh
+          exit 0
+        fi
+
+        # Prepare install
+        CLONE_DIR="./.gdunit4-version-${ACTION_VERSION}"
+        test -d "${CLONE_DIR}/.git"
+        test "$(git -C "${CLONE_DIR}" rev-parse HEAD)" = "d18770221c2df4a3c991a42fdce7907df40eea75"
+        test -z "$(git -C "${CLONE_DIR}" status --porcelain)"
+        mv "${CLONE_DIR}" ./.install-gdunit4
+
+        # Remove test if no self test requested
+        if [[ -d ./.install-gdunit4/addons/gdUnit4/test && ! "${GDUNIT_SELFTEST:-}" ]]; then
+          echo "Delete 'addons/gdUnit4/test'"
+          rm -rf ./.install-gdunit4/addons/gdUnit4/test
+        fi
+
+        # Delete first possible outdated artifacts
+        if [[ -d ./addons/gdUnit4 ]]; then
+          echo -e "\e[33m Info: Found a previous installation of GdUnit4, deleting it now. \e[0m"
+          rm -rf ./addons/gdUnit4
+        fi
+
+        # Install requested gdUnit4 version into current project
+        echo -e "\e[34m Install GdUnit4 \e[92m${GDUNIT_VERSION} \e[34m plugin in the project \e[0m"
+        mkdir -p ./addons/gdUnit4/
+        cp -R ./.install-gdunit4/addons/gdUnit4 ./addons
+        chmod +x ./addons/gdUnit4/runtest.sh
+
+        # Cleanup
+        rm -rf ./.install-gdunit4
+
+        echo -e "\e[34m Installed plugins\e[0m"
+        echo -e "\e[34m -----------------\e[0m"
+        ls --color=auto -lsA ./addons
+        echo -e "\e[34m -----------------\e[0m"
+
+    - name: 'Set .NET SDK version'
+      if: ${{ steps.version_check.outcome == 'success' && !cancelled() && (inputs.godot-net == 'true' || inputs.godot-force-mono == 'true') }}
+      shell: bash
+      env:
+        ACTION_DOTNET_VERSION: ${{ inputs.dotnet-version }}
+      run: |
+        dotnet_version="${ACTION_DOTNET_VERSION}"
+        if [[ ! "$dotnet_version" =~ ^net([0-9]+)\.([0-9]+)$ ]]; then
+          echo "Invalid dotnet-version input: '$dotnet_version'. Expected format: net<major>.<minor> (e.g. net8.0)." >&2
+          exit 1
+        fi
+        sdk_version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x"
+        printf 'SDK_VERSION=%s\n' "$sdk_version" >> "$GITHUB_ENV"
+        echo "Using .NET version: '$sdk_version'"
+
+    - name: 'Setup .NET SDK'
+      if: ${{ steps.version_check.outcome == 'success' && !cancelled() && (inputs.godot-net == 'true' || inputs.godot-force-mono == 'true') }}
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+      with:
+        dotnet-version: '${{ env.SDK_VERSION }}'
+
+    - name: 'Restore .Net Project'
+      if: ${{ steps.version_check.outcome == 'success' && !cancelled() && (inputs.godot-net == 'true' || inputs.godot-force-mono == 'true') }}
+      shell: bash
+      env:
+        ACTION_PROJECT_DIR: ${{ inputs.project_dir }}
+        ACTION_VERSION: ${{ inputs.version }}
+      run: |
+        cd "${ACTION_PROJECT_DIR}"
+
+        # for gdunit version less than 4.2.2 we need to load api version 4.2.1.1
+        gdUnitVersion=$(echo "${ACTION_VERSION}" | sed 's/^v//; s/\.//g')
+        if [[ ${gdUnitVersion} < 422 ]]; then
+          # install required packages
+          echo "gdUnit4 version ${gdUnitVersion} less 4.2.2, update project to gdUnit4.api v4.2.1"
+          dotnet add package gdUnit4.api --version 4.2.1
+          dotnet add package gdUnit4.test.adapter --version 1.0.0
+        fi
+
+        dotnet --version
+        # Only restore here, the project is built after the Godot editor has upgraded the C# project
+        # to the installed Godot version, so the test assembly uses the Godot.NET.Sdk of the selected `godot-version`.
+        dotnet restore
+
+    - name: 'Restore Godot project cache'
+      if: ${{ steps.version_check.outcome == 'success' && !cancelled() }}
+      env:
+        GODOT_BIN: '/home/runner/godot-linux/godot'
+        ACTION_PROJECT_DIR: ${{ inputs.project_dir }}
+      shell: bash
+      run: |
+        cd "${ACTION_PROJECT_DIR}"
+        # The `project_dir` can also be the root of a .NET solution that holds the Godot project in a sub folder,
+        # in that case the Godot projects are searched below the `project_dir`.
+        if [[ -f ./project.godot ]]; then
+          godot_projects=(./)
+        else
+          mapfile -t godot_projects < <(find . -mindepth 2 -maxdepth 4 -name project.godot \
+            -not -path './.*' -not -path '*/addons/*' -not -path '*/.godot/*' -not -path '*/bin/*' -not -path '*/obj/*' \
+            -printf '%h/\n' | sort)
+          if (( ${#godot_projects[@]} == 0 )); then
+            echo "::warning::No 'project.godot' found in '${ACTION_PROJECT_DIR}' or its sub folders, skipping the recovery of the project cache."
+          else
+            echo "::notice::No 'project.godot' found in '${ACTION_PROJECT_DIR}', using the Godot project(s) found in the sub folders: ${godot_projects[*]}"
+          fi
+        fi
+        # The Godot editor run imports the project and upgrades the C# project to the Godot.NET.Sdk of the installed Godot version
+        for godot_project in "${godot_projects[@]}"; do
+          echo -e "\e[94mStart of the recovery of the project cache '${godot_project}' ...\e[0m"
+          $GODOT_BIN --path "${godot_project}" -e --headless --quit-after 2000
+          echo -e "\e[94mProject cache '${godot_project}' successfully restored.\e[0m"
+        done
+
+    - name: 'Build .Net Project'
+      if: ${{ steps.version_check.outcome == 'success' && !cancelled() && (inputs.godot-net == 'true' || inputs.godot-force-mono == 'true') }}
+      env:
+        ACTION_PROJECT_DIR: ${{ inputs.project_dir }}
+      shell: bash
+      run: |
+        cd "${ACTION_PROJECT_DIR}"
+        # Build after the Godot editor run has upgraded the C# project to the installed Godot version,
+        # `dotnet test --no-build` uses this build output
+        echo -e "\e[94mC# project(s) using:\e[0m"
+        find . -maxdepth 4 -name '*.csproj' -not -path './.*' -not -path '*/addons/*' \
+          -exec grep -Ho 'Godot.NET.Sdk/[^"]*' {} + || echo 'No Godot.NET.Sdk project found'
+        dotnet build
+        dotnet list package
+
+    ## GDScript test run
+    - name: 'Run GDScript Tests'
+      id: test-run
+      if: ${{ steps.version_check.outcome == 'success' && !cancelled() && env.RUN_GDSCRIPT_TESTS == 'true'}}
+      env:
+        GODOT_BIN: '/home/runner/godot-linux/godot'
+        ACTION_PROJECT_DIR: ${{ inputs.project_dir }}
+        ACTION_PATHS: ${{ inputs.paths }}
+        ACTION_ARGUMENTS: ${{ inputs.arguments }}
+        ACTION_TIMEOUT: ${{ inputs.timeout }}
+        ACTION_RETRIES: ${{ inputs.retries }}
+        ACTION_WARNINGS_AS_ERRORS: ${{ inputs.warnings-as-errors == 'true' }}
+        ACTION_HEADLESS: ${{ inputs.headless == 'true' }}
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+      with:
+        script: |
+          const { runTests } = require('./.gdunit4_action/unit-test/index.js')
+          const env = process.env;
+          const args = {
+            project_dir: env.ACTION_PROJECT_DIR,
+            paths: env.ACTION_PATHS,
+            arguments: env.ACTION_ARGUMENTS,
+            timeout: Number(env.ACTION_TIMEOUT),
+            retries: Number(env.ACTION_RETRIES),
+            warningsAsErrors : env.ACTION_WARNINGS_AS_ERRORS === 'true',
+            headless: env.ACTION_HEADLESS === 'true'
+          };
+          const exitCode =  await runTests(args, core);
+          core.setOutput('exit_code', exitCode);
+
+    - name: 'Publish GDScript Unit Test Reports'
+      if: ${{ steps.version_check.outcome == 'success' && !cancelled() && inputs.publish-report == 'true' && env.RUN_GDSCRIPT_TESTS == 'true'}}
+      uses: ./.gdunit4_action/publish-test-report
+      with:
+        project_dir: ${{ inputs.project_dir }}
+        report-name: ${{ inputs.report-name }}
+        reporter: java-junit
+
+    ## .Net test run
+    - name: 'Run C# Tests'
+      if: ${{ steps.version_check.outcome == 'success' && !cancelled() && env.RUN_GDSCRIPT_TESTS == 'false' }}
+      env:
+        GODOT_BIN: '/home/runner/godot-linux/godot'
+        ACTION_PROJECT_DIR: ${{ inputs.project_dir }}
+        ACTION_HEADLESS: ${{ inputs.headless == 'true' }}
+        ACTION_CONSOLE_VERBOSITY: ${{ inputs.console-verbosity }}
+        ACTION_ARGUMENTS: ${{ inputs.arguments }}
+      shell: bash
+      run: |
+        cd "${ACTION_PROJECT_DIR}"
+        # test if a .runsettings file exists, if not use the action provided default .runsettings
+        if [ -f .runsettings ]; then
+          echo "Found '.runsettings' file."
+        else
+          echo "No project specific '.runsettings' found, using action default '.runsettings'"
+          cp $GITHUB_ACTION_PATH/.gdunit4_action/.runsettings .
+        fi
+        if [[ "${ACTION_HEADLESS}" == 'true' ]]; then
+          dotnet test --no-build --settings .runsettings --results-directory ./reports \
+            --logger "console;verbosity=${ACTION_CONSOLE_VERBOSITY}" --logger "trx;LogFileName=results.xml" \
+            -- GdUnit4.Parameters="--headless --audio-driver Dummy ${ACTION_ARGUMENTS}"
+        else
+          xvfb-run --auto-servernum dotnet test --no-build --settings .runsettings --results-directory ./reports \
+            --logger "console;verbosity=${ACTION_CONSOLE_VERBOSITY}" --logger "trx;LogFileName=results.xml" \
+            -- GdUnit4.Parameters="--audio-driver Dummy --display-driver x11 --rendering-driver opengl3 --screen 0 ${ACTION_ARGUMENTS}"
+        fi
+
+    - name: 'Publish .Net Unit Test Reports'
+      if: ${{ steps.version_check.outcome == 'success' && !cancelled() && inputs.publish-report == 'true' && env.RUN_GDSCRIPT_TESTS == 'false' }}
+      uses: ./.gdunit4_action/publish-test-report
+      with:
+        project_dir: ${{ inputs.project_dir }}
+        report-name: ${{ inputs.report-name }}
+        reporter: dotnet-trx
+
+    ## Finally upload the test result artifacts
+    - name: 'Upload Unit Test Reports'
+      if: ${{ steps.version_check.outcome == 'success' && !cancelled() && inputs.upload-report == 'true' }}
+      uses: ./.gdunit4_action/upload-test-report
+      with:
+        project_dir: ${{ inputs.project_dir }}
+        report-name: ${{ inputs.report-name }}

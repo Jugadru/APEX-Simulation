@@ -21,7 +21,7 @@ jobs:
       # SHA do action v1 verificado no repositorio oficial antes da integracao.
       # Auditoria Quality Gate usa a main atual, sem depender do SHA base legado.
       - name: Executar GdUnit4
-        uses: godot-gdunit-labs/gdUnit4-action@379a0b1e41f07246c3d58b7e253bc4f1b90094c9 # v1
+        uses: ./.github/actions/gdunit4-pinned # reviewed MIT adaptation
         with:
           godot-version: '4.7.2'
           version: 'v6.2.0'
