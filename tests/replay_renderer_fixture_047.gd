@@ -1,0 +1,106 @@
+extends "res://tests/strategy_native_fixture_047.gd"
+# Fixed-tick visual trace, separate from the live scheduler benchmark.
+# The trace is generated before playback; no replay seek/step during drawing.
+const DRAW_DELTA := 1.0/30.0
+var phase_markers: Array = []
+
+# Linux /proc/uptime shares the boot-time domain, with centisecond resolution.
+func mark_phase(label: String) -> void:
+	phase_markers.append({"name":label,"uptime_ms":uptime_ms(),"ticks_usec":Time.get_ticks_usec()})
+
+func run_renderer(render: bool, limit: int) -> Dictionary:
+	if limit!=(640 if render else 144) or render==(DisplayServer.get_name().to_lower()=="headless"):
+		return {"error":"renderer fixture mode or bound"}
+	if render and OS.get_environment("APEX_RENDERER_BENCH_APPROVED")!="1":
+		return {"error":"explicit idle approval required"}
+	var version: Dictionary=Engine.get_version_info()
+	if int(version.major)!=4 or int(version.minor)!=7 or int(version.patch)!=2:
+		return {"error":"Godot 4.7.2 required"}
+	if render and (RenderingServer.get_current_rendering_method()!="forward_plus" or not RenderingServer.get_video_adapter_name().to_lower().contains("gtx 1650")):
+		return {"error":"GTX 1650 Forward+ required"}
+	mark_phase("setup")
+	var prepared: Dictionary=await prepare_case("control",render,false)
+	if prepared.has("error"): return await _finish_result(prepared)
+	var tree: SceneTree=get_tree()
+	var session=host.replay_session
+	if session.tick!=0 or host.is_processing():
+		return await _finish_result({"error":"initial tick or scheduler active"})
+	var trace: Array=[]
+	var tick_us: Array=[]
+	var capture_us: Array=[]
+	mark_phase("capture")
+	var capture_start: int=Time.get_ticks_usec()
+	host.presentation.reset()
+	host.presentation.capture_completed_tick(host.race.cars)
+	for i in range(limit):
+		var start: int=Time.get_ticks_usec()
+		if not session.step_tick():
+			return await _finish_result({"error":"trace sporting tick failed"})
+		tick_us.append(Time.get_ticks_usec()-start)
+		start=Time.get_ticks_usec()
+		host._observe_live_tick(host.race)
+		var cars: Array=host.presentation.build(host.race.cars,host.selected_team,host.map_view,DRAW_DELTA,true,1.0)
+		if cars.size()!=24: return await _finish_result({"error":"trace car count"})
+		trace.append(cars)
+		capture_us.append(Time.get_ticks_usec()-start)
+		if Time.get_ticks_usec()-capture_start>MAX_WALL_USEC:
+			return await _finish_result({"error":"trace deadline"})
+	var capture_elapsed: int=Time.get_ticks_usec()-capture_start
+	mark_phase("trace_validation")
+	if session.tick!=limit or session.cursor!=2 or session.hashes.size()!=limit or Array(session.hashes).slice(0,144)!=EXPECTED_PREFIX or Codec.digest(host.race.racing_line_profile)!="19973693316d3a3f131efcb3ca57cd46ec6b68d9dfb616a3245572c45c969429":
+		return await _finish_result({"error":"canonical sporting trace mismatch"})
+	host.race.running=false
+	var frozen_hash: String=Codec.sporting_hash(host.race,session.policy)
+	var frozen_hashes: String=Codec.digest(session.hashes)
+	var trace_hash: String=Codec.digest(trace)
+	var trace_bytes: int=var_to_bytes(trace).size()
+	var before_models: int=host.world_view.live_cars.size()
+	var update_us: Array=[]
+	var draw_rows: Array=[]
+	mark_phase("playback")
+	var tree_start: int=Time.get_ticks_usec()
+	var last_draw: int=tree_start
+	# This camera/HUD is not following the live simulation; only the world
+	# receives the detached snapshots, one per frame, with fixed motion delta.
+	for i in range(limit):
+		if render: await tree.process_frame
+		if host.is_processing() or host.race.running or host.replay_session!=session or session.tick!=limit or session.cursor!=2:
+			return await _finish_result({"error":"simulation advanced during renderer playback"})
+		var start: int=Time.get_ticks_usec()
+		host.world_view.set_race_cars(trace[i],host.focused_id,DRAW_DELTA)
+		update_us.append(Time.get_ticks_usec()-start)
+		if i==0: mark_phase("first_update_done")
+		if host.world_view.live_cars.size()!=24:
+			return await _finish_result({"error":"renderer car coverage"})
+		for car in trace[i]:
+			if not host.world_view.live_cars.has(int(car.id)):
+				return await _finish_result({"error":"renderer identity coverage"})
+		if render:
+			await RenderingServer.frame_post_draw
+			var now: int=Time.get_ticks_usec()
+			var draws: int=host.world_viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+			if now<=last_draw or draws<=0 or tree.root.size!=Vector2i(1920,1080) or not host.world_container.is_visible_in_tree():
+				return await _finish_result({"error":"renderer draw or viewport coverage"})
+			draw_rows.append([i+1,now-last_draw,draws])
+			last_draw=now
+		if i==0: mark_phase("first_iteration_done")
+		if i==26: mark_phase("iteration27_done")
+		if Time.get_ticks_usec()-tree_start>MAX_WALL_USEC:
+			return await _finish_result({"error":"renderer deadline"})
+	var render_elapsed: int=Time.get_ticks_usec()-tree_start
+	mark_phase("playback_done")
+	if Codec.sporting_hash(host.race,session.policy)!=frozen_hash or Codec.digest(session.hashes)!=frozen_hashes or Codec.digest(trace)!=trace_hash:
+		return await _finish_result({"error":"renderer mutated sporting or trace data"})
+	var report: Dictionary={"schema":2,"phase_markers":phase_markers,"fixture":"fixed_tick_renderer_047","mode":"physical" if render else "headless_smoke",
+		"ticks":limit,"cars":24,"track":"ITA","seed":660,"initial_hash":prepared.initial_hash,"command_hash":prepared.command_hash,
+		"official_prefix_checked":144,"sporting_hashes":Array(session.hashes),"trace_sha256":trace_hash,
+		"trace_bytes":trace_bytes,"simulation_tick_us":tick_us,"capture_us":capture_us,"capture_elapsed_us":capture_elapsed,
+		"renderer_update_us":update_us,"draw_rows":draw_rows,"renderer_elapsed_us":render_elapsed,
+		"models_before_playback":before_models,"models_after_playback":host.world_view.live_cars.size(),
+		"frozen_sporting_hash":frozen_hash,"frozen_tick":session.tick,"commands_consumed":session.cursor,
+		"pose_digest":Codec.digest(host.world_view.occupation),"world_viewport":[host.world_viewport.size.x,host.world_viewport.size.y],
+		"adapter":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"godot":version.string,
+		"limitations":["Fixed one snapshot per draw, not the live 32x scheduler or camera path.",
+		"Capture precedes playback in the same process; not a cold start or separate process benchmark.",
+		"Headless update timings are not GPU performance. Physical draw intervals are not GPU durations."]}
+	return await _finish_result(report)
