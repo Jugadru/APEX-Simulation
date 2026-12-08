@@ -1,0 +1,258 @@
+name: APEX - Metric geometry research
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/experimental/race_metric_geometry.gd'
+      - 'tests/metric_geometry_research_test.gd'
+      - 'data/research/metric_source_manifest.json'
+      - 'tools/research_historical_outlines.py'
+      - '.github/workflows/apex-metric-geometry-research.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: '4.7.2'
+          use-dotnet: false
+          include-templates: false
+      - name: Retrieve pinned research inputs without bundling source data
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, urllib.request
+          manifest = json.loads(pathlib.Path("data/research/metric_source_manifest.json").read_text())
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "apex-metric-source"
+          root.mkdir(exist_ok=True)
+          for row in manifest["tracks"]:
+              url = "https://raw.githubusercontent.com/TUMFTM/racetrack-database/" + manifest["commit"] + "/tracks/" + row["file"]
+              with urllib.request.urlopen(url, timeout=30) as response:
+                  data = response.read(200000)
+              digest = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+              assert digest == row["blob_sha"], row["code"] + " blob mismatch"
+              (root / row["file"]).write_bytes(data)
+              print("METRIC_PINNED_INPUT", row["code"], digest)
+          audit = manifest["geojson_identity_audit"]
+          for row in audit["references"]:
+              url = "https://raw.githubusercontent.com/bacinger/f1-circuits/" + audit["commit"] + "/circuits/" + row["file"]
+              with urllib.request.urlopen(url, timeout=30) as response:
+                  data = response.read(200000)
+              digest = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+              assert digest == row["blob_sha"], row["id"] + " blob mismatch"
+              (root / row["file"]).write_bytes(data)
+              print("METRIC_PINNED_GEOJSON", row["id"], digest)
+          historical = manifest["historical_outline_reference"]
+          for row in historical["tracks"]:
+              for kind, suffix in (("race", ".race.yml"), ("svg", ".svg")):
+                  url = "https://raw.githubusercontent.com/f1db/f1db/" + historical["commit"] + "/" + row[kind + "_path"]
+                  with urllib.request.urlopen(url, timeout=30) as response:
+                      data = response.read(200000)
+                  digest = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+                  assert digest == row[kind + "_sha"], row["code"] + " historical blob mismatch"
+                  (root / (row["code"] + suffix)).write_bytes(data)
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write("APEX_METRIC_SOURCE_DIR=" + str(root) + "\n")
+          PY
+      - name: Extract historical SVG references (research only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/apex-outline-venv"
+          "$RUNNER_TEMP/apex-outline-venv/bin/pip" install 'svgpathtools==1.6.1'
+          "$RUNNER_TEMP/apex-outline-venv/bin/python" tools/research_historical_outlines.py --directory "$APEX_METRIC_SOURCE_DIR" --manifest data/research/metric_source_manifest.json --season data/season_2012.json
+      - name: Metric geometry base and isolated lateral shards
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p metric-research-logs
+          for shard in base lateral_0 lateral_1 lateral_2; do
+            echo "METRIC_RESEARCH_START $shard"
+            APEX_METRIC_RESEARCH_SHARD="$shard" bash tools/apex_ci_isolated_test.sh metric_geometry_research_test.gd 2>&1 | tee "metric-research-logs/$shard.log"
+            grep -Fx "METRIC_RESEARCH_SHARD_PASS $shard" "metric-research-logs/$shard.log"
+            ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|METRIC_GEOMETRY_FAIL|METRIC_EXTERNAL_SOURCE_NOT_RUN)' "metric-research-logs/$shard.log"
+          done
+      - name: Verify complete metric coverage and aggregate reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee metric-geometry.log
+          import json, pathlib
+          root = pathlib.Path("metric-research-logs")
+          expected = [row["code"] for row in json.loads(pathlib.Path("data/research/metric_source_manifest.json").read_text())["tracks"]]
+          assert len(expected) == len(set(expected)) == 15
+          base = (root / "base.log").read_text().splitlines()
+          assert base.count("METRIC_RESEARCH_SHARD_PASS base") == 1
+          for marker in ("METRIC_EXTERNAL_SOURCE_REPORT", "METRIC_BRA_IDENTITY_REPORT", "METRIC_HISTORICAL_CALENDAR_REPORT", "METRIC_HISTORICAL_OUTLINE_REPORT", "METRIC_CROSS_SOURCE_REPORT", "METRIC_STATION_REPORT", "METRIC_SPEED_REPORT", "METRIC_FIXED_SUPPORT_REPORT", "METRIC_CUBIC_REPORT", "METRIC_C2_REPORT", "METRIC_CUBIC_SPEED_REPORT", "METRIC_CUBIC_PRECISION_REPORT", "METRIC_GEOMETRY_REPORT"):
+              assert sum(line.startswith(marker + " ") for line in base) == 1, marker
+          specs = {
+              "METRIC_LATERAL_CANDIDATE_REPORT": (5, "accepted", "width_rejected"),
+              "METRIC_PHASE_RESPONSE_REPORT": (4, "accepted", "width_rejected"),
+              "METRIC_EXIT_RESPONSE_REPORT": (2, "accepted", "width_rejected"),
+              "METRIC_OFFENSIVE_CORRIDOR_REPORT": (2, "accepted", "geometric_vetoes"),
+              "METRIC_DEFENSIVE_PAIR_REPORT": (3, "accepted", "geometric_vetoes"),
+              "METRIC_PREDICTIVE_DUEL_REPORT": (None, "interval_certified", "safety_vetoes"),
+              "METRIC_SWITCHBACK_RESEARCH_REPORT": (1, "accepted", "width_rejected"),
+              "METRIC_ADVANCED_SWITCHBACK_REPORT": (1, "accepted", "width_rejected"),
+              "METRIC_CUTBACK_REPORT": (1, "accepted", "width_rejected"),
+              "METRIC_SLIPSTREAM_REPORT": (1, "accepted", "geometric_vetoes"),
+              "METRIC_INSIDE_OVERTAKE_REPORT": (1, "accepted", "geometric_vetoes"),
+              "METRIC_OUTSIDE_OVERTAKE_REPORT": (1, "accepted", "geometric_vetoes"),
+              "METRIC_DIVEBOMB_REPORT": (1, "accepted", "geometric_vetoes"),
+          }
+          combined = {}
+          timings = {}
+          for i in range(3):
+              shard = f"lateral_{i}"
+              lines = (root / f"{shard}.log").read_text().splitlines()
+              assert lines.count("METRIC_RESEARCH_SHARD_PASS " + shard) == 1
+              begin = [json.loads(line.split(" ", 1)[1]) for line in lines if line.startswith("METRIC_SHARD_BEGIN ")]
+              elapsed = [json.loads(line.split(" ", 1)[1]) for line in lines if line.startswith("METRIC_SHARD_ELAPSED ")]
+              assert len(begin) == len(elapsed) == 1
+              assert begin[0]["shard"] == elapsed[0]["shard"] == shard
+              assert begin[0]["codes"] == expected[i*5:i*5+5]
+              timings[shard] = elapsed[0]["elapsed_ms"]
+              reports = {}
+              for line in lines:
+                  if not line.startswith("METRIC_SHARD_REPORT "): continue
+                  envelope = json.loads(line.split(" ", 1)[1])
+                  name = envelope["kind"]
+                  assert envelope["shard"] == shard and name in specs and name not in reports
+                  reports[name] = envelope["report"]
+              assert set(reports) == set(specs)
+              for name, (per_track, good, veto) in specs.items():
+                  report = reports[name]
+                  assert report["count"] == 5 and report["unresolved"] == 0 and report["sporting_ready"] is False
+                  assert [track["code"] for track in report["tracks"]] == expected[i*5:i*5+5]
+                  assert report["attempts"] == report[good] + report[veto]
+                  if per_track is not None:
+                      assert report["attempts"] == 5 * per_track
+                  else:
+                      assert report["attempts"] == reports["METRIC_DEFENSIVE_PAIR_REPORT"]["accepted"] * 4
+                      assert sum(len(track["predictions"]) for track in report["tracks"]) == report["attempts"]
+                      assert 0 <= report["projected_clearances"] <= report["interval_certified"]
+                  if name == "METRIC_SWITCHBACK_RESEARCH_REPORT":
+                      assert report["predictions"] == report["accepted"] * 4
+                      assert report["predictions"] == report["interval_certified"] + report["safety_vetoes"]
+                      assert 0 <= report["completed_projected"] <= report["cross_behind_witnesses"] <= report["interval_certified"]
+                      assert sum(len(track["pair"].get("predictions", [])) for track in report["tracks"]) == report["predictions"]
+                  if name in ("METRIC_INSIDE_OVERTAKE_REPORT", "METRIC_OUTSIDE_OVERTAKE_REPORT"):
+                      side = "inside" if name == "METRIC_INSIDE_OVERTAKE_REPORT" else "outside"
+                      assert report["predictions"] == report["accepted"] * 4
+                      assert report["predictions"] == report["interval_certified"] + report["safety_vetoes"]
+                      assert 0 <= report["completed_projected"] <= report[side + "_overlap_witnesses"] <= report["interval_certified"]
+                      assert sum(len(track["predictions"]) for track in report["tracks"]) == report["predictions"]
+                      assert sum(track["pair_accepted"] for track in report["tracks"]) == report["accepted"]
+                      for track in report["tracks"]:
+                          assert len(track["predictions"]) == (4 if track["pair_accepted"] else 0)
+                          if track["pair_accepted"]:
+                              assert {(p["condition"], p["initial_gap_m"]) for p in track["predictions"]} == {("dry", 8), ("dry", 15), ("wet", 8), ("wet", 15)}
+                  if name == "METRIC_DIVEBOMB_REPORT":
+                      assert report["predictions"] == report["accepted"] * 4
+                      assert report["predictions"] == report["interval_certified"] + report["safety_vetoes"]
+                      assert 0 <= report["completed_projected"] <= report["ordered_inside_overlaps"] <= report["late_closing_certified"] <= report["interval_certified"]
+                      assert report["late_closing_certified"] <= report["braking_pairs"] <= report["predictions"]
+                      assert sum(track["pair_accepted"] for track in report["tracks"]) == report["accepted"]
+                      for track in report["tracks"]:
+                          assert len(track["predictions"]) == (4 if track["pair_accepted"] else 0)
+                          if track["pair_accepted"]:
+                              assert {(p["condition"],p["initial_gap_m"]) for p in track["predictions"]} == {("dry",8),("dry",15),("wet",8),("wet",15)}
+                      assert sum(len(track["predictions"]) for track in report["tracks"]) == report["predictions"]
+                  if name in ("METRIC_ADVANCED_SWITCHBACK_REPORT","METRIC_CUTBACK_REPORT"):
+                      if name == "METRIC_CUTBACK_REPORT":
+                          assert 0 <= report["completed_projected"] <= report["exit_gain_witnesses"] <= report["cross_behind_witnesses"]
+                      assert report["predictions"] == report["accepted"] * 4
+                      assert report["predictions"] == report["interval_certified"] + report["safety_vetoes"]
+                      assert 0 <= report["completed_projected"] <= report["exit_overlap_witnesses"] <= report["cross_behind_witnesses"] <= report["interval_certified"]
+                      assert report["matched_safe"] == report["gap_improved"] + report["gap_worsened"] + report["gap_equal"]
+                      assert 0 <= report["matched_safe"] <= report["interval_certified"]
+                      assert sum(t["pair"]["accepted"] for t in report["tracks"]) == report["accepted"]
+                      for track in report["tracks"]:
+                          ps = track["pair"].get("predictions", [])
+                          assert len(ps) == (4 if track["pair"]["accepted"] else 0)
+                          if ps:
+                              assert {(p["condition"],p["initial_gap_m"]) for p in ps} == {("dry",8),("dry",15),("wet",8),("wet",15)}
+                      assert sum(len(t["pair"].get("predictions", [])) for t in report["tracks"]) == report["predictions"]
+                  if name == "METRIC_SLIPSTREAM_REPORT":
+                      assert report["predictions"] == report["accepted"] * 4
+                      assert report["predictions"] == report["interval_certified"] + report["safety_vetoes"]
+                      assert 0 <= report["sampled_exposure_predictions"] <= report["wake_opportunities"] <= report["interval_certified"]
+                      assert 0 <= report["baseline_projected_clearances"] <= report["interval_certified"]
+                      assert report["physics_coupled"] is False and report["completed_due_to_wake"] == 0
+                      assert sum(t["pair_accepted"] for t in report["tracks"]) == report["accepted"]
+                      assert sum(len(t["predictions"]) for t in report["tracks"]) == report["predictions"]
+                      for track in report["tracks"]:
+                          assert len(track["predictions"]) == (4 if track["pair_accepted"] else 0)
+                          if track["pair_accepted"]:
+                              assert {(p["condition"],p["initial_gap_m"]) for p in track["predictions"]} == {("dry",8),("dry",15),("wet",8),("wet",15)}
+                          for p in track["predictions"]:
+                              if p["accepted"]:
+                                  assert p["slipstream"]["physics_coupled"] is False
+                                  assert p["slipstream"]["completed_due_to_wake"] is False
+                              else:
+                                  assert "slipstream" not in p
+                  if name not in combined:
+                      combined[name] = dict(report)
+                  else:
+                      total = combined[name]
+                      assert total.keys() == report.keys()
+                      for key, value in report.items():
+                          if key == "tracks":
+                              total[key] += value
+                          elif type(value) is int:
+                              total[key] += value
+                          else:
+                              assert total[key] == value
+          for name, (per_track, good, veto) in specs.items():
+              report = combined[name]
+              assert report["count"] == 15 and report["unresolved"] == 0
+              assert [track["code"] for track in report["tracks"]] == expected
+              assert report["attempts"] == report[good] + report[veto]
+              if per_track is not None:
+                  assert report["attempts"] == 15 * per_track
+              else:
+                  assert report["attempts"] == combined["METRIC_DEFENSIVE_PAIR_REPORT"]["accepted"] * 4
+              print(name, json.dumps(report, separators=(",", ":")))
+          inside = combined["METRIC_INSIDE_OVERTAKE_REPORT"]
+          outside = combined["METRIC_OUTSIDE_OVERTAKE_REPORT"]
+          assert [t["pair_accepted"] for t in inside["tracks"]] == [t["pair_accepted"] for t in outside["tracks"]]
+          for key, value in {"accepted":9,"geometric_vetoes":6,"predictions":36,"interval_certified":6,"safety_vetoes":30,"inside_overlap_witnesses":4,"completed_projected":0,"unresolved":0}.items():
+              assert inside[key] == value, ("stage 24 regression", key, inside[key], value)
+          for key,value in {"accepted":9,"geometric_vetoes":6,"predictions":36,"interval_certified":12,"safety_vetoes":24,"outside_overlap_witnesses":0,"completed_projected":0,"unresolved":0}.items():
+              assert outside[key] == value, ("stage 25 regression",key)
+          dive = combined["METRIC_DIVEBOMB_REPORT"]
+          assert [t["pair_accepted"] for t in dive["tracks"]] == [t["pair_accepted"] for t in inside["tracks"]]
+          for key in ("predictions","interval_certified","safety_vetoes"):
+              assert dive[key] == inside[key], ("stage 26 changed baseline",key)
+          for key,value in {"accepted":9,"geometric_vetoes":6,"predictions":36,"interval_certified":6,"safety_vetoes":30,"braking_pairs":28,"late_closing_certified":0,"ordered_inside_overlaps":0,"completed_projected":0,"unresolved":0}.items():
+              assert dive[key] == value, ("stage 26 regression",key)
+          switch = combined["METRIC_SWITCHBACK_RESEARCH_REPORT"]
+          for key,value in {"accepted":13,"width_rejected":2,"predictions":52,"interval_certified":22,"safety_vetoes":30,"cross_behind_witnesses":22,"completed_projected":0,"unresolved":0}.items():
+              assert switch[key] == value, ("stage 23 regression",key)
+          advanced = combined["METRIC_ADVANCED_SWITCHBACK_REPORT"]
+          for key,value in {"accepted":13,"width_rejected":2,"predictions":52,"interval_certified":22,"safety_vetoes":30,"cross_behind_witnesses":22,"exit_overlap_witnesses":2,"completed_projected":0,"matched_safe":22,"gap_improved":12,"gap_worsened":5,"gap_equal":5,"unresolved":0}.items():
+              assert advanced[key] == value, ("stage 27 regression",key)
+          cutback = combined["METRIC_CUTBACK_REPORT"]
+          for key,value in {"accepted":13,"width_rejected":2,"predictions":52,"interval_certified":18,"safety_vetoes":34,"cross_behind_witnesses":18,"exit_overlap_witnesses":0,"exit_gain_witnesses":4,"completed_projected":0,"matched_safe":14,"gap_improved":10,"gap_worsened":4,"gap_equal":0,"unresolved":0}.items():
+              assert cutback[key] == value, ("stage 28 regression",key)
+          wake = combined["METRIC_SLIPSTREAM_REPORT"]
+          assert [t["pair_accepted"] for t in wake["tracks"]] == [t["pair_accepted"] for t in outside["tracks"]]
+          for key in ("predictions","interval_certified","safety_vetoes"):
+              assert wake[key] == outside[key], ("wake changed baseline",key)
+          print("METRIC_RESEARCH_SHARD_SUMMARY", json.dumps({"tracks": expected, "elapsed_ms": timings, "base_pass": True, "all_shards_pass": True}))
+          print("METRIC_GEOMETRY_RESEARCH_PASS")
+          PY
+          grep -Fx METRIC_GEOMETRY_RESEARCH_PASS metric-geometry.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: metric-geometry-research
+          path: |
+            metric-geometry.log
+            metric-research-logs/

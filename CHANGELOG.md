@@ -1,5 +1,9 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Unreleased — Staff Architecture Bridge 0.3 Professional Identity (candidate)
+
+- Identidade persistente de instâncias legadas, registro no Garage existente, projeção somente leitura e retenção após rescisão/expiração. Sem novos efeitos, transferências ou avaliação histórica. [Contrato](docs/APEX_STAFF_IDENTITY_03.md).
+
 ## Experimental — 047 adaptive cache retention (not released)
 
 - Default-off segmented LRU for compact tables only: eight contexts unchanged, at most four protected by repeated use, demotion by recency and eviction from probation. No timing-dependent decisions, new sporting state, arithmetic or search changes. Evict before allocating a new table. Native tests cover stable, scan-pressure and phase-change traces, exact plan bytes, bounded metadata, rollback and an additional adaptive-enabled dry Monza 640-tick parity run. Prior PR #226 CI 47524710855 PASS (223 checks): compact median 95817 vs 131657 us, numeric payload 214272 bytes, dry Monza 640 pairs of hashes equal and 11462 -> 6248 new states. No eviction in that prior race fixture, so retention is a pressure experiment, not an established real-race gain. Physical and full-distance gates pending.

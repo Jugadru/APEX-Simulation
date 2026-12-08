@@ -249,6 +249,9 @@ func _build_model(number: int) -> void:
 		_wheel_mount(self, side, true, tire, rims)
 		_wheel_mount(self, side, false, tire, rims)
 
+	_add_markers(number)
+
+func _add_markers(number: int) -> void:
 	var disc := MeshInstance3D.new()
 	disc.name = "FocusDisc"
 	var ring := CylinderMesh.new()
