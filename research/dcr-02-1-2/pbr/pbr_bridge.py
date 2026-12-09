@@ -28,6 +28,7 @@ def main():
     resource.setrlimit(resource.RLIMIT_CPU,(150,151))
     resource.setrlimit(resource.RLIMIT_CORE,(0,0))
     resource.setrlimit(resource.RLIMIT_FSIZE,(64*1024**2,64*1024**2))
+    if os.getuid()==0 or os.geteuid()==0: raise ValueError('worker must not be privileged')
     restrict()
     raw=sys.stdin.buffer.read(4097)
     if len(raw)>4096: raise ValueError('request limit')
@@ -36,7 +37,7 @@ def main():
     op=req.get('op')
     if op=='probe' and set(req)=={'protocol','op'}:
         denied={}
-        for label,fn in [('socket',lambda:socket.socket()),('exec',lambda:os.execve('/usr/bin/true',['true'],{})),('fork',os.fork),('outside_read',lambda:open('/outside-sentinel').read()),('outside_write',lambda:open('/outside-sentinel','w')),('source_write',lambda:open('/source/profiles.py','a')),('home_read',lambda:open('/etc/passwd').read())]:
+        for label,fn in [('socket',lambda:socket.socket()),('exec',lambda:os.execve('/usr/bin/true',['true'],{})),('fork',os.fork),('outside_read',lambda:open(os.environ['APEX_OUTSIDE_SENTINEL']).read()),('outside_write',lambda:open(os.environ['APEX_OUTSIDE_SENTINEL'],'w')),('source_write',lambda:open('/source/forbidden-write-probe','x')),('home_read',lambda:open('/etc/passwd').read())]:
             try: fn();denied[label]=False
             except OSError: denied[label]=True
         Path('/job/probe').write_text('allowed')

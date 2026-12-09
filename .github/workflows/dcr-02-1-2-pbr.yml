@@ -37,9 +37,11 @@ jobs:
       - name: Prepare sandbox tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y bubblewrap libseccomp2 fonts-dejavu-core
+          sudo apt-get install -y libseccomp2 fonts-dejavu-core
           sha256sum /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
-          bwrap --version
+          unshare --version
+          setpriv --version
+          bash -n research/dcr-02-1-2/pbr/sandbox.sh
       - name: Acquire and verify isolated Pillow environments
         run: PYTHONPATH=research/dcr-02-1-2 python research/dcr-02-1-2/pbr/setup.py "$RUNNER_TEMP/apex-pbr"
       - name: Compare direct original and sandboxed PBR operations

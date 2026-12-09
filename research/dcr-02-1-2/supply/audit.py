@@ -10,6 +10,19 @@ def execute(cmd,cwd,env=None):
     return p.stdout
 def offline(cmd):
     return ['sudo','unshare','--net','--','setpriv','--reuid',str(os.getuid()),'--regid',str(os.getgid()),'--clear-groups','--',*cmd]
+def wheel_members(path):
+    with zipfile.ZipFile(path) as z:
+        return {x.filename:{"sha256":hashlib.sha256(z.read(x)).hexdigest(),
+                            "timestamp":list(x.date_time),"attributes":x.external_attr,
+                            "compression":x.compress_type,"size":x.file_size}
+                for x in z.infolist()}
+def wheel_diff(a,b):
+    x,y=wheel_members(a),wheel_members(b)
+    common=set(x)&set(y)
+    return {"only_a":sorted(set(x)-set(y)),"only_b":sorted(set(y)-set(x)),
+            "content_diff":sorted(k for k in common if x[k]["sha256"]!=y[k]["sha256"]),
+            "metadata_diff":sorted(k for k in common if any(x[k][f]!=y[k][f] for f in ("timestamp","attributes","compression"))),
+            "entry_order_equal":list(x)==list(y)}
 def main(root):
     root=Path(root);seed=sys.executable
     lock_data=json.loads(Path(__file__).parents[1].joinpath('historical-locks.json').read_text())['3.13.18']
@@ -53,7 +66,7 @@ def main(root):
                 if not f.geturl().startswith('https://files.pythonhosted.org/'):raise ValueError('source redirect')
                 b=f.read(32*1024**2+1)
             if len(b)!=a['size'] or hashlib.sha256(b).hexdigest()!=a['digests']['sha256']:raise ValueError('source integrity')
-            tar=root/a['filename'];tar.write_bytes(b);digests=[]
+            tar=root/a['filename'];tar.write_bytes(b);digests=[]; built=[]
             env={**ENV,'SOURCE_DATE_EPOCH':'1700000000','PYTHONHASHSEED':'0','TZ':'UTC','LC_ALL':'C.UTF-8'}
             for i in (0,1):
                 d=root/f'{name}-build-{i}';d.mkdir()
@@ -75,11 +88,15 @@ def main(root):
                 dirs=[x for x in d.iterdir() if x.is_dir()]
                 if len(dirs)!=1:raise ValueError('source root')
                 out=d/'out';out.mkdir()
-                execute(offline([py,'-m','build','--wheel','--no-isolation','--outdir',out,dirs[0]]),d,env)
+                fresh=d/'builder';run([seed,'-I','-m','venv','--without-pip',fresh],d)
+                execute(offline([seed,'-I','-m','pip','--python',fresh/'bin/python','install','--no-index','--no-cache-dir','--require-hashes','--find-links',tool,'-r',tool/'lock']),d,env)
+                execute(offline([fresh/'bin/python','-m','build','--wheel','--no-isolation','--outdir',out,dirs[0]]),d,env)
                 wheels=list(out.glob('*.whl'))
                 if len(wheels)!=1:raise ValueError('output count')
-                digests.append(sha(wheels[0]))
+                digests.append(sha(wheels[0]));built.append(wheels[0])
             official=[digest for digest,(n,r,p) in unique.items() if n==name and r['version']==version]
+            official_paths=[p for digest,(n,r,p) in unique.items() if n==name and r['version']==version]
+            emit(kind='wheel_diff',package=name,repeat=wheel_diff(*built),official=[wheel_diff(built[0],p) for p in official_paths])
             emit(kind='source_rebuild',package=name,version=version,sdist_sha256=a['digests']['sha256'],build_sha256=digests,official_sha256=official,repeat_equal=digests[0]==digests[1],official_equal=digests[0] in official and digests[0]==digests[1],promotion='BLOCKED_PENDING_INDEPENDENT_SOURCE_AUTHENTICATION')
         except Exception as e:
             emit(kind='source_rebuild',package=name,status='BLOCKED',error=str(e))
