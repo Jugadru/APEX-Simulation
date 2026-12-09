@@ -103,6 +103,32 @@ def diagnostic_number_forms(v):
         forms.add(trimmed)
     return forms
 
+def table_orientation(rows):
+    # Every station must obey one common coordinate frame and column order.
+    import itertools
+    if len(rows)<2: return []
+    result=[]
+    for axis in (0,1):
+        cross=1-axis
+        for direction in (1,-1):
+            def interval(b,a,d=1):
+                return (b[a],b[a+2]) if d==1 else (-b[a+2],-b[a])
+            for order in itertools.permutations(range(4)):
+                spans=[]; columns=[[] for _ in range(4)]; ok=True
+                for boxes in rows.values():
+                    along=[interval(boxes[j],axis,direction) for j in order]
+                    across=[interval(b,cross) for b in boxes]
+                    if not all(a[1]<=b[0] for a,b in zip(along,along[1:])) or min(b[1] for b in across)<=max(b[0] for b in across):
+                        ok=False;break
+                    spans.append((min(b[0] for b in across),max(b[1] for b in across)))
+                    for k,iv in enumerate(along): columns[k].append(iv)
+                if not ok:continue
+                spans.sort()
+                if any(a[1]>b[0] for a,b in zip(spans,spans[1:])):continue
+                if any(min(x[1] for x in col)<=max(x[0] for x in col) for col in columns):continue
+                result.append({'axis':'x' if axis==0 else 'y','direction':direction,'field_order':list(order),'rows':len(rows)})
+    return result
+
 def audit_port_word_boxes(raw_xml,stations=PORT_STATIONS):
     import xml.etree.ElementTree as ET
     if len(raw_xml)>64*1024*1024:raise ValueError("PDF word box budget")
@@ -116,6 +142,7 @@ def audit_port_word_boxes(raw_xml,stations=PORT_STATIONS):
             for form in forms:targets.setdefault(form,[]).append((ident,index))
     candidates={p[0]:[] for p in stations}
     density=[]
+    table_diagnostics=[]
     for i,page in enumerate(pages,1):
         words=[e for e in page.iter() if tag(e)=="word"]
         if len(words)>100000:raise ValueError("word count budget")
@@ -130,17 +157,25 @@ def audit_port_word_boxes(raw_xml,stations=PORT_STATIONS):
                 row=hits.setdefault(ident,[[],[],[],[]])
                 if len(row[field])>=1000:raise ValueError("ambiguous token budget")
                 row[field].append(b)
+        complete_rows={}
         for ident,fields in hits.items():
             # Report coordinate token presence; no fuzzy matches, no inferred values.
             if not fields[0] and not (fields[1] or fields[2]):continue
             entry={"page":i,"counts":[len(v) for v in fields],"unique_aligned_ordered_boxes":None}
             if all(len(v)==1 for v in fields):
                 boxes=[v[0] for v in fields]
+                entry["unique_token_boxes_unordered"]=boxes
+                complete_rows[ident]=boxes
                 overlap=min(b[3] for b in boxes)-max(b[1] for b in boxes)
                 if overlap>0 and all(a[2]<=b[0] for a,b in zip(boxes,boxes[1:])):
                     entry["unique_aligned_ordered_boxes"]=boxes
             candidates[ident].append(entry)
-    return {"page_word_counts":density,"station_token_diagnostics":candidates,
+        if len(complete_rows)==len(stations) and len(stations)>1:
+            # Shared orientations are hypotheses, not document or checkpoint admission.
+            table_diagnostics.append({"page":i,"unique_station_token_sets":len(complete_rows),
+                "shared_layout_hypotheses":table_orientation(complete_rows),
+                "usable_as_checkpoint":False})
+    return {"page_word_counts":density,"complete_table_layout_diagnostics":table_diagnostics,"station_token_diagnostics":candidates,
         "unique_aligned_station_candidates":sum(sum(x["unique_aligned_ordered_boxes"] is not None for x in rows)==1 for rows in candidates.values()),
         "xml_sha256":hashlib.sha256(raw_xml).hexdigest(),
         "diagnostic_only":True,"visual_page_review_verified":False,"usable_as_checkpoint":False}
@@ -494,7 +529,25 @@ def tests():
     assert word_audit["unique_aligned_station_candidates"]==1 and not word_audit["usable_as_checkpoint"]
     for bad in (["9005","732214.89","4368620.16","13.089"],["9005","732214.88","4368620.16","13.089","13.089"],["9005","4368620.16","732214.88","13.089"]):
         assert audit_port_word_boxes(xml_fixture(bad),[PORT_STATIONS[0]])["unique_aligned_station_candidates"]==0
-    return ["port_word_box_exact_value_alignment","port_word_box_ambiguity_rejection","port_pdf_exact_row_layout","port_pdf_duplicate_and_mismatch_guard","vector_hydrography_receipt_preserved","port_station_no_admission","port_grid_catalog_checksum","vector_exact_empty_id_contract","vector_independent_empty_confirmation","vector_construction_receipt_totals","vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
+    def layout_fixture(axis=0,permutation=(0,1,2,3)):
+        rows={}
+        for i in range(3):
+            b=[None]*4
+            for k,j in enumerate(permutation):
+                x,y=k*100,i*20
+                b[j]=[x,y,x+60,y+10] if axis==0 else [y,x,y+10,x+60]
+            rows[str(i)]=b
+        return rows
+    assert {"axis":"x","direction":1,"field_order":[0,1,2,3],"rows":3} in table_orientation(layout_fixture())
+    assert {"axis":"y","direction":1,"field_order":[0,1,2,3],"rows":3} in table_orientation(layout_fixture(1))
+    assert {"axis":"x","direction":1,"field_order":[0,3,1,2],"rows":3} in table_orientation(layout_fixture(0,(0,3,1,2)))
+    mixed=layout_fixture();mixed["1"][1],mixed["1"][2]=mixed["1"][2],mixed["1"][1]
+    assert not table_orientation(mixed)
+    cross=layout_fixture();cross["1"][1]=[100,65,160,75]
+    assert not table_orientation(cross)
+    col=layout_fixture();col["1"][3]=[400,20,460,30]
+    assert not table_orientation(col) and not table_orientation({"0":layout_fixture()["0"]})
+    return ["port_shared_table_orientation","port_shared_layout_rejects_mixed_rows","port_word_box_exact_value_alignment","port_word_box_ambiguity_rejection","port_pdf_exact_row_layout","port_pdf_duplicate_and_mismatch_guard","vector_hydrography_receipt_preserved","port_station_no_admission","port_grid_catalog_checksum","vector_exact_empty_id_contract","vector_independent_empty_confirmation","vector_construction_receipt_totals","vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");p.add_argument("--repeat-completed-layers",action="store_true");a=p.parse_args()
