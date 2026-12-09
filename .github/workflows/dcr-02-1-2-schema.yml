@@ -1,0 +1,65 @@
+name: DCR 02.1.2 formal SBOM validation
+on:
+  push:
+    branches: [research/dcr-02-1-2-hosted-wheelhouse]
+    paths: ['.github/workflows/dcr-02-1-2-schema.yml','research/dcr-02-1-2/schema/**','research/dcr-02-1-2/supply/native_licenses.py']
+permissions:
+  contents: read
+jobs:
+  schema:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: spdx/spdx-spec
+          ref: aadf3b0b8dbbabdb4d880b0fc714255fea436ff7
+          path: spdx-reference
+          sparse-checkout: schemas
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: CycloneDX/specification
+          ref: 8a27bfd1be5be0dcb2c208a34d2f4fa0b6d75bd7
+          path: cdx-reference
+          sparse-checkout: schema
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13.18'
+      - name: Acquire and audit validator closure
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/research/dcr-02-1-2"
+          python - "$RUNNER_TEMP/apex-schema" <<'PY'
+          import sys
+          from pathlib import Path
+          from hosted import verify,run,INDEX
+          p=Path(sys.argv[1]);p.mkdir();w=p/'wheels';w.mkdir()
+          run([sys.executable,'-I','-m','pip','download','--no-cache-dir','--index-url',INDEX,'--only-binary=:all:','--dest',w,'jsonschema==4.26.0'],p)
+          rows=verify(w,p/'lock')
+          if any(r['advisories'] for r in rows.values()):raise ValueError('validator advisories')
+          run([sys.executable,'-I','-m','venv','--without-pip',p/'venv'],p)
+          run([sys.executable,'-I','-m','pip','--python',p/'venv/bin/python','install','--no-index','--require-hashes','--find-links',w,'-r',p/'lock'],p)
+          print('validator closure verified by PyPI metadata; publisher trust not complete')
+          PY
+      - name: Verify exact historical files and validate schemas offline
+        run: |
+          set -euo pipefail
+          test "$(git -C spdx-reference rev-parse HEAD)" = aadf3b0b8dbbabdb4d880b0fc714255fea436ff7
+          test "$(git -C cdx-reference rev-parse HEAD)" = 8a27bfd1be5be0dcb2c208a34d2f4fa0b6d75bd7
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --no-new-privs -- "$RUNNER_TEMP/apex-schema/venv/bin/python" -I research/dcr-02-1-2/schema/validate.py "$RUNNER_TEMP/apex-schema/receipts" spdx-reference cdx-reference
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13.18'
+      - run: PYTHONPATH=research/dcr-02-1-2 python research/dcr-02-1-2/supply/native_licenses.py
