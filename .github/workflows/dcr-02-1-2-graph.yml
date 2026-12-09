@@ -1,0 +1,48 @@
+name: DCR 02.1.2 dependency graph and source corroboration
+on:
+  push:
+    branches: [research/dcr-02-1-2-hosted-wheelhouse]
+    paths: ['.github/workflows/dcr-02-1-2-graph.yml', 'research/dcr-02-1-2/supply/graph.py']
+permissions:
+  contents: read
+jobs:
+  graph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10.22','3.12.16','3.13.18']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: matrix.python == '3.10.22'
+        with:
+          repository: tartley/colorama
+          ref: 3de9f013df4b470069d03d250224062e8cf15c49
+          path: colorama-reference
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: matrix.python == '3.10.22'
+        with:
+          repository: mozman/svgwrite
+          ref: cd10a7ed1982de77ba85ff4556e154187d7f14bc
+          path: svgwrite-reference
+          persist-credentials: false
+      - name: Verify frozen graph and corroborate source
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/research/dcr-02-1-2"
+          if [ "${{ matrix.python }}" = "3.10.22" ]; then
+            test "$(git -C colorama-reference rev-parse HEAD)" = 3de9f013df4b470069d03d250224062e8cf15c49
+            test "$(git -C svgwrite-reference rev-parse HEAD)" = cd10a7ed1982de77ba85ff4556e154187d7f14bc
+            python research/dcr-02-1-2/supply/graph.py colorama-reference svgwrite-reference
+          else
+            python research/dcr-02-1-2/supply/graph.py
+          fi
