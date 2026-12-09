@@ -15,6 +15,7 @@ var view: Dictionary = {}
 var identities: Dictionary = {}
 var market: Dictionary = {}
 var watchlist: Dictionary = {}
+var scouting_history: Dictionary = {}
 var watch_button: Button
 var watch_message: Label
 var watch_target := ""
@@ -128,7 +129,7 @@ func build() -> void:
     watch_message.hide()
     label(self,"Planejado não significa vaga aberta. Contratos e decisões existentes continuam na aba Gestão.",15,MUTED)
 
-func refresh(team: String, positions: Dictionary, people: Dictionary, observed_market: Dictionary, watched: Dictionary) -> void:
+func refresh(team: String, positions: Dictionary, people: Dictionary, observed_market: Dictionary, watched: Dictionary, history: Dictionary) -> void:
     if current_team != team:
         selected_key = ""
         filter.select(0)
@@ -137,6 +138,7 @@ func refresh(team: String, positions: Dictionary, people: Dictionary, observed_m
     identities = people.duplicate(true)
     market = observed_market.duplicate(true)
     watchlist = watched.duplicate(true)
+    scouting_history = history.duplicate(true)
     var occupied := 0
     var vacant := 0
     var planned := 0
@@ -242,6 +244,7 @@ func _select(index: int) -> void:
         _show_scouting(data)
         context.text = "SCOUTING NETWORK / ACOMPANHAMENTO"
         details.text += "\n\nAlvo: " + ("Pessoa identificada" if data["target_kind"] == "person" else "Entrada de catálogo (não uma identidade individual)")
+        details.text += _history_text(data["report_id"])
         _set_watch_action(data["report_id"])
         return
     if FILTERS[filter.selected] == "scouting":
@@ -330,3 +333,19 @@ func _watch_pressed() -> void:
 func show_watch_result(message: String) -> void:
     watch_message.text = message
     watch_message.show()
+
+func _history_text(target: String) -> String:
+    if scouting_history.get("status") != "ok":
+        return "\n\nObservações de GP: registro indisponível."
+    var history: Array = scouting_history.get("by_target", {}).get(target, [])
+    if history.is_empty():
+        return "\n\nObservações de GP: nenhuma registrada. Não reconstruímos GPs antigos."
+    var lines := PackedStringArray(["Observações de GP: %d (histórico, não situação atual)." % history.size()])
+    for i in range(history.size() - 1, maxi(-1, history.size() - 4), -1):
+        var frame: Dictionary = history[i]
+        var line := "Temporada %d · GP %d: %s" % [frame["season_serial"], frame["round"], _scouting_status(frame["status"])]
+        for obs in frame["observations"]:
+            if obs["employment"] == "observed_active":
+                line += " · " + str(obs["employer_team_key"])
+        lines.append(line)
+    return "\n\n" + "\n".join(lines)

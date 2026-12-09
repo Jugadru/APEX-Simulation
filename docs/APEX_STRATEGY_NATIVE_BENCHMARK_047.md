@@ -63,3 +63,63 @@ RenderDoc inspection-only entry point accepts one fixed snapshot (1,21,66,285,44
 Operator log for 3a5cb12: official Godot binary SHA verified, Vulkan 1.4.0 exposed under RenderDoc 1.47, GTX 1650 Forward+, snapshot 66 with 2620 viewport draw calls and exact physical trace SHA. Capture apex66_frame443.rdc reported 300 MB, SHA256 32b4a0876884b72868ca6ed5fe8ba86f773474bd61ed5ae9c79e2b9468a504c7. HOLD emitted, then BLOCKED inspection state changed. No final receipt. Preserve capture only as exploratory; root cause unresolved because original compound condition did not report the failed member. RenderDoc launcher returning normally is not a success gate. No evidence of sporting mutation specifically. Vkcube capture loaded and integrated Python 3.8.20 replay probe returned Vulkan and four root actions. External module not installed.
 
 Diagnostic revision: same 25s hold, exact 1920x1080 root gate, explicit eleven-field observed state/invariant classifier before hold, each process frame and post-draw. Require positive held draws, occupation digest unchanged, original full sporting/trace gates unchanged; expose violations and actual state in failure log before cleanup. Record successful before/after state, elapsed and held-draw count; strict analyzer refuses earlier missing hold evidence. No relaxation, no causal fix claimed. Synthetic classifier tests cover individual field mutations and missing field. No production code changes. Physical retest only after CI and explicit idle approval. Existing capture may be inspected in qrenderdoc as unqualified exploratory evidence, never promoted into a validated receipt.
+
+### First APEX Vulkan replay action histogram (exploratory)
+
+Operator-provided integrated Python RenderDoc 1.47 replay report, capture apex66_frame443.rdc, source 3a5cb12, previously reported SHA256 32b4a0876884b72868ca6ed5fe8ba86f773474bd61ed5ae9c79e2b9468a504c7. Capture loaded with no problems detected; original hold failed, no valid receipt or exact snapshot attestation. Do not treat as certified capture. Raw reported aggregate:
+
+```json
+{
+  "status": "EXPLORATORY_CAPTURE",
+  "api": "GraphicsAPI.Vulkan",
+  "total_actions": 8396,
+  "counts": {
+    "Copy": 20,
+    "Clear": 5,
+    "Drawcall": 8310,
+    "Dispatch": 20,
+    "Resolve": 2,
+    "Present": 1
+  },
+  "draw_groups": [
+    [
+      "Depth-only Pass #1",
+      2786
+    ],
+    [
+      "Colour Pass #2 (1-2 Targets)",
+      2621
+    ],
+    [
+      "Colour Pass #1 (1 Targets + Depth)",
+      2600
+    ],
+    [
+      "Colour Pass #4 (1 Targets)",
+      301
+    ],
+    [
+      "Colour Pass #3 (1 Targets)",
+      1
+    ],
+    [
+      "Colour Pass #5 (1 Targets)",
+      1
+    ]
+  ],
+  "draw_types": [
+    [
+      "vkCmdDrawIndexed()",
+      8256
+    ],
+    [
+      "vkCmdDraw()",
+      54
+    ]
+  ]
+}
+```
+
+Top three pass groups sum to 8007/8310 draws (96.35%); indexed draws 8256/8310 (99.35%). Group sums and type sums match total. Godot viewport count 2620 before hold is not the same scope as the full captured Vulkan frame. Depth-only pass purpose requires resource/pipeline evidence; counts do not measure GPU time or demonstrate redundancy. No visual simplification or performance improvement authorized by these counts. Next diagnostic: per-group instance counts and submitted index/vertex counts; distinguish repeated draw signatures from confirmed shared geometry/material. No need to recapture to obtain these exploratory statistics.
+
+CI 48321745770 blocked at exact merge guard, before import or native tests: event expected base 8d85c47, checkout merged into 8ea70d9. Retain failure, synchronize current main non-destructively and revalidate without changing guard.

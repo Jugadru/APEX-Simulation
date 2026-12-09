@@ -16,6 +16,9 @@ func _run() -> void:
     var team: String = host.selected_team
     host._hire_staff_candidate("Engenheiro", "eng_c")
     host._hire_staff_candidate("Chefe de Mecânica", "mec_a")
+    var watch_target := "catalog:eng_c"
+    verify(host.garage.staff_watchlist_set(team, watch_target, true)["changed"], "scouting acompanha engenheiro")
+    verify(host.garage.staff_scouting_history_snapshot(team)["by_target"].is_empty(), "sem observações antes do GP")
     verify(host.garage.staff_soul_summary(team)["count"] == 2, "dois titulares contratados")
     var crew_before: String = JSON.stringify(host.garage.effective_crew_levels(team))
     var levels_before: String = JSON.stringify(host.garage.effective_staff_levels(team))
@@ -54,10 +57,17 @@ func _run() -> void:
         "cansaço observado após corrida")
     var snapshot: String = JSON.stringify([state["staff_soul"],state["staff_roster"],state["staff_log"]])
     var budget_after: int = int(state["budget"])
+    var scouting: Dictionary = host.garage.staff_scouting_history_snapshot(team)
+    var records: Array = scouting["by_target"].get(watch_target, [])
+    verify(records.size() == 1, "scouting registra exatamente um GP concluído")
+    if records.size() == 1:
+        verify(records[0]["round"] == round_number and records[0]["season_serial"] == serial and records[0]["status"] == "employed", "evidência vinculada ao resultado real")
+        verify(records[0]["observations"].size() == 1 and records[0]["observations"][0]["employer_team_key"] == team, "empregador observado depois da folha")
     host._reconcile_championship_rewards()
     verify(JSON.stringify([state["staff_soul"],state["staff_roster"],state["staff_log"]]) == snapshot,
         "reconciliação não repete alterações Soul Staff")
     verify(int(state["budget"]) == budget_after, "sem duplicar custos, salários ou premiação")
+    verify(host.garage.staff_scouting_history_snapshot(team) == scouting, "reconciliação não duplica observação")
     host._resume_championship()
     host._open_staff()
     verify(not host.staff_soul_action_buttons["briefing"].disabled,

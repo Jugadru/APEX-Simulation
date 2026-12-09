@@ -8,6 +8,7 @@ const StaffOrganization = preload("res://scripts/core/staff_organization_positio
 const StaffHumanMarket = preload("res://scripts/core/staff_human_market_index.gd")
 const StaffScouting = preload("res://scripts/core/staff_scouting_052.gd")
 const StaffWatchlist = preload("res://scripts/core/staff_watchlist_0521.gd")
+const StaffScoutingHistory = preload("res://scripts/core/staff_scouting_history_0522.gd")
 const StaffContracts = preload("res://scripts/core/staff_contracts.gd")
 const SoulStaff = preload("res://scripts/core/staff_soul_0650.gd")
 const SaveMigration = preload("res://scripts/core/apex_save_migration_0650.gd")
@@ -286,6 +287,29 @@ func staff_watchlist_set(team_name: String, target: String, follow: bool) -> Dic
 			raw.erase(StaffWatchlist.KEY)
 		return {"ok":false,"changed":false,"message":"Falha ao salvar acompanhamento. Operação revertida."}
 	return {"ok":true,"changed":true,"message":proposal["message"]}
+
+## Observation of a newly committed GP; not invoked by historical reward reconciliation.
+func staff_scouting_history_snapshot(team_name: String) -> Dictionary:
+	var raw: Variant = team_data.get(team_name)
+	return StaffScoutingHistory.project(raw if raw is Dictionary else {StaffScoutingHistory.KEY: null})
+
+func staff_observe_completed_gp(team_name: String, serial: int, round_n: int) -> Dictionary:
+	var raw: Variant = team_data.get(team_name)
+	if not raw is Dictionary:
+		return {"changed":false,"ok":false}
+	var proposal := StaffScoutingHistory.plan(raw, staff_human_market_snapshot(), serial, round_n)
+	if not proposal["changed"]:
+		return proposal
+	var had_key: bool = raw.has(StaffScoutingHistory.KEY)
+	var previous: Variant = raw.get(StaffScoutingHistory.KEY)
+	raw[StaffScoutingHistory.KEY] = proposal["ledger"]
+	if not save():
+		if had_key:
+			raw[StaffScoutingHistory.KEY] = previous
+		else:
+			raw.erase(StaffScoutingHistory.KEY)
+		return {"changed":false,"ok":false}
+	return {"changed":true,"ok":true}
 
 func staff_hiring_plan(team_name: String, role: String, candidate_id: String) -> Dictionary:
 	var candidate := StaffMarket.candidate(role, candidate_id)
