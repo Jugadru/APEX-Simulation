@@ -76,6 +76,9 @@ def grid_digest(catalog):
     if not isinstance(digest,str) or not re.fullmatch("[0-9a-f]{64}",digest):raise ValueError("missing grid checksum")
     return digest
 
+def valid_grid_magic(raw):
+    return raw[:4] in (bytes.fromhex("49492a00"),bytes.fromhex("4d4d002a"))
+
 def screen_port_stations(transformer):
     out=[]
     for ident,x,y,z in PORT_STATIONS:
@@ -90,7 +93,7 @@ def screen_port_stations(transformer):
 
 def port_archive_research():
     from tempfile import TemporaryDirectory
-    from pyproj import datadir
+    from pyproj import datadir, network
     from pyproj.transformer import TransformerGroup, AreaOfInterest
     result={"source":PORT_PDF,"source_table":"Anexo 1, listado de estaciones p.1/7",
         "source_crs_assumed":"EPSG:23030 (Hayford/Potsdam/UTM30; not authenticated)",
@@ -103,6 +106,7 @@ def port_archive_research():
         if not raw.startswith(b"%PDF-"):raise ValueError("not a PDF")
         rec["status"]="pdf_bytes_received_not_page_verified"
     except Exception as e:rec.update(status="BLOCKED",detail=str(e)[:400])
+    network.set_network_enabled(False)
     with TemporaryDirectory() as temp:
         rec={};result["grid_receipt"]=rec
         try:
@@ -111,7 +115,7 @@ def port_archive_research():
             expected=grid_digest(catalog)
             grid=port_fetch(PORT_GRID,32*1024*1024,rec)
             if hashlib.sha256(grid).hexdigest()!=expected:raise ValueError("grid checksum mismatch")
-            if grid[:4] not in (b"II*\\x00",b"MM\\x00*"):raise ValueError("grid not TIFF")
+            if not valid_grid_magic(grid):raise ValueError("grid not TIFF")
             (Path(temp)/"es_ign_SPED2ETV2.tif").write_bytes(grid)
             datadir.append_data_dir(temp)
             rec.update(status="catalog_checksum_verified",expected_sha256=expected)
@@ -333,6 +337,8 @@ def tests():
     assert len(screen_port_stations(DummyTransformer()))==18 and not any(p["usable_as_checkpoint"] for p in screen_port_stations(DummyTransformer()))
     fake_catalog={"features":[{"properties":{"name":"es_ign_SPED2ETV2.tif","sha256sum":"a"*64}}]}
     assert grid_digest(fake_catalog)=="a"*64
+    assert valid_grid_magic(bytes.fromhex("49492a00")) and valid_grid_magic(bytes.fromhex("4d4d002a"))
+    assert not valid_grid_magic(b"HTML") and not valid_grid_magic(b"II*")
     for bad in ({"features":[]},{"features":fake_catalog["features"]*2},{"features":[{"properties":{"name":"es_ign_SPED2ETV2.tif"}}]}):
         try:grid_digest(bad)
         except ValueError:pass
