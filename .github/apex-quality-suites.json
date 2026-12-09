@@ -2,6 +2,31 @@
   "schema": 1,
   "suites": [
     {
+      "id": "racecraft_adaptive_tube_e142",
+      "paths": [
+        "scripts/experimental/race_adaptive_tube_e142.gd",
+        "tests/adaptive_tube_e142_test.gd",
+        "tools/research/verify_adaptive_tube_e142.py",
+        "tools/research/design_adaptive_tube_e142.py",
+        "tools/research/e142_design.json",
+        "scripts/experimental/race_invariant_tube_e141.gd",
+        "scripts/experimental/race_robust_tracking_e14.gd",
+        "scripts/experimental/race_closed_loop_e13.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "tests/invariant_tube_e141_test.gd",
+        "tools/research/verify_invariant_tube_e141.py",
+        "tools/research/verify_robust_tracking_e14.py"
+      ],
+      "fast_tests": [
+        {
+          "script": "adaptive_tube_e142_test.gd",
+          "marker": "ADAPTIVE_TUBE_E142_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "racecraft_invariant_tube_e141",
       "paths": [
         "scripts/experimental/race_invariant_tube_e141.gd",
