@@ -8,6 +8,34 @@
 
 - 048 Side-by-Side Dynamics integrada pela PR #207 (`9869ca5`), FAST pós-merge 46273343071 PASS; 047 continua oficial. 049 Switchback permanece na PR #208, pendente de homologação. [Contrato](docs/APEX_074_SIDE_BY_SIDE.md).
 
+## Unreleased — Racecraft 39R.7 (isolated research)
+
+- Causal rear-pursuer awareness and individual diagnostic defense intents; same-pair evidence, short-horizon forecast stress veto, conservative nearest/tie screening and derived cache. Native isolated policy PASS; exact integrated CI pending. [Contract and evidence](docs/racecraft/039R7_ADAPTIVE_DEFENSE.md).
+
+## Unreleased — Racecraft 39R.6 (isolated research)
+
+- Causal receding-window longitudinal comparison against fixed-origin continuations, matched 0.4/1s horizons, explicit C2 seam errors, current weather and forecast diagnostics; derived per-sample cache. Native isolated core PASS; integrated CI pending. [Contract and evidence](docs/racecraft/039R6_RECEDING_HORIZON.md).
+
+## Unreleased — Racecraft 39R.5 (isolated research)
+
+- Adaptive longitudinal progress candidates with analytic proxy kinematic bounds, explicit missing geometry and sampled rival-forecast uncertainty vetoes. Independent arithmetic oracle PASS; native integrated CI pending. [Contract and evidence](docs/racecraft/039R5_ADAPTIVE_TRAJECTORY.md).
+
+## Unreleased — Racecraft 39R.4 (isolated research)
+
+- Causal longitudinal opponent-gap forecasts: constant relative velocity and damped relative acceleration, explicit abstention and heuristic uncertainty. Native pure-model walk-forward comparison PASS; integrated candidate CI pending. [Contract and evidence](docs/racecraft/039R4_OPPONENT_PREDICTION.md).
+
+## Unreleased — Racecraft 39R.3 (isolated research)
+
+- Diagnostic Utility AI over accepted 39R.2 history: explicit hold alternative, explainable quantized utility, mandatory longitudinal screen veto and unchanged individual memory. Native local fixtures and short A/B passed; exact candidate CI pending. [Contract and evidence](docs/racecraft/039R3_UTILITY_AI.md).
+
+## Unreleased — Racecraft 39R.2 (isolated research)
+
+- Passive multi-rival awareness from accepted 39R.1 history, pairwise evidence and longitudinal screening. Original memory and nearest-rival control retained. Native CI pending. [Contract](docs/racecraft/039R2_MULTI_RIVAL.md).
+
+## Unreleased — Racecraft 39R.1 (isolated research)
+
+- Session-bound, deterministic battle observation memory; passive only, no sporting commands or save schema changes. [Contract and evidence](docs/racecraft/039R1_BATTLE_MEMORY.md). Candidate native CI pending; no Stage40 authorization.
+
 ## v0.7.3.1 — Braking Intelligence (047 oficial)
 
 - Promoção pela PR #206, merge `9c7df064788960b56684433f74624feaebb618d2`, FAST pós-merge 46202405024 PASS; matriz específica 27/27 no candidato. Identificação do projeto e documentação sincronizadas com a revisão oficial; sem mudança de física, diretório de saves ou schema. Não implica exportação binária. [Contrato](docs/APEX_0731_BRAKING_INTELLIGENCE.md).
