@@ -1,0 +1,1265 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "APEX DCR 02.1.2 observed wheel inventory (incomplete)",
+  "documentNamespace": "https://github.com/Jugadru/APEX-Simulation/dcr/02.1.2/sbom/48208090842",
+  "creationInfo": {
+    "created": "2026-12-09T00:00:00Z",
+    "creators": [
+      "Tool: APEX-DCR-wheel-inventory"
+    ]
+  },
+  "documentDescribes": [
+    "SPDXRef-Wheel-076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9",
+    "SPDXRef-Wheel-13f87d581e71d9189ab21fe0efb5a23e9f28552d5be6979e84001d3b8505abe8",
+    "SPDXRef-Wheel-2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9",
+    "SPDXRef-Wheel-26ef1d70928b6057ee3ca12583d73c63e05c49de8972d620c278a7b206581a8a",
+    "SPDXRef-Wheel-282acd989aab172885143c209d8ecf3b5cce1d38a8756f243567853039f26dde",
+    "SPDXRef-Wheel-3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab",
+    "SPDXRef-Wheel-32a7b79ac57a2e83670ce329ccf675798bc5a2094783a63676866b70503f2e2b",
+    "SPDXRef-Wheel-33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb",
+    "SPDXRef-Wheel-39967f9a817b8a12cc6dd1646fc162d522fca6c3fd5f8c94913c15ee4cb3a906",
+    "SPDXRef-Wheel-3cbb8ba0e8d200f9639034608d9c55b68efbc1bef99ea99559a3e7cb024fb738",
+    "SPDXRef-Wheel-4077043aec66d3144495c851b77447e9ea519883c5d745f7cfd2a75632458c6a",
+    "SPDXRef-Wheel-42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca",
+    "SPDXRef-Wheel-4445fa62e15936a028672fd48c4c11a66d641d2c05726c7ec1f8ba6a572036ae",
+    "SPDXRef-Wheel-4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274",
+    "SPDXRef-Wheel-47c48dc09e75933106c1bba0a7690eef3b5acecdb807df6d47cc40b2532fa927",
+    "SPDXRef-Wheel-481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+    "SPDXRef-Wheel-4cee2e99ae34b37f81ae4b0947911ad462e41f07fc164e084b8f83af3f1efdad",
+    "SPDXRef-Wheel-4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6",
+    "SPDXRef-Wheel-4fb41211d2333eb930a51e0546a65999761cf1f572a4da56ef9b8a62966c06f2",
+    "SPDXRef-Wheel-50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794",
+    "SPDXRef-Wheel-5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582",
+    "SPDXRef-Wheel-5fc53fdac9f7bd63fbcdc868fb5f90b4784d78a53a3d3388cd738b807441a20b",
+    "SPDXRef-Wheel-632cc032364a6f8bb1010a2f6a12d0f14bc7e5ede76585ef29dc0cecf4cd8859",
+    "SPDXRef-Wheel-676b2815362456b5b3216b4fd5bd89d362100dc6f4945154ff172e206a22c024",
+    "SPDXRef-Wheel-704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507",
+    "SPDXRef-Wheel-7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa",
+    "SPDXRef-Wheel-81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+    "SPDXRef-Wheel-824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4",
+    "SPDXRef-Wheel-84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8",
+    "SPDXRef-Wheel-88a089e6424a8a256321270620d5a4328ad5227fb2061b07d33f596894336914",
+    "SPDXRef-Wheel-88eede9e66ca80e34085b9174e2327da2c61ac91f24f70e41c3ad76e4bb4872b",
+    "SPDXRef-Wheel-8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37",
+    "SPDXRef-Wheel-93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0",
+    "SPDXRef-Wheel-9e2abc762b0811e09a0d3258abee2d98e0c703eee49464ce0069590846f31d40",
+    "SPDXRef-Wheel-a4be20f0062b190d5465d3c2f6f98b9cd4d6ac242975b24ea5186cb9ce379640",
+    "SPDXRef-Wheel-bb6b2b5450f1edbfa597d924f9ac2dd099e625562e492021d7dd614f65f8a22d",
+    "SPDXRef-Wheel-bd9d1c52f908d874eba92a8c0c0a8dcf2ed9f3b88ab956d0fce1da479c4e7126",
+    "SPDXRef-Wheel-bfe4c8b03f9fca424c24ee0b4ffa84bf7391cb18c29ce0f6a8227a3b01b81ff9",
+    "SPDXRef-Wheel-c2276486b02f0f1b90be155f2c8ba4a8e194d42775786db622faccd652d8e80c",
+    "SPDXRef-Wheel-ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2",
+    "SPDXRef-Wheel-ecd351a4be9d35a9eaaba244a7687143c9c7d4aea6ac964e7e7ddab20cbcf4e7",
+    "SPDXRef-Wheel-f0606c8bf2cdefea14a43530f7657cbbb7ecf1c4222512492ef4a4434a9501ec",
+    "SPDXRef-Wheel-f25c5bf7f7fe861e1127164c5d73e0a7fb204ec74cf05d375b76a5dcf8610cdb",
+    "SPDXRef-Wheel-f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13",
+    "SPDXRef-Wheel-f55fa87b6c612ecd6b058f167c53231b1d14e412efe361d3d6e38b3631c73218",
+    "SPDXRef-Wheel-f89ffa663767f5a0585ea075f01020207e966a9c0f2b9ef56a57c7963a3f6f8e",
+    "SPDXRef-Wheel-fc7b73d02efb0e18c000e9ad8b83480dfcd5dfd11065997ed4c6747470ae8915",
+    "SPDXRef-Wheel-fdaf5ea890a6183d0565f51a61799d67081bd5b1cf03c5f4b3fd3732108625c9"
+  ],
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Wheel-076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9",
+      "name": "psutil",
+      "versionInfo": "7.2.2",
+      "packageFileName": "psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/psutil@7.2.2"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: BSD-3-Clause"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-13f87d581e71d9189ab21fe0efb5a23e9f28552d5be6979e84001d3b8505abe8",
+      "name": "pillow",
+      "versionInfo": "11.3.0",
+      "packageFileName": "pillow-11.3.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "13f87d581e71d9189ab21fe0efb5a23e9f28552d5be6979e84001d3b8505abe8"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pillow@11.3.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT-CMU"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9",
+      "name": "pygments",
+      "versionInfo": "2.21.0",
+      "packageFileName": "pygments-2.21.0-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pygments@2.21.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: BSD-2-Clause"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-26ef1d70928b6057ee3ca12583d73c63e05c49de8972d620c278a7b206581a8a",
+      "name": "mando",
+      "versionInfo": "0.7.1",
+      "packageFileName": "mando-0.7.1-py2.py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "26ef1d70928b6057ee3ca12583d73c63e05c49de8972d620c278a7b206581a8a"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/mando@0.7.1"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-282acd989aab172885143c209d8ecf3b5cce1d38a8756f243567853039f26dde",
+      "name": "uv",
+      "versionInfo": "0.13.13",
+      "packageFileName": "uv-0.13.13-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "282acd989aab172885143c209d8ecf3b5cce1d38a8756f243567853039f26dde"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/uv@0.13.13"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT OR Apache-2.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab",
+      "name": "wheel",
+      "versionInfo": "0.48.0",
+      "packageFileName": "wheel-0.48.0-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/wheel@0.48.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-32a7b79ac57a2e83670ce329ccf675798bc5a2094783a63676866b70503f2e2b",
+      "name": "tomli",
+      "versionInfo": "2.5.0",
+      "packageFileName": "tomli-2.5.0-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "32a7b79ac57a2e83670ce329ccf675798bc5a2094783a63676866b70503f2e2b"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/tomli@2.5.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb",
+      "name": "rich",
+      "versionInfo": "15.0.0",
+      "packageFileName": "rich-15.0.0-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/rich@15.0.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-39967f9a817b8a12cc6dd1646fc162d522fca6c3fd5f8c94913c15ee4cb3a906",
+      "name": "svgpathtools",
+      "versionInfo": "1.6.1",
+      "packageFileName": "svgpathtools-1.6.1-py2.py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "39967f9a817b8a12cc6dd1646fc162d522fca6c3fd5f8c94913c15ee4cb3a906"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/svgpathtools@1.6.1"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-3cbb8ba0e8d200f9639034608d9c55b68efbc1bef99ea99559a3e7cb024fb738",
+      "name": "svgpathtools",
+      "versionInfo": "1.7.1",
+      "packageFileName": "svgpathtools-1.7.1-py2.py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "3cbb8ba0e8d200f9639034608d9c55b68efbc1bef99ea99559a3e7cb024fb738"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/svgpathtools@1.7.1"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-4077043aec66d3144495c851b77447e9ea519883c5d745f7cfd2a75632458c6a",
+      "name": "regex",
+      "versionInfo": "2026.12.8",
+      "packageFileName": "regex-2026.12.8-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "4077043aec66d3144495c851b77447e9ea519883c5d745f7cfd2a75632458c6a"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/regex@2026.12.8"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: Apache-2.0 AND CNRI-Python"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca",
+      "name": "pillow",
+      "versionInfo": "13.0.0",
+      "packageFileName": "pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pillow@13.0.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT-CMU"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-4445fa62e15936a028672fd48c4c11a66d641d2c05726c7ec1f8ba6a572036ae",
+      "name": "pillow",
+      "versionInfo": "11.3.0",
+      "packageFileName": "pillow-11.3.0-cp310-cp310-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "4445fa62e15936a028672fd48c4c11a66d641d2c05726c7ec1f8ba6a572036ae"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pillow@11.3.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT-CMU"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274",
+      "name": "six",
+      "versionInfo": "1.17.0",
+      "packageFileName": "six-1.17.0-py2.py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/six@1.17.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-47c48dc09e75933106c1bba0a7690eef3b5acecdb807df6d47cc40b2532fa927",
+      "name": "stevedore",
+      "versionInfo": "5.10.0",
+      "packageFileName": "stevedore-5.10.0-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "47c48dc09e75933106c1bba0a7690eef3b5acecdb807df6d47cc40b2532fa927"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/stevedore@5.10.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: Apache-2.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "name": "typing-extensions",
+      "versionInfo": "4.16.0",
+      "packageFileName": "typing_extensions-4.16.0-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/typing-extensions@4.16.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: PSF-2.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-4cee2e99ae34b37f81ae4b0947911ad462e41f07fc164e084b8f83af3f1efdad",
+      "name": "pip-tools",
+      "versionInfo": "7.7.0",
+      "packageFileName": "pip_tools-7.7.0-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "4cee2e99ae34b37f81ae4b0947911ad462e41f07fc164e084b8f83af3f1efdad"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pip-tools@7.7.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: BSD-3-Clause"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6",
+      "name": "colorama",
+      "versionInfo": "0.4.6",
+      "packageFileName": "colorama-0.4.6-py2.py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/colorama@0.4.6"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: see receipt"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-4fb41211d2333eb930a51e0546a65999761cf1f572a4da56ef9b8a62966c06f2",
+      "name": "regex",
+      "versionInfo": "2026.9.29",
+      "packageFileName": "regex-2026.9.29-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "4fb41211d2333eb930a51e0546a65999761cf1f572a4da56ef9b8a62966c06f2"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/regex@2026.9.29"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: Apache-2.0 AND CNRI-Python"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794",
+      "name": "pyyaml",
+      "versionInfo": "6.0.4",
+      "packageFileName": "pyyaml-6.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pyyaml@6.0.4"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582",
+      "name": "pillow",
+      "versionInfo": "13.0.0",
+      "packageFileName": "pillow-13.0.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pillow@13.0.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT-CMU"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-5fc53fdac9f7bd63fbcdc868fb5f90b4784d78a53a3d3388cd738b807441a20b",
+      "name": "pyproject-hooks",
+      "versionInfo": "1.3.3",
+      "packageFileName": "pyproject_hooks-1.3.3-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "5fc53fdac9f7bd63fbcdc868fb5f90b4784d78a53a3d3388cd738b807441a20b"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pyproject-hooks@1.3.3"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-632cc032364a6f8bb1010a2f6a12d0f14bc7e5ede76585ef29dc0cecf4cd8859",
+      "name": "radon",
+      "versionInfo": "6.0.1",
+      "packageFileName": "radon-6.0.1-py2.py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "632cc032364a6f8bb1010a2f6a12d0f14bc7e5ede76585ef29dc0cecf4cd8859"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/radon@6.0.1"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-676b2815362456b5b3216b4fd5bd89d362100dc6f4945154ff172e206a22c024",
+      "name": "pillow",
+      "versionInfo": "11.3.0",
+      "packageFileName": "pillow-11.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "676b2815362456b5b3216b4fd5bd89d362100dc6f4945154ff172e206a22c024"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pillow@11.3.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT-CMU"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507",
+      "name": "numpy",
+      "versionInfo": "2.5.5",
+      "packageFileName": "numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/numpy@2.5.5"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa",
+      "name": "markdown-it-py",
+      "versionInfo": "4.3.0",
+      "packageFileName": "markdown_it_py-4.3.0-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/markdown-it-py@4.3.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: see receipt"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+      "name": "packaging",
+      "versionInfo": "26.4",
+      "packageFileName": "packaging-26.4-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/packaging@26.4"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: Apache-2.0 OR BSD-2-Clause"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4",
+      "name": "numpy",
+      "versionInfo": "2.5.5",
+      "packageFileName": "numpy-2.5.5-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/numpy@2.5.5"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8",
+      "name": "mdurl",
+      "versionInfo": "0.1.2",
+      "packageFileName": "mdurl-0.1.2-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/mdurl@0.1.2"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: see receipt"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-88a089e6424a8a256321270620d5a4328ad5227fb2061b07d33f596894336914",
+      "name": "pyyaml",
+      "versionInfo": "6.0.4",
+      "packageFileName": "pyyaml-6.0.4-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "88a089e6424a8a256321270620d5a4328ad5227fb2061b07d33f596894336914"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pyyaml@6.0.4"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-88eede9e66ca80e34085b9174e2327da2c61ac91f24f70e41c3ad76e4bb4872b",
+      "name": "stevedore",
+      "versionInfo": "5.8.0",
+      "packageFileName": "stevedore-5.8.0-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "88eede9e66ca80e34085b9174e2327da2c61ac91f24f70e41c3ad76e4bb4872b"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/stevedore@5.8.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: Apache-2.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37",
+      "name": "click",
+      "versionInfo": "8.5.1",
+      "packageFileName": "click-8.5.1-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/click@8.5.1"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: BSD-3-Clause"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0",
+      "name": "pyyaml",
+      "versionInfo": "6.0.4",
+      "packageFileName": "pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pyyaml@6.0.4"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-9e2abc762b0811e09a0d3258abee2d98e0c703eee49464ce0069590846f31d40",
+      "name": "scipy",
+      "versionInfo": "1.15.3",
+      "packageFileName": "scipy-1.15.3-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "9e2abc762b0811e09a0d3258abee2d98e0c703eee49464ce0069590846f31d40"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/scipy@1.15.3"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: see receipt"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-a4be20f0062b190d5465d3c2f6f98b9cd4d6ac242975b24ea5186cb9ce379640",
+      "name": "regex",
+      "versionInfo": "2026.12.8",
+      "packageFileName": "regex-2026.12.8-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "a4be20f0062b190d5465d3c2f6f98b9cd4d6ac242975b24ea5186cb9ce379640"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/regex@2026.12.8"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: Apache-2.0 AND CNRI-Python"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-bb6b2b5450f1edbfa597d924f9ac2dd099e625562e492021d7dd614f65f8a22d",
+      "name": "svgwrite",
+      "versionInfo": "1.4.3",
+      "packageFileName": "svgwrite-1.4.3-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "bb6b2b5450f1edbfa597d924f9ac2dd099e625562e492021d7dd614f65f8a22d"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/svgwrite@1.4.3"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT License"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-bd9d1c52f908d874eba92a8c0c0a8dcf2ed9f3b88ab956d0fce1da479c4e7126",
+      "name": "scons",
+      "versionInfo": "4.10.1",
+      "packageFileName": "scons-4.10.1-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "bd9d1c52f908d874eba92a8c0c0a8dcf2ed9f3b88ab956d0fce1da479c4e7126"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/scons@4.10.1"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-bfe4c8b03f9fca424c24ee0b4ffa84bf7391cb18c29ce0f6a8227a3b01b81ff9",
+      "name": "docopt-ng",
+      "versionInfo": "0.9.0",
+      "packageFileName": "docopt_ng-0.9.0-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "bfe4c8b03f9fca424c24ee0b4ffa84bf7391cb18c29ce0f6a8227a3b01b81ff9"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/docopt-ng@0.9.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-c2276486b02f0f1b90be155f2c8ba4a8e194d42775786db622faccd652d8e80c",
+      "name": "lark",
+      "versionInfo": "1.2.2",
+      "packageFileName": "lark-1.2.2-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "c2276486b02f0f1b90be155f2c8ba4a8e194d42775786db622faccd652d8e80c"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/lark@1.2.2"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2",
+      "name": "setuptools",
+      "versionInfo": "84.2.1",
+      "packageFileName": "setuptools-84.2.1-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/setuptools@84.2.1"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-ecd351a4be9d35a9eaaba244a7687143c9c7d4aea6ac964e7e7ddab20cbcf4e7",
+      "name": "build",
+      "versionInfo": "1.6.1",
+      "packageFileName": "build-1.6.1-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "ecd351a4be9d35a9eaaba244a7687143c9c7d4aea6ac964e7e7ddab20cbcf4e7"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/build@1.6.1"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-f0606c8bf2cdefea14a43530f7657cbbb7ecf1c4222512492ef4a4434a9501ec",
+      "name": "pillow",
+      "versionInfo": "12.3.0",
+      "packageFileName": "pillow-12.3.0-cp310-cp310-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "f0606c8bf2cdefea14a43530f7657cbbb7ecf1c4222512492ef4a4434a9501ec"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pillow@12.3.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT-CMU"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-f25c5bf7f7fe861e1127164c5d73e0a7fb204ec74cf05d375b76a5dcf8610cdb",
+      "name": "gdtoolkit",
+      "versionInfo": "4.5.0",
+      "packageFileName": "gdtoolkit-4.5.0-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "f25c5bf7f7fe861e1127164c5d73e0a7fb204ec74cf05d375b76a5dcf8610cdb"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/gdtoolkit@4.5.0"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13",
+      "name": "pip",
+      "versionInfo": "26.3",
+      "packageFileName": "pip-26.3-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pip@26.3"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: MIT"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-f55fa87b6c612ecd6b058f167c53231b1d14e412efe361d3d6e38b3631c73218",
+      "name": "scipy",
+      "versionInfo": "1.18.1",
+      "packageFileName": "scipy-1.18.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "f55fa87b6c612ecd6b058f167c53231b1d14e412efe361d3d6e38b3631c73218"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/scipy@1.18.1"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: see receipt"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-f89ffa663767f5a0585ea075f01020207e966a9c0f2b9ef56a57c7963a3f6f8e",
+      "name": "bandit",
+      "versionInfo": "1.9.4",
+      "packageFileName": "bandit-1.9.4-py3-none-any.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "f89ffa663767f5a0585ea075f01020207e966a9c0f2b9ef56a57c7963a3f6f8e"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/bandit@1.9.4"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: Apache-2.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-fc7b73d02efb0e18c000e9ad8b83480dfcd5dfd11065997ed4c6747470ae8915",
+      "name": "numpy",
+      "versionInfo": "2.2.6",
+      "packageFileName": "numpy-2.2.6-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "fc7b73d02efb0e18c000e9ad8b83480dfcd5dfd11065997ed4c6747470ae8915"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/numpy@2.2.6"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: see receipt"
+    },
+    {
+      "SPDXID": "SPDXRef-Wheel-fdaf5ea890a6183d0565f51a61799d67081bd5b1cf03c5f4b3fd3732108625c9",
+      "name": "scipy",
+      "versionInfo": "1.18.1",
+      "packageFileName": "scipy-1.18.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "fdaf5ea890a6183d0565f51a61799d67081bd5b1cf03c5f4b3fd3732108625c9"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/scipy@1.18.1"
+        }
+      ],
+      "comment": "Observed wheel; source, native dependencies and license obligations incomplete. Declared license: see receipt"
+    }
+  ]
+}

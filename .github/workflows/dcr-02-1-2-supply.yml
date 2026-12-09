@@ -1,0 +1,33 @@
+name: DCR 02.1.2 SBOM native and source rebuild research
+on:
+  push:
+    branches: [research/dcr-02-1-2-hosted-wheelhouse]
+    paths: ['.github/workflows/dcr-02-1-2-supply.yml','research/dcr-02-1-2/supply/**']
+permissions:
+  contents: read
+jobs:
+  supply:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13.18'
+      - name: Validate receipt and SBOM coverage
+        run: |
+          python -I -S - <<'PY'
+          import json,pathlib
+          p=pathlib.Path('research/dcr-02-1-2/supply')
+          r=json.loads((p/'wheel-receipt.json').read_text()); s=json.loads((p/'observed.spdx.json').read_text()); c=json.loads((p/'observed.cdx.json').read_text())
+          hashes={x['sha256'] for x in r['wheels']}
+          assert len(hashes)==48 and sum(len(x['hashes']) for x in r['groups'])==121
+          assert hashes=={x['checksums'][0]['checksumValue'] for x in s['packages']}=={x['hashes'][0]['content'] for x in c['components']}
+          assert c['compositions'][0]['aggregate']=='incomplete'
+          assert all(x['licenseConcluded']=='NOASSERTION' for x in s['packages'])
+          print('48/48 wheel hashes in both SBOMs; coverage check only, not complete schema/license validation')
+          PY
+      - name: Native inventory and two source rebuild experiments
+        run: PYTHONPATH=research/dcr-02-1-2 python research/dcr-02-1-2/supply/audit.py

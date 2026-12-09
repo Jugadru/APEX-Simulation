@@ -1,0 +1,1675 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "APEX DCR 02.1.2 experimental wheel inventory",
+      "version": "48208090842",
+      "bom-ref": "apex-research"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9",
+      "name": "psutil",
+      "version": "7.2.2",
+      "purl": "pkg:pypi/psutil@7.2.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "13f87d581e71d9189ab21fe0efb5a23e9f28552d5be6979e84001d3b8505abe8",
+      "name": "pillow",
+      "version": "11.3.0",
+      "purl": "pkg:pypi/pillow@11.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "13f87d581e71d9189ab21fe0efb5a23e9f28552d5be6979e84001d3b8505abe8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "pillow-11.3.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "91"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT-CMU"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9",
+      "name": "pygments",
+      "version": "2.21.0",
+      "purl": "pkg:pypi/pygments@2.21.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "pygments-2.21.0-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "BSD-2-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "26ef1d70928b6057ee3ca12583d73c63e05c49de8972d620c278a7b206581a8a",
+      "name": "mando",
+      "version": "0.7.1",
+      "purl": "pkg:pypi/mando@0.7.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "26ef1d70928b6057ee3ca12583d73c63e05c49de8972d620c278a7b206581a8a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "mando-0.7.1-py2.py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "282acd989aab172885143c209d8ecf3b5cce1d38a8756f243567853039f26dde",
+      "name": "uv",
+      "version": "0.13.13",
+      "purl": "pkg:pypi/uv@0.13.13",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "282acd989aab172885143c209d8ecf3b5cce1d38a8756f243567853039f26dde"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "uv-0.13.13-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab",
+      "name": "wheel",
+      "version": "0.48.0",
+      "purl": "pkg:pypi/wheel@0.48.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "wheel-0.48.0-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "32a7b79ac57a2e83670ce329ccf675798bc5a2094783a63676866b70503f2e2b",
+      "name": "tomli",
+      "version": "2.5.0",
+      "purl": "pkg:pypi/tomli@2.5.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "32a7b79ac57a2e83670ce329ccf675798bc5a2094783a63676866b70503f2e2b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "tomli-2.5.0-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb",
+      "name": "rich",
+      "version": "15.0.0",
+      "purl": "pkg:pypi/rich@15.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "rich-15.0.0-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "39967f9a817b8a12cc6dd1646fc162d522fca6c3fd5f8c94913c15ee4cb3a906",
+      "name": "svgpathtools",
+      "version": "1.6.1",
+      "purl": "pkg:pypi/svgpathtools@1.6.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "39967f9a817b8a12cc6dd1646fc162d522fca6c3fd5f8c94913c15ee4cb3a906"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "svgpathtools-1.6.1-py2.py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "3cbb8ba0e8d200f9639034608d9c55b68efbc1bef99ea99559a3e7cb024fb738",
+      "name": "svgpathtools",
+      "version": "1.7.1",
+      "purl": "pkg:pypi/svgpathtools@1.7.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3cbb8ba0e8d200f9639034608d9c55b68efbc1bef99ea99559a3e7cb024fb738"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "svgpathtools-1.7.1-py2.py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "4077043aec66d3144495c851b77447e9ea519883c5d745f7cfd2a75632458c6a",
+      "name": "regex",
+      "version": "2026.12.8",
+      "purl": "pkg:pypi/regex@2026.12.8",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4077043aec66d3144495c851b77447e9ea519883c5d745f7cfd2a75632458c6a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "regex-2026.12.8-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "Apache-2.0 AND CNRI-Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca",
+      "name": "pillow",
+      "version": "13.0.0",
+      "purl": "pkg:pypi/pillow@13.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT-CMU"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "4445fa62e15936a028672fd48c4c11a66d641d2c05726c7ec1f8ba6a572036ae",
+      "name": "pillow",
+      "version": "11.3.0",
+      "purl": "pkg:pypi/pillow@11.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4445fa62e15936a028672fd48c4c11a66d641d2c05726c7ec1f8ba6a572036ae"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "pillow-11.3.0-cp310-cp310-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "91"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT-CMU"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274",
+      "name": "six",
+      "version": "1.17.0",
+      "purl": "pkg:pypi/six@1.17.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "six-1.17.0-py2.py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "47c48dc09e75933106c1bba0a7690eef3b5acecdb807df6d47cc40b2532fa927",
+      "name": "stevedore",
+      "version": "5.10.0",
+      "purl": "pkg:pypi/stevedore@5.10.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "47c48dc09e75933106c1bba0a7690eef3b5acecdb807df6d47cc40b2532fa927"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "stevedore-5.10.0-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "purl": "pkg:pypi/typing-extensions@4.16.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "typing_extensions-4.16.0-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "PSF-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "4cee2e99ae34b37f81ae4b0947911ad462e41f07fc164e084b8f83af3f1efdad",
+      "name": "pip-tools",
+      "version": "7.7.0",
+      "purl": "pkg:pypi/pip-tools@7.7.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4cee2e99ae34b37f81ae4b0947911ad462e41f07fc164e084b8f83af3f1efdad"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "pip_tools-7.7.0-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6",
+      "name": "colorama",
+      "version": "0.4.6",
+      "purl": "pkg:pypi/colorama@0.4.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "colorama-0.4.6-py2.py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "4fb41211d2333eb930a51e0546a65999761cf1f572a4da56ef9b8a62966c06f2",
+      "name": "regex",
+      "version": "2026.9.29",
+      "purl": "pkg:pypi/regex@2026.9.29",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4fb41211d2333eb930a51e0546a65999761cf1f572a4da56ef9b8a62966c06f2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "regex-2026.9.29-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "Apache-2.0 AND CNRI-Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794",
+      "name": "pyyaml",
+      "version": "6.0.4",
+      "purl": "pkg:pypi/pyyaml@6.0.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "pyyaml-6.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582",
+      "name": "pillow",
+      "version": "13.0.0",
+      "purl": "pkg:pypi/pillow@13.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "pillow-13.0.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT-CMU"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "5fc53fdac9f7bd63fbcdc868fb5f90b4784d78a53a3d3388cd738b807441a20b",
+      "name": "pyproject-hooks",
+      "version": "1.3.3",
+      "purl": "pkg:pypi/pyproject-hooks@1.3.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5fc53fdac9f7bd63fbcdc868fb5f90b4784d78a53a3d3388cd738b807441a20b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "pyproject_hooks-1.3.3-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "632cc032364a6f8bb1010a2f6a12d0f14bc7e5ede76585ef29dc0cecf4cd8859",
+      "name": "radon",
+      "version": "6.0.1",
+      "purl": "pkg:pypi/radon@6.0.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "632cc032364a6f8bb1010a2f6a12d0f14bc7e5ede76585ef29dc0cecf4cd8859"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "radon-6.0.1-py2.py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "676b2815362456b5b3216b4fd5bd89d362100dc6f4945154ff172e206a22c024",
+      "name": "pillow",
+      "version": "11.3.0",
+      "purl": "pkg:pypi/pillow@11.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "676b2815362456b5b3216b4fd5bd89d362100dc6f4945154ff172e206a22c024"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "pillow-11.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "91"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT-CMU"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507",
+      "name": "numpy",
+      "version": "2.5.5",
+      "purl": "pkg:pypi/numpy@2.5.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa",
+      "name": "markdown-it-py",
+      "version": "4.3.0",
+      "purl": "pkg:pypi/markdown-it-py@4.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "markdown_it_py-4.3.0-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+      "name": "packaging",
+      "version": "26.4",
+      "purl": "pkg:pypi/packaging@26.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "packaging-26.4-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "Apache-2.0 OR BSD-2-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4",
+      "name": "numpy",
+      "version": "2.5.5",
+      "purl": "pkg:pypi/numpy@2.5.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "numpy-2.5.5-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8",
+      "name": "mdurl",
+      "version": "0.1.2",
+      "purl": "pkg:pypi/mdurl@0.1.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "mdurl-0.1.2-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "88a089e6424a8a256321270620d5a4328ad5227fb2061b07d33f596894336914",
+      "name": "pyyaml",
+      "version": "6.0.4",
+      "purl": "pkg:pypi/pyyaml@6.0.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "88a089e6424a8a256321270620d5a4328ad5227fb2061b07d33f596894336914"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "pyyaml-6.0.4-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "88eede9e66ca80e34085b9174e2327da2c61ac91f24f70e41c3ad76e4bb4872b",
+      "name": "stevedore",
+      "version": "5.8.0",
+      "purl": "pkg:pypi/stevedore@5.8.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "88eede9e66ca80e34085b9174e2327da2c61ac91f24f70e41c3ad76e4bb4872b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "stevedore-5.8.0-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37",
+      "name": "click",
+      "version": "8.5.1",
+      "purl": "pkg:pypi/click@8.5.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "click-8.5.1-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0",
+      "name": "pyyaml",
+      "version": "6.0.4",
+      "purl": "pkg:pypi/pyyaml@6.0.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "9e2abc762b0811e09a0d3258abee2d98e0c703eee49464ce0069590846f31d40",
+      "name": "scipy",
+      "version": "1.15.3",
+      "purl": "pkg:pypi/scipy@1.15.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9e2abc762b0811e09a0d3258abee2d98e0c703eee49464ce0069590846f31d40"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "scipy-1.15.3-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "a4be20f0062b190d5465d3c2f6f98b9cd4d6ac242975b24ea5186cb9ce379640",
+      "name": "regex",
+      "version": "2026.12.8",
+      "purl": "pkg:pypi/regex@2026.12.8",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a4be20f0062b190d5465d3c2f6f98b9cd4d6ac242975b24ea5186cb9ce379640"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "regex-2026.12.8-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "Apache-2.0 AND CNRI-Python"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "bb6b2b5450f1edbfa597d924f9ac2dd099e625562e492021d7dd614f65f8a22d",
+      "name": "svgwrite",
+      "version": "1.4.3",
+      "purl": "pkg:pypi/svgwrite@1.4.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bb6b2b5450f1edbfa597d924f9ac2dd099e625562e492021d7dd614f65f8a22d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "svgwrite-1.4.3-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT License"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "bd9d1c52f908d874eba92a8c0c0a8dcf2ed9f3b88ab956d0fce1da479c4e7126",
+      "name": "scons",
+      "version": "4.10.1",
+      "purl": "pkg:pypi/scons@4.10.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bd9d1c52f908d874eba92a8c0c0a8dcf2ed9f3b88ab956d0fce1da479c4e7126"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "scons-4.10.1-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "bfe4c8b03f9fca424c24ee0b4ffa84bf7391cb18c29ce0f6a8227a3b01b81ff9",
+      "name": "docopt-ng",
+      "version": "0.9.0",
+      "purl": "pkg:pypi/docopt-ng@0.9.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bfe4c8b03f9fca424c24ee0b4ffa84bf7391cb18c29ce0f6a8227a3b01b81ff9"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "docopt_ng-0.9.0-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "c2276486b02f0f1b90be155f2c8ba4a8e194d42775786db622faccd652d8e80c",
+      "name": "lark",
+      "version": "1.2.2",
+      "purl": "pkg:pypi/lark@1.2.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c2276486b02f0f1b90be155f2c8ba4a8e194d42775786db622faccd652d8e80c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "lark-1.2.2-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2",
+      "name": "setuptools",
+      "version": "84.2.1",
+      "purl": "pkg:pypi/setuptools@84.2.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "setuptools-84.2.1-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "ecd351a4be9d35a9eaaba244a7687143c9c7d4aea6ac964e7e7ddab20cbcf4e7",
+      "name": "build",
+      "version": "1.6.1",
+      "purl": "pkg:pypi/build@1.6.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ecd351a4be9d35a9eaaba244a7687143c9c7d4aea6ac964e7e7ddab20cbcf4e7"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "build-1.6.1-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "f0606c8bf2cdefea14a43530f7657cbbb7ecf1c4222512492ef4a4434a9501ec",
+      "name": "pillow",
+      "version": "12.3.0",
+      "purl": "pkg:pypi/pillow@12.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f0606c8bf2cdefea14a43530f7657cbbb7ecf1c4222512492ef4a4434a9501ec"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "pillow-12.3.0-cp310-cp310-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "58"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT-CMU"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "f25c5bf7f7fe861e1127164c5d73e0a7fb204ec74cf05d375b76a5dcf8610cdb",
+      "name": "gdtoolkit",
+      "version": "4.5.0",
+      "purl": "pkg:pypi/gdtoolkit@4.5.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f25c5bf7f7fe861e1127164c5d73e0a7fb204ec74cf05d375b76a5dcf8610cdb"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "gdtoolkit-4.5.0-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13",
+      "name": "pip",
+      "version": "26.3",
+      "purl": "pkg:pypi/pip@26.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "pip-26.3-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "f55fa87b6c612ecd6b058f167c53231b1d14e412efe361d3d6e38b3631c73218",
+      "name": "scipy",
+      "version": "1.18.1",
+      "purl": "pkg:pypi/scipy@1.18.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f55fa87b6c612ecd6b058f167c53231b1d14e412efe361d3d6e38b3631c73218"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "scipy-1.18.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "f89ffa663767f5a0585ea075f01020207e966a9c0f2b9ef56a57c7963a3f6f8e",
+      "name": "bandit",
+      "version": "1.9.4",
+      "purl": "pkg:pypi/bandit@1.9.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f89ffa663767f5a0585ea075f01020207e966a9c0f2b9ef56a57c7963a3f6f8e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "bandit-1.9.4-py3-none-any.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        },
+        {
+          "name": "apex:license:declared",
+          "value": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fc7b73d02efb0e18c000e9ad8b83480dfcd5dfd11065997ed4c6747470ae8915",
+      "name": "numpy",
+      "version": "2.2.6",
+      "purl": "pkg:pypi/numpy@2.2.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fc7b73d02efb0e18c000e9ad8b83480dfcd5dfd11065997ed4c6747470ae8915"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "numpy-2.2.6-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "ABSENT"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fdaf5ea890a6183d0565f51a61799d67081bd5b1cf03c5f4b3fd3732108625c9",
+      "name": "scipy",
+      "version": "1.18.1",
+      "purl": "pkg:pypi/scipy@1.18.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fdaf5ea890a6183d0565f51a61799d67081bd5b1cf03c5f4b3fd3732108625c9"
+        }
+      ],
+      "properties": [
+        {
+          "name": "apex:wheel:filename",
+          "value": "scipy-1.18.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+        },
+        {
+          "name": "apex:provenance",
+          "value": "PRESENT_UNVERIFIED"
+        },
+        {
+          "name": "apex:license:review",
+          "value": "PENDING"
+        },
+        {
+          "name": "apex:advisory:count",
+          "value": "0"
+        }
+      ]
+    }
+  ],
+  "compositions": [
+    {
+      "aggregate": "incomplete",
+      "assemblies": [
+        "apex-research"
+      ]
+    }
+  ]
+}
