@@ -1,0 +1,48 @@
+name: DCR 02.1.2 PBR sandbox research
+on:
+  push:
+    branches: [research/dcr-02-1-2-hosted-wheelhouse]
+    paths: ['.github/workflows/dcr-02-1-2-pbr.yml', 'research/dcr-02-1-2/pbr/**']
+permissions:
+  contents: read
+jobs:
+  pbr:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12.16', '3.13.18']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Jugadru/apex-asset-factory
+          ref: d130b0c608685f2709eb63313b540abca097a4f4
+          path: asset-reference
+          persist-credentials: false
+          sparse-checkout: next_gen
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Verify original Git blobs
+        run: |
+          set -euo pipefail
+          test "$(git -C asset-reference rev-parse HEAD)" = d130b0c608685f2709eb63313b540abca097a4f4
+          test "$(git hash-object asset-reference/next_gen/package_pbr.py)" = 25e92d8eee75e159de80b0e4c6b33379e381ebdc
+          test "$(git hash-object asset-reference/next_gen/textures.py)" = 0a6de8aaff49a6b1243b3405d6190b119cbaef29
+          test "$(git hash-object asset-reference/next_gen/profiles.py)" = c42306a28d00490c8daca3a8224e567cad385bf4
+      - name: Prepare sandbox tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap libseccomp2 fonts-dejavu-core
+          sha256sum /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+          bwrap --version
+      - name: Acquire and verify isolated Pillow environments
+        run: PYTHONPATH=research/dcr-02-1-2 python research/dcr-02-1-2/pbr/setup.py "$RUNNER_TEMP/apex-pbr"
+      - name: Compare direct original and sandboxed PBR operations
+        run: |
+          set -euo pipefail
+          python research/dcr-02-1-2/pbr/compare.py asset-reference/next_gen "$RUNNER_TEMP/apex-pbr/candidate/venv/bin/python" "$RUNNER_TEMP/apex-pbr/historical/venv/bin/python"
