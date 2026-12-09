@@ -57,6 +57,60 @@ PORT_STATIONS=[
     ("VERT.PINEDO",729396.810,4367143.359,24.800),("E20",729531.429,4367373.915,2.150),
     ("E21",729610.737,4367052.775,2.069),("E22",729719.223,4366329.296,2.089),
     ("E23",729859.470,4365722.642,2.369),("E24",730146.346,4364542.137,1.119)]
+
+PORT_PDF_SHA256="5c2bb7b5afd92d31d298f206cba0980bc81de201ccf4becb6159a1f44c7aba3a"
+PORT_GRID_SHA256="61896f5d74bdc7c1d5850839ae743b08e19f9a627e8febb4ac93353ded835961"
+
+def number_forms(v):
+    raw=f"{v:.3f}"
+    grouped=f"{v:,.3f}"
+    return {raw,raw.replace(".",","),grouped,grouped.translate(str.maketrans(",.",".,"))}
+
+def exact_row(line,station):
+    ident,*values=station
+    # Require a full same-line row, not arbitrary coordinates elsewhere in a page.
+    tokens=line.strip().split()
+    if len(tokens)!=4 or tokens[0].upper()!=ident.upper():return False
+    return all(token in number_forms(value) for token,value in zip(tokens[1:],values))
+
+def audit_port_pages(pages):
+    if not pages or len(pages)>3000:raise ValueError("PDF page budget")
+    matches={p[0]:[] for p in PORT_STATIONS}
+    context=[]
+    for i,page in enumerate(pages,1):
+        digest=hashlib.sha256(page.encode("utf8")).hexdigest()
+        low=page.casefold()
+        tags=[k for k in ("hayford","potsdam","leica","batimetr","estaciones","cero del puerto","etrs89","ed50") if k in low]
+        if tags:context.append({"page":i,"tags":tags,"text_sha256":digest})
+        for line in page.splitlines():
+            for station in PORT_STATIONS:
+                if exact_row(line,station):matches[station[0]].append({"page":i,"text_sha256":digest})
+    unique=sum(len(v)==1 for v in matches.values())
+    all_unique=unique==len(PORT_STATIONS)
+    return {"pdf_pages":len(pages),"unique_exact_rows":unique,"rows":matches,
+        "all_rows_unique":all_unique,"all_rows_same_page":all_unique and len({v[0]["page"] for v in matches.values()})==1,
+        "context_page_candidates":context,"visual_page_review_verified":False,
+        "source_crs_verified":False,"survey_epoch_verified":False,
+        "usable_as_checkpoint":False}
+
+def extract_port_pdf(raw):
+    import subprocess, shutil
+    from tempfile import TemporaryDirectory
+    if hashlib.sha256(raw).hexdigest()!=PORT_PDF_SHA256:raise ValueError("PDF differs from prior receipt")
+    exe=shutil.which("pdftotext")
+    if not exe:raise ValueError("pdftotext unavailable")
+    with TemporaryDirectory() as temp:
+        p=Path(temp)/"source.pdf"; out=Path(temp)/"source.txt"
+        p.write_bytes(raw)
+        version=subprocess.run([exe,"-v"],capture_output=True,timeout=10,check=True)
+        subprocess.run([exe,"-layout","-enc","UTF-8",str(p),str(out)],capture_output=True,timeout=120,check=True)
+        if not out.is_file() or out.stat().st_size>32*1024*1024:raise ValueError("PDF text budget")
+        pages=out.read_text(encoding="utf8").split("\f")
+        if pages and not pages[-1].strip():pages.pop()
+        report=audit_port_pages(pages)
+        report["extractor_version"]=version.stderr.decode("utf8",errors="replace").splitlines()[0][:160]
+        return report
+
 def research_layers(repeat_completed=False):
     return LAYERS if repeat_completed else ()
 
@@ -105,6 +159,8 @@ def port_archive_research():
         raw=port_fetch(PORT_PDF,64*1024*1024,rec)
         if not raw.startswith(b"%PDF-"):raise ValueError("not a PDF")
         rec["status"]="pdf_bytes_received_not_page_verified"
+        result["pdf_text_audit"]=extract_port_pdf(raw)
+        result["pdf_text_rows_verified"]=result["pdf_text_audit"]["all_rows_unique"]
     except Exception as e:rec.update(status="BLOCKED",detail=str(e)[:400])
     network.set_network_enabled(False)
     with TemporaryDirectory() as temp:
@@ -114,7 +170,7 @@ def port_archive_research():
             catalog=json.loads(port_fetch(PORT_CATALOG,32*1024*1024,catalog_receipt))
             expected=grid_digest(catalog)
             grid=port_fetch(PORT_GRID,32*1024*1024,rec)
-            if hashlib.sha256(grid).hexdigest()!=expected:raise ValueError("grid checksum mismatch")
+            if expected!=PORT_GRID_SHA256 or hashlib.sha256(grid).hexdigest()!=expected:raise ValueError("grid checksum differs from verified prior receipt")
             if not valid_grid_magic(grid):raise ValueError("grid not TIFF")
             (Path(temp)/"es_ign_SPED2ETV2.tif").write_bytes(grid)
             datadir.append_data_dir(temp)
@@ -365,7 +421,13 @@ def tests():
     assert sum(x["rows"] for x in PRIOR_INVENTORY["layers"])==59122 and PRIOR_INVENTORY["explicit_ground_candidates"]==0
     assert date_bucket(0)=="before_event" and date_bucket(1340323200000)=="during_event" and date_bucket(1670000000000)=="after_event" and date_bucket(None)=="unknown"
     assert rr["id_inventory_fallback"]["method_date_counts"]==[{"method":"GNSS","period":"before_event","count":1}]
-    return ["vector_hydrography_receipt_preserved","port_station_no_admission","port_grid_catalog_checksum","vector_exact_empty_id_contract","vector_independent_empty_confirmation","vector_construction_receipt_totals","vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
+    text_rows="\n".join(" ".join([p[0],*(f"{v:,.3f}".translate(str.maketrans(",.",".,")) for v in p[1:])]) for p in PORT_STATIONS)
+    matched=audit_port_pages(["context Hayford Potsdam",text_rows])
+    assert matched["unique_exact_rows"]==18 and matched["all_rows_same_page"] and not matched["usable_as_checkpoint"]
+    assert audit_port_pages([text_rows,text_rows])["unique_exact_rows"]==0
+    assert not audit_port_pages([text_rows.replace("732.214,880","732.214,881")])["all_rows_unique"]
+    assert not exact_row("extra "+text_rows.splitlines()[0],PORT_STATIONS[0])
+    return ["port_pdf_exact_row_layout","port_pdf_duplicate_and_mismatch_guard","vector_hydrography_receipt_preserved","port_station_no_admission","port_grid_catalog_checksum","vector_exact_empty_id_contract","vector_independent_empty_confirmation","vector_construction_receipt_totals","vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");p.add_argument("--repeat-completed-layers",action="store_true");a=p.parse_args()
