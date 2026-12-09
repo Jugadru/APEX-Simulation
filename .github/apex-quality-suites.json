@@ -2,6 +2,21 @@
   "schema": 1,
   "suites": [
     {
+      "id": "racecraft_robust_tracking_e14",
+      "paths": [
+        "scripts/experimental/race_robust_tracking_e14.gd",
+        "scripts/experimental/race_closed_loop_e13.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "tests/robust_tracking_e14_test.gd",
+        "tools/research/verify_robust_tracking_e14.py"
+      ],
+      "fast_tests": [
+        {"script": "robust_tracking_e14_test.gd", "marker": "ROBUST_TRACKING_E14_PASS"}
+      ],
+      "checks": []
+    },
+    {
       "id": "racecraft_closed_loop_e13",
       "paths": [
         "scripts/experimental/race_closed_loop_e13.gd",
