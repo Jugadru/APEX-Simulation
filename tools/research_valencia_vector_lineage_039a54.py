@@ -93,6 +93,58 @@ def audit_port_pages(pages):
         "source_crs_verified":False,"survey_epoch_verified":False,
         "usable_as_checkpoint":False}
 
+
+def diagnostic_number_forms(v):
+    # Only remove trailing decimal zeros; never change numerical value.
+    forms=set(number_forms(v))
+    for form in tuple(forms):
+        trimmed=form.rstrip("0")
+        if trimmed.endswith((".",",")):trimmed=trimmed[:-1]
+        forms.add(trimmed)
+    return forms
+
+def audit_port_word_boxes(raw_xml,stations=PORT_STATIONS):
+    import xml.etree.ElementTree as ET
+    if len(raw_xml)>64*1024*1024:raise ValueError("PDF word box budget")
+    root=ET.fromstring(raw_xml)
+    def tag(e):return e.tag.rsplit("}",1)[-1]
+    pages=[e for e in root.iter() if tag(e)=="page"]
+    if not pages or len(pages)>3000:raise ValueError("word box page budget")
+    targets={}
+    for ident,*values in stations:
+        for index,forms in enumerate(({ident.upper()},*(diagnostic_number_forms(v) for v in values))):
+            for form in forms:targets.setdefault(form,[]).append((ident,index))
+    candidates={p[0]:[] for p in stations}
+    density=[]
+    for i,page in enumerate(pages,1):
+        words=[e for e in page.iter() if tag(e)=="word"]
+        if len(words)>100000:raise ValueError("word count budget")
+        density.append({"page":i,"words":len(words)})
+        hits={}
+        for word in words:
+            token="".join(word.itertext()).strip().upper()
+            if token not in targets:continue
+            b=[float(word.attrib[k]) for k in ("xMin","yMin","xMax","yMax")]
+            if not all(map(math.isfinite,b)) or b[0]>b[2] or b[1]>b[3]:raise ValueError("invalid word rectangle")
+            for ident,field in targets[token]:
+                row=hits.setdefault(ident,[[],[],[],[]])
+                if len(row[field])>=1000:raise ValueError("ambiguous token budget")
+                row[field].append(b)
+        for ident,fields in hits.items():
+            # Report coordinate token presence; no fuzzy matches, no inferred values.
+            if not fields[0] and not (fields[1] or fields[2]):continue
+            entry={"page":i,"counts":[len(v) for v in fields],"unique_aligned_ordered_boxes":None}
+            if all(len(v)==1 for v in fields):
+                boxes=[v[0] for v in fields]
+                overlap=min(b[3] for b in boxes)-max(b[1] for b in boxes)
+                if overlap>0 and all(a[2]<=b[0] for a,b in zip(boxes,boxes[1:])):
+                    entry["unique_aligned_ordered_boxes"]=boxes
+            candidates[ident].append(entry)
+    return {"page_word_counts":density,"station_token_diagnostics":candidates,
+        "unique_aligned_station_candidates":sum(sum(x["unique_aligned_ordered_boxes"] is not None for x in rows)==1 for rows in candidates.values()),
+        "xml_sha256":hashlib.sha256(raw_xml).hexdigest(),
+        "diagnostic_only":True,"visual_page_review_verified":False,"usable_as_checkpoint":False}
+
 def extract_port_pdf(raw):
     import subprocess, shutil
     from tempfile import TemporaryDirectory
@@ -109,6 +161,13 @@ def extract_port_pdf(raw):
         if pages and not pages[-1].strip():pages.pop()
         report=audit_port_pages(pages)
         report["extractor_version"]=version.stderr.decode("utf8",errors="replace").splitlines()[0][:160]
+        try:
+            xml=Path(temp)/"source.xhtml"
+            subprocess.run([exe,"-bbox-layout","-enc","UTF-8",str(p),str(xml)],capture_output=True,timeout=120,check=True)
+            if not xml.is_file() or xml.stat().st_size>64*1024*1024:raise ValueError("word box XML budget")
+            report["word_box_diagnostics"]=audit_port_word_boxes(xml.read_bytes())
+        except Exception as e:
+            report["word_box_diagnostics"]={"status":"BLOCKED","detail":str(e)[:400],"usable_as_checkpoint":False}
         return report
 
 def research_layers(repeat_completed=False):
@@ -427,7 +486,15 @@ def tests():
     assert audit_port_pages([text_rows,text_rows])["unique_exact_rows"]==0
     assert not audit_port_pages([text_rows.replace("732.214,880","732.214,881")])["all_rows_unique"]
     assert not exact_row("extra "+text_rows.splitlines()[0],PORT_STATIONS[0])
-    return ["port_pdf_exact_row_layout","port_pdf_duplicate_and_mismatch_guard","vector_hydrography_receipt_preserved","port_station_no_admission","port_grid_catalog_checksum","vector_exact_empty_id_contract","vector_independent_empty_confirmation","vector_construction_receipt_totals","vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
+    def xml_fixture(tokens):
+        words="".join(f'<word xMin="{i*100}" yMin="10" xMax="{i*100+90}" yMax="20">{v}</word>' for i,v in enumerate(tokens))
+        return ("<html><body><doc><page>"+words+"</page></doc></body></html>").encode()
+    fixture=xml_fixture(["9005","732214.88","4368620.16","13.089"])
+    word_audit=audit_port_word_boxes(fixture,[PORT_STATIONS[0]])
+    assert word_audit["unique_aligned_station_candidates"]==1 and not word_audit["usable_as_checkpoint"]
+    for bad in (["9005","732214.89","4368620.16","13.089"],["9005","732214.88","4368620.16","13.089","13.089"],["9005","4368620.16","732214.88","13.089"]):
+        assert audit_port_word_boxes(xml_fixture(bad),[PORT_STATIONS[0]])["unique_aligned_station_candidates"]==0
+    return ["port_word_box_exact_value_alignment","port_word_box_ambiguity_rejection","port_pdf_exact_row_layout","port_pdf_duplicate_and_mismatch_guard","vector_hydrography_receipt_preserved","port_station_no_admission","port_grid_catalog_checksum","vector_exact_empty_id_contract","vector_independent_empty_confirmation","vector_construction_receipt_totals","vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");p.add_argument("--repeat-completed-layers",action="store_true");a=p.parse_args()
