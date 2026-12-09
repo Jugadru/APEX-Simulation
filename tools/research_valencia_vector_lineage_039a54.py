@@ -33,8 +33,100 @@ COMPLETED_CONSTRUCTIONS={
     "eligible_independent_checkpoints":0
 }
 
+COMPLETED_HYDROGRAPHY={
+    "commit":"8be4e28f3cadccacb566b9ce571217a16870775f",
+    "run":48337396695,"job":148422101591,"artifact":16302863110,
+    "artifact_sha256":"3ca9bf95795f0f441ecfde2add6bc67a0a0446770757244fc91bf26630fc73b5",
+    "layer":113,"rows":0,"empty_inventory_confirmed":True,
+    "count_sha256":"618de7d9f46f3f697d827a1b6d84974760d5deda62e4e592adaa3c646602a94c",
+    "ids_sha256":"8b3c6001f3eaae9ca5a2e7a13513ce33c6e9d51bf7fd1346c4da2c821f924d41",
+    "features_sha256":"f63d8cb9fcd1821e90118aeac1e6052db6d963af3e7475d2c92e7685c381deb1",
+    "eligible_independent_checkpoints":0
+}
+PORT_PDF="https://www.eib.org/attachments/registers/291311799.pdf"
+PORT_GRID="https://cdn.proj.org/es_ign_SPED2ETV2.tif"
+PORT_CATALOG="https://cdn.proj.org/files.geojson"
+# Provisional indexed text transcription, not verified against original PDF page.
+PORT_STATIONS=[
+    ("9005",732214.880,4368620.160,13.089),("9006",732267.020,4368967.090,13.940),
+    ("E6",732254.720,4369446.940,11.626),("E7",732243.940,4369926.160,11.616),
+    ("E8",732122.250,4370345.230,4.887),("E9",731799.600,4370469.010,4.799),
+    ("E12",731419.190,4370479.560,5.257),("E11",731083.650,4370987.030,1.340),
+    ("E10-E4",730784.020,4371556.290,4.260),("E1",730644.930,4371789.790,2.976),
+    ("E2",730347.700,4372388.340,1.756),("E3",730272.020,4373048.400,1.385),
+    ("VERT.PINEDO",729396.810,4367143.359,24.800),("E20",729531.429,4367373.915,2.150),
+    ("E21",729610.737,4367052.775,2.069),("E22",729719.223,4366329.296,2.089),
+    ("E23",729859.470,4365722.642,2.369),("E24",730146.346,4364542.137,1.119)]
 def research_layers(repeat_completed=False):
-    return LAYERS if repeat_completed else (113,)
+    return LAYERS if repeat_completed else ()
+
+def port_fetch(url,limit,rec):
+    if url not in (PORT_PDF,PORT_GRID,PORT_CATALOG):raise ValueError("unapproved archival source")
+    with build_opener(NoRedirect()).open(Request(url,headers={"User-Agent":"APEX historical cartographic research"}),timeout=30) as response:
+        if response.status!=200 or response.geturl()!=url:raise ValueError("unexpected response")
+        raw=response.read(limit+1)
+        if len(raw)>limit:raise ValueError("archival byte limit")
+    rec.update(url=url,bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest())
+    return raw
+
+def grid_digest(catalog):
+    rows=[f["properties"] for f in catalog["features"] if f.get("properties",{}).get("name")=="es_ign_SPED2ETV2.tif"]
+    if len(rows)!=1:raise ValueError("ambiguous grid catalog entry")
+    digest=rows[0].get("sha256sum")
+    if not isinstance(digest,str) or not re.fullmatch("[0-9a-f]{64}",digest):raise ValueError("missing grid checksum")
+    return digest
+
+def screen_port_stations(transformer):
+    out=[]
+    for ident,x,y,z in PORT_STATIONS:
+        a,b=transformer.transform(x,y,errcheck=True)
+        if not all(map(math.isfinite,(a,b))):raise ValueError("invalid transformed coordinate")
+        out.append({"id":ident,"source_xyz":[x,y,z],"provisional_xy":[a,b],
+            "in_aoi":AOI[0]<=a<=AOI[2] and AOI[1]<=b<=AOI[3],
+            "source_crs_verified":False,"station_identity_verified":False,
+            "historical_unchanged_verified":False,"actual_image_correspondence_verified":False,
+            "usable_as_checkpoint":False})
+    return out
+
+def port_archive_research():
+    from tempfile import TemporaryDirectory
+    from pyproj import datadir
+    from pyproj.transformer import TransformerGroup, AreaOfInterest
+    result={"source":PORT_PDF,"source_table":"Anexo 1, listado de estaciones p.1/7",
+        "source_crs_assumed":"EPSG:23030 (Hayford/Potsdam/UTM30; not authenticated)",
+        "vertical_datum":"Cero del Puerto de Valencia; not transformed",
+        "pdf_page_transcription_verified":False,"source_license_verified":False,
+        "eligible_independent_checkpoints":0,"absolute_rmse":None,"status":"BLOCKED"}
+    rec={};result["pdf_receipt"]=rec
+    try:
+        raw=port_fetch(PORT_PDF,64*1024*1024,rec)
+        if not raw.startswith(b"%PDF-"):raise ValueError("not a PDF")
+        rec["status"]="pdf_bytes_received_not_page_verified"
+    except Exception as e:rec.update(status="BLOCKED",detail=str(e)[:400])
+    with TemporaryDirectory() as temp:
+        rec={};result["grid_receipt"]=rec
+        try:
+            catalog_receipt={};rec["catalog"]=catalog_receipt
+            catalog=json.loads(port_fetch(PORT_CATALOG,32*1024*1024,catalog_receipt))
+            expected=grid_digest(catalog)
+            grid=port_fetch(PORT_GRID,32*1024*1024,rec)
+            if hashlib.sha256(grid).hexdigest()!=expected:raise ValueError("grid checksum mismatch")
+            if grid[:4] not in (b"II*\\x00",b"MM\\x00*"):raise ValueError("grid not TIFF")
+            (Path(temp)/"es_ign_SPED2ETV2.tif").write_bytes(grid)
+            datadir.append_data_dir(temp)
+            rec.update(status="catalog_checksum_verified",expected_sha256=expected)
+        except Exception as e:rec.update(status="BLOCKED",detail=str(e)[:400])
+        try:
+            group=TransformerGroup("EPSG:23030","EPSG:25830",always_xy=True,
+                area_of_interest=AreaOfInterest(-0.5,39.3,-0.1,39.6),allow_ballpark=False)
+            if not group.transformers:raise ValueError("no non-ballpark operation")
+            t=group.transformers[0]
+            result.update(operation=t.description,nominal_operation_accuracy_m=t.accuracy,
+                best_available=group.best_available,grid_used="es_ign_SPED2ETV2.tif" in t.definition)
+            result["stations"]=screen_port_stations(t)
+            result["in_aoi"]=sum(p["in_aoi"] for p in result["stations"])
+        except Exception as e:result["transform_error"]=str(e)[:400]
+    return result
 
 def date_bucket(v):
     if isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v):return "unknown"
@@ -232,7 +324,19 @@ def tests():
     rr={"total_features_intersecting_aoi":1}
     assert inventory_by_ids(115,rr,{"maxRecordCount":1},fake)==(["GNSS"],{"GNSS":[1]})
     assert rr["id_inventory_fallback"]["status"]=="complete_attribute_inventory"
-    assert research_layers()==(113,) and research_layers(True)==(115,112,114,113)
+    assert research_layers()==() and research_layers(True)==(115,112,114,113)
+    assert COMPLETED_HYDROGRAPHY["rows"]==0 and COMPLETED_HYDROGRAPHY["empty_inventory_confirmed"]
+    assert sum(x["rows"] for x in PRIOR_INVENTORY["layers"])+COMPLETED_CONSTRUCTIONS["rows"]+COMPLETED_HYDROGRAPHY["rows"]==60890
+    assert len(PORT_STATIONS)==len({p[0] for p in PORT_STATIONS})==18
+    class DummyTransformer:
+        def transform(self,x,y,errcheck):return x,y
+    assert len(screen_port_stations(DummyTransformer()))==18 and not any(p["usable_as_checkpoint"] for p in screen_port_stations(DummyTransformer()))
+    fake_catalog={"features":[{"properties":{"name":"es_ign_SPED2ETV2.tif","sha256sum":"a"*64}}]}
+    assert grid_digest(fake_catalog)=="a"*64
+    for bad in ({"features":[]},{"features":fake_catalog["features"]*2},{"features":[{"properties":{"name":"es_ign_SPED2ETV2.tif"}}]}):
+        try:grid_digest(bad)
+        except ValueError:pass
+        else:raise AssertionError("unverified grid catalog accepted")
     assert sum(x["count"] for x in COMPLETED_CONSTRUCTIONS["method_counts"])==COMPLETED_CONSTRUCTIONS["rows"]==COMPLETED_CONSTRUCTIONS["after_event"]
     assert COMPLETED_CONSTRUCTIONS["explicit_ground_candidates"]==0
     zero={"objectIdFieldName":"objectid","objectIds":None}
@@ -255,7 +359,7 @@ def tests():
     assert sum(x["rows"] for x in PRIOR_INVENTORY["layers"])==59122 and PRIOR_INVENTORY["explicit_ground_candidates"]==0
     assert date_bucket(0)=="before_event" and date_bucket(1340323200000)=="during_event" and date_bucket(1670000000000)=="after_event" and date_bucket(None)=="unknown"
     assert rr["id_inventory_fallback"]["method_date_counts"]==[{"method":"GNSS","period":"before_event","count":1}]
-    return ["vector_exact_empty_id_contract","vector_independent_empty_confirmation","vector_construction_receipt_totals","vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
+    return ["vector_hydrography_receipt_preserved","port_station_no_admission","port_grid_catalog_checksum","vector_exact_empty_id_contract","vector_independent_empty_confirmation","vector_construction_receipt_totals","vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");p.add_argument("--repeat-completed-layers",action="store_true");a=p.parse_args()
@@ -263,6 +367,8 @@ def main():
     if not a.self_test_only:
         r["prior_completed_inventory"]=PRIOR_INVENTORY
         r["prior_completed_constructions"]=COMPLETED_CONSTRUCTIONS
+        r["prior_completed_hydrography"]=COMPLETED_HYDROGRAPHY
+        r["port_archive_research"]=port_archive_research()
         r["layers"]=[]
         for layer in research_layers(a.repeat_completed_layers):
             rr={"layer":layer};r["layers"].append(rr)
