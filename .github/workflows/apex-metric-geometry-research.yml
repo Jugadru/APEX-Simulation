@@ -4,6 +4,15 @@ on:
     branches: [main]
     paths:
       - 'scripts/experimental/race_metric_geometry.gd'
+      - 'scripts/experimental/race_opportunity_observer.gd'
+      - 'scripts/experimental/race_physical_wake_031.gd'
+      - 'scripts/experimental/race_adaptive_lines_032.gd'
+      - 'scripts/experimental/race_driver_judgement_033.gd'
+      - 'scripts/experimental/race_maneuver_choice_034.gd'
+      - 'scripts/experimental/race_defensive_intelligence_035.gd'
+      - 'scripts/experimental/race_safe_abort_036.gd'
+      - 'scripts/experimental/race_multi_car_battles_037.gd'
+      - 'scripts/race_engine.gd'
       - 'tests/metric_geometry_research_test.gd'
       - 'data/research/metric_source_manifest.json'
       - 'tools/research_historical_outlines.py'
@@ -96,6 +105,11 @@ jobs:
               "METRIC_PHASE_RESPONSE_REPORT": (4, "accepted", "width_rejected"),
               "METRIC_EXIT_RESPONSE_REPORT": (2, "accepted", "width_rejected"),
               "METRIC_OFFENSIVE_CORRIDOR_REPORT": (2, "accepted", "geometric_vetoes"),
+              "METRIC_ADAPTIVE_LINES_REPORT": (4, "accepted", "geometric_vetoes"),
+              "METRIC_MANEUVER_CHOICE_REPORT": (3, "completed", "not_selected_or_vetoed"),
+              "METRIC_DEFENSIVE_INTELLIGENCE_REPORT": (1, "matched", "not_matched_or_vetoed"),
+              "METRIC_SAFE_ABORT_REPORT": (1, "certified", "not_certified"),
+              "METRIC_MULTI_CAR_REPORT": (1, "certified", "not_certified"),
               "METRIC_DEFENSIVE_PAIR_REPORT": (3, "accepted", "geometric_vetoes"),
               "METRIC_PREDICTIVE_DUEL_REPORT": (None, "interval_certified", "safety_vetoes"),
               "METRIC_SWITCHBACK_RESEARCH_REPORT": (1, "accepted", "width_rejected"),
@@ -197,6 +211,77 @@ jobs:
                                   assert p["slipstream"]["completed_due_to_wake"] is False
                               else:
                                   assert "slipstream" not in p
+                  if name == "METRIC_MULTI_CAR_REPORT":
+                      plans = [t["plan"] for t in report["tracks"]]
+                      assert all(p["motion_authorized"] is False and p["sporting_ready"] is False and p["same_bystander"] is True for p in plans)
+                      assert sum(p["status"] == "roster_certified" for p in plans) == report["certified"]
+                      for p in plans:
+                          if p["abort"]["status"] != "abort_certified":
+                              assert p["status"] == "abort_prerequisite_veto" and not p["baseline"] and not p["response"]
+                              continue
+                          for arm in (p["baseline"],p["response"]):
+                              assert arm["car_count"] == 3 and arm["expected_pairs"] == 3
+                              assert [(q["a_id"],q["b_id"]) for q in arm["pairs"]] == [(1,2),(1,3),(2,3)]
+                              assert arm["unresolved_pairs"] == 0 and arm["safe_pairs"] + arm["veto_pairs"] == 3
+                              for q in arm["pairs"]:
+                                  if q["status"] == "interval_certified":
+                                      assert q["prediction"]["accepted"] is True and q["prediction"]["minimum_margin_lower_m"] > 0
+                                  else:
+                                      assert q["status"] == "safety_veto" and q["prediction"]["accepted"] is False
+                          assert p["baseline"]["pairs"][1] == p["response"]["pairs"][1]
+                          assert p["status"] == p["response"]["status"]
+                          assert p["recommend_abort_in_model"] == (p["status"] == "roster_certified")
+                  if name == "METRIC_SAFE_ABORT_REPORT":
+                      plans = [t["plan"] for t in report["tracks"]]
+                      assert all(p["motion_authorized"] is False and p["sporting_ready"] is False and p["same_defender"] is True for p in plans)
+                      assert sum(p["status"] == "abort_certified" for p in plans) == report["certified"]
+                      for p in plans:
+                          if p["status"] == "abort_certified":
+                              assert p["abort_prediction"]["accepted"] is True and p["abort_prediction"]["minimum_margin_lower_m"] > 0
+                              assert p["rear_proof"]["certified"] is True and p["rear_proof"]["intervals"] == 80 and p["rear_proof"]["horizon_s"] == 8
+                              assert p["return_error_m"] <= .05 and p["return_tangent_error"] <= .001
+                              assert p["recommend_abort"] is True
+                          else:
+                              assert not p.get("recommend_abort", False)
+                  if name == "METRIC_DEFENSIVE_INTELLIGENCE_REPORT":
+                      plans = [t["plan"] for t in report["tracks"]]
+                      assert all(p["same_attacker"] is True and p["motion_authorized"] is False and p["sporting_ready"] is False for p in plans)
+                      assert report["matched"] == report["improved"] + report["worsened"] + report["equal"]
+                      for p in plans:
+                          if p["status"].startswith("matched_"):
+                              assert p["baseline"]["accepted"] is True and p["response"]["accepted"] is True
+                              assert p["baseline"]["minimum_margin_lower_m"] > 0 and p["response"]["minimum_margin_lower_m"] > 0
+                              assert abs(p["baseline"]["initial_relative_m"] - p["response"]["initial_relative_m"]) < 1e-6
+                              assert abs(p["defender_gain_m"] - (p["baseline"]["final_relative_m"] - p["response"]["final_relative_m"])) < 1e-6
+                              assert p["recommend_early_defense"] == (p["defender_gain_m"] > 1e-6)
+                          else:
+                              assert not p.get("recommend_early_defense", False)
+                  if name == "METRIC_MANEUVER_CHOICE_REPORT":
+                      plans = [t["plan"] for t in report["tracks"]]
+                      assert all(p["common_defender"] is True and p["metric_only"] is True for p in plans)
+                      assert all(p["decision"]["motion_authorized"] is False and p["sporting_ready"] is False for p in plans)
+                      assert all([a["kind"] for a in p["arms"]] == ["inside","outside","switchback"] for p in plans)
+                      assert all(a["status"] in ("completed","geometric_veto","initial_mismatch","safety_veto","safe_no_completion") for p in plans for a in p["arms"])
+                      assert sum(a["status"] == "completed" for p in plans for a in p["arms"]) == report["completed"]
+                      assert sum(p["decision"]["choice"] != "wait" for p in plans) == report["selected"]
+                      for p in plans:
+                          if p["decision"]["choice"] != "wait":
+                              assert any(a["kind"] == p["decision"]["choice"] and a["status"] == "completed" for a in p["arms"])
+                  if name == "METRIC_ADAPTIVE_LINES_REPORT":
+                      assert report["same_station_only"] is True
+                      cases = [c for t in report["tracks"] for c in t["cases"]]
+                      assert all(len(t["cases"]) == 2 for t in report["tracks"])
+                      assert len(cases) == 10
+                      for t in report["tracks"]:
+                          assert [(c["condition"],c["context"]["speed_mps"]) for c in t["cases"]] == [("dry",35),("wet",65)]
+                      for c in cases:
+                          assert c["valid"] is True and c["motion_authorized"] is False
+                          assert c["sporting_ready"] is False and c["same_station_only"] is True
+                          assert 60 <= c["context"]["target_distance_m"] <= c["context"]["reach_m"] <= 180
+                          assert [a["side"] for a in c["arms"]] == [-1,1]
+                          assert all(a["resolution_ready"] for a in c["arms"] if a["accepted"])
+                      assert sum(a["accepted"] for c in cases for a in c["arms"]) == report["accepted"]
+                      assert sum(any(a["accepted"] for a in c["arms"]) for c in cases) == report["usable_contexts"]
                   if name not in combined:
                       combined[name] = dict(report)
                   else:
@@ -245,6 +330,33 @@ jobs:
           assert [t["pair_accepted"] for t in wake["tracks"]] == [t["pair_accepted"] for t in outside["tracks"]]
           for key in ("predictions","interval_certified","safety_vetoes"):
               assert wake[key] == outside[key], ("wake changed baseline",key)
+          for key,value in {"accepted":9,"geometric_vetoes":6,"predictions":36,"interval_certified":12,"safety_vetoes":24,"wake_opportunities":2,"sampled_exposure_predictions":1,"baseline_projected_clearances":0,"completed_due_to_wake":0,"unresolved":0}.items():
+              assert wake[key] == value, ("stage 29 regression",key)
+          multi = combined["METRIC_MULTI_CAR_REPORT"]
+          assert multi["attempts"] == 15 and multi["certified"] == 2 and multi["not_certified"] == 13 and multi["unresolved"] == 0
+          assert {t["code"] for t in multi["tracks"] if t["plan"]["status"] == "roster_certified"} == {"CHN","GER"}
+          assert {t["code"] for t in multi["tracks"] if t["plan"]["status"] == "roster_veto"} == {"USA"}
+          assert sum(t["plan"]["status"] == "abort_prerequisite_veto" for t in multi["tracks"]) == 12
+          abort = combined["METRIC_SAFE_ABORT_REPORT"]
+          assert abort["attempts"] == 15 and abort["certified"] == 3 and abort["not_certified"] == 12 and abort["unresolved"] == 0
+          assert {t["code"] for t in abort["tracks"] if t["plan"]["status"] == "abort_certified"} == {"CHN","GER","USA"}
+          assert sum(t["plan"]["status"] == "initial_mismatch" for t in abort["tracks"]) == 6
+          assert sum(t["plan"]["status"] == "geometric_veto" for t in abort["tracks"]) == 6
+          defense = combined["METRIC_DEFENSIVE_INTELLIGENCE_REPORT"]
+          for key,value in {"attempts":15,"matched":7,"worsened":7,"improved":0,"equal":0,"unresolved":0,"not_matched_or_vetoed":8}.items():
+              assert defense[key] == value, ("stage 35 regression",key)
+          assert all(t["plan"]["status"] in ("matched_worsened","initial_mismatch") for t in defense["tracks"])
+          choice = combined["METRIC_MANEUVER_CHOICE_REPORT"]
+          for key,value in {"attempts":45,"completed":0,"selected":0,"unresolved":0,"not_selected_or_vetoed":45}.items():
+              assert choice[key] == value, ("stage 34 regression",key)
+          statuses = {}
+          for track in choice["tracks"]:
+              for arm in track["plan"]["arms"]:
+                  statuses[arm["status"]] = statuses.get(arm["status"],0) + 1
+          assert statuses == {"initial_mismatch":23,"safe_no_completion":15,"geometric_veto":7}
+          adaptive = combined["METRIC_ADAPTIVE_LINES_REPORT"]
+          for key,value in {"accepted":45,"attempts":60,"geometric_vetoes":15,"unresolved":0,"usable_contexts":27}.items():
+              assert adaptive[key] == value, ("stage 32 regression",key)
           print("METRIC_RESEARCH_SHARD_SUMMARY", json.dumps({"tracks": expected, "elapsed_ms": timings, "base_pass": True, "all_shards_pass": True}))
           print("METRIC_GEOMETRY_RESEARCH_PASS")
           PY
