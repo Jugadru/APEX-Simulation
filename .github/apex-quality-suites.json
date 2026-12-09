@@ -2,6 +2,27 @@
   "schema": 1,
   "suites": [
     {
+      "id": "racecraft_battle_memory_039r1",
+      "paths": [
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/battle_memory_039r1_test.gd",
+        "tests/battle_memory_live_039r1_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "battle_memory_039r1_test.gd",
+          "marker": "BATTLE_MEMORY_039R1_PASS"
+        },
+        {
+          "script": "battle_memory_live_039r1_test.gd",
+          "marker": "BATTLE_MEMORY_LIVE_039R1_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "scenario_matrix_2012",
       "paths": [
         "scripts/core/**",
