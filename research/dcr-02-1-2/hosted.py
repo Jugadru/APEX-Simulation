@@ -12,6 +12,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
@@ -27,7 +28,7 @@ PROFILES = {
     "simulation-visual": ("Pillow==11.3.0", "PIL"),
 }
 CANDIDATES = {"candidate-pillow": ("Pillow==13.0.0", "PIL"),
-              "candidate-setuptools": ("setuptools==83.0.0", "setuptools")}
+              "candidate-setuptools": ("setuptools==84.2.1", "setuptools")}
 ENV = {k:v for k,v in os.environ.items()
        if not k.startswith(("PIP_", "PYTHON", "UV_", "GITHUB_TOKEN", "GH_TOKEN"))}
 ENV.update(PIP_CONFIG_FILE=os.devnull, PIP_DISABLE_PIP_VERSION_CHECK="1",
@@ -51,6 +52,25 @@ def metadata(name,version):
         raw=r.read(16*1024*1024+1)
     if len(raw)>16*1024*1024: raise ValueError("metadata size")
     return json.loads(raw)
+def provenance(name,version,filename):
+    path="/".join(urllib.parse.quote(s,safe="") for s in (name,version,filename))
+    url="https://pypi.org/integrity/"+path+"/provenance"
+    try:
+        with urllib.request.urlopen(url,timeout=25) as r:
+            if urllib.parse.urlsplit(r.geturl()).hostname!="pypi.org": raise ValueError("provenance origin")
+            raw=r.read(4*1024*1024+1)
+        if len(raw)>4*1024*1024: raise ValueError("provenance too large")
+        obj=json.loads(raw); bundles=obj.get("attestation_bundles",[])
+        if not bundles or not all(b.get("attestations") and b.get("publisher") for b in bundles):
+            return {"state":"INVALID_OR_EMPTY","cryptographic_verification":"NOT_RUN"}
+        return {"state":"PRESENT_UNVERIFIED","sha256":hashlib.sha256(raw).hexdigest(),
+                "publishers":[b["publisher"] for b in bundles],
+                "cryptographic_verification":"NOT_RUN"}
+    except urllib.error.HTTPError as e:
+        if e.code==404: return {"state":"ABSENT","cryptographic_verification":"NOT_RUN"}
+        return {"state":"QUERY_ERROR","http_status":e.code,"cryptographic_verification":"NOT_RUN"}
+    except (OSError, ValueError) as e:
+        return {"state":"QUERY_ERROR","error":type(e).__name__,"cryptographic_verification":"NOT_RUN"}
 def verify(folder,lock):
     rows={}
     for p in sorted(folder.glob("*.whl")):
@@ -65,7 +85,8 @@ def verify(folder,lock):
             if len(mds)!=1 or mds[0].file_size>16*1024*1024 or z.testzip() is not None: raise ValueError("bad metadata or CRC")
             m=email.parser.BytesParser().parsebytes(z.read(mds[0]))
             name=norm(m["Name"]); version=m["Version"]
-            licenses=[x for x in ns if "/licenses/" in x.lower() or re.search(r"(?:^|/)licen[cs]e(?:[._-]|$)",x,re.I)]
+            licenses=[x for x in ns if not x.endswith("/") and ("/licenses/" in x.lower() or re.search(r"(?:^|/)(?:licen[cs]e|copying|notice|copyright)(?:[._-]|$)",x,re.I))]
+            license_hashes={x:hashlib.sha256(z.read(x)).hexdigest() for x in licenses if z.getinfo(x).file_size<=2*1024*1024}
         if name in rows: raise ValueError("duplicate distribution")
         md=metadata(name,version)
         if norm(md["info"]["name"])!=name or md["info"]["version"]!=version: raise ValueError("release mismatch")
@@ -76,7 +97,9 @@ def verify(folder,lock):
         rows[name]={"version":version,"sha256":digest,"filename":p.name,
                     "requires_python":m["Requires-Python"],"requires_dist":m.get_all("Requires-Dist",[]),
                     "license":m["License-Expression"] or md["info"].get("license_expression") or md["info"].get("license"),
-                    "license_files":licenses,
+                    "license_files":licenses,"license_sha256":license_hashes,
+                    "license_classifiers":[x for x in m.get_all("Classifier",[]) if x.startswith("License ::")],
+                    "provenance":provenance(name,version,p.name),
                     "advisories":[{"id":x.get("id"),"aliases":x.get("aliases"),"fixed_in":x.get("fixed_in")} for x in md.get("vulnerabilities",[])],
                     "attestation":"NOT_VERIFIED","license_review":"PENDING","security_review":"PENDING"}
     if not rows: raise ValueError("empty wheelhouse")
@@ -93,8 +116,10 @@ def main(root):
     emit("runner",python=sys.version,platform=sys.platform,seed_pip=run(seed+["--version"],root).strip())
     bw=root/"bootstrap"; bw.mkdir(); bl=root/"bootstrap.lock"
     # Seed pip downloads only; verify every wheel before candidate installation.
-    run(seed+["download","--no-cache-dir","--index-url",INDEX,"--only-binary=:all:","--dest",bw,"pip==26.3","uv==0.10.0","pip-tools==7.7.0"],root)
+    run(seed+["download","--no-cache-dir","--index-url",INDEX,"--only-binary=:all:","--dest",bw,"pip==26.3","uv==0.13.13","pip-tools==7.7.0","setuptools==84.2.1"],root)
     br=verify(bw,bl); emit("bootstrap_metadata_match",wheels=br)
+    if any(r["advisories"] for r in br.values()):
+        raise ValueError("candidate bootstrap has known PyPI advisories; refused before installation")
     v=root/"tools"; run([sys.executable,"-I","-m","venv","--without-pip",v],root)
     py=v/"bin/python"; uv=v/"bin/uv"; pc=v/"bin/pip-compile"
     run(seed+["--python",py,"install","--no-index","--no-cache-dir","--only-binary=:all:","--require-hashes","--find-links",bw,"-r",bl],root)
@@ -102,16 +127,29 @@ def main(root):
     run(pip+["check"],root)
     emit("bootstrap_installed",versions=inventory(py,root),uv=run([uv,"--version"],root).strip(),pip_tools=run([pc,"--version"],root).strip())
     results={}
+    frozen=json.loads((Path(__file__).parent/"historical-locks.json").read_text())[ ".".join(map(str,sys.version_info[:3])) ]
     for name,(req,imports) in {**PROFILES,**CANDIDATES}.items():
         d=root/name; d.mkdir(); inp=d/"requirements.in"; inp.write_text(req+"\n"); wh=d/"wheels"; wh.mkdir()
+        constraints=d/"historical-constraints.txt"
+        old=frozen.get(name)
+        constraints.write_text("".join(f"{n}=={r['version']}\n" for n,r in sorted((old or {}).items())))
+        constraint_args=["-c",constraints] if old else []
         try:
             ul=d/"uv.lock"; pl=d/"pip-tools.lock"; pr=d/"pip.json"
-            run([uv,"pip","compile","--no-config","--no-cache","--python",py,"--index-url",INDEX,"--only-binary",":all:","--generate-hashes","--no-header","-o",ul,inp],d)
+            run([uv,"pip","compile","--no-config","--no-cache","--python",py,"--index-url",INDEX,"--only-binary",":all:","--generate-hashes","--no-header","-o",ul,*constraint_args,inp],d)
             run(pip+["download","--no-cache-dir","--index-url",INDEX,"--only-binary=:all:","--require-hashes","--dest",wh,"-r",ul],d)
             lock=d/"verified.lock"; rows=verify(wh,lock)
             emit("verified_wheels",profile=name,wheels=rows,lock=lock.read_text())
-            run([pc,"--resolver=backtracking","--generate-hashes","--allow-unsafe","--no-header","--no-emit-index-url","--no-emit-trusted-host","--index-url",INDEX,"--pip-args=--only-binary=:all: --no-cache-dir","-o",pl,inp],d)
-            run(pip+["install","--dry-run","--ignore-installed","--no-cache-dir","--index-url",INDEX,"--only-binary=:all:","--report",pr,"-r",inp],d)
+            if old:
+                observed={n:{k:r[k] for k in ("version","filename","sha256")} for n,r in rows.items()}
+                if observed!=old: raise ValueError("historical wheel closure changed")
+            if not old and any(r["advisories"] for r in rows.values()):
+                raise ValueError("candidate profile has known PyPI advisories")
+            emit("security_provenance_gate",profile=name,advisory_packages=[n for n,r in rows.items() if r["advisories"]],
+                 missing_license_evidence=[n for n,r in rows.items() if not r["license_files"] or not (r["license"] or r["license_classifiers"])],
+                 provenance_states={n:r["provenance"]["state"] for n,r in rows.items()},promotion="BLOCKED")
+            run([pc,"--resolver=backtracking","--generate-hashes","--allow-unsafe","--no-header","--no-emit-index-url","--no-emit-trusted-host","--index-url",INDEX,"--pip-args=--only-binary=:all: --no-cache-dir","-o",pl,*constraint_args,inp],d)
+            run(pip+["install","--dry-run","--ignore-installed","--no-cache-dir","--index-url",INDEX,"--only-binary=:all:","--report",pr,*constraint_args,"-r",inp],d)
             pt=d/"pip-tools.json"
             run(pip+["install","--dry-run","--ignore-installed","--no-cache-dir","--index-url",INDEX,"--only-binary=:all:","--require-hashes","--report",pt,"-r",pl],d)
             expected=versions(rows); pv=report_versions(pr); tv=report_versions(pt)
@@ -132,7 +170,7 @@ def main(root):
             if envs[0]!=envs[1]: raise ValueError("rebuild differs")
             results[name]="MATCH" if expected==pv==tv else "RESOLVER_DIVERGENCE"
         except Exception as e:
-            results[name]="BLOCKED"; emit("profile_error",profile=name,error=str(e))
+            results[name]="BLOCKED"; emit("profile_error",profile=name,error=str(e),known_compatibility_block=(name=="candidate-pillow" and sys.version_info[:2]==(3,10)))
         emit("profile_result",profile=name,status=results[name],promotion="BLOCKED_PENDING_SECURITY_LICENSE_ATTESTATION_QA")
     emit("final",results=results,promotion="BLOCKED")
     return int(any(x!="MATCH" for x in results.values()))
