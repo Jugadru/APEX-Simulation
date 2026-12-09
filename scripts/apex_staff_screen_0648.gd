@@ -182,7 +182,7 @@ static func _refresh_staff(host) -> void:
     else:
         host.staff_action_hint.text = "Ações de gestão exigem uma temporada ativa. No GP avulso, perfis e relações permanecem consultivos."
     var org = host.staff_card.find_child("Organization", true, false)
-    org.refresh(host.selected_team, host.garage.staff_positions_snapshot(host.selected_team), host.garage.staff_identity_snapshot(host.selected_team), host.garage.staff_human_market_snapshot(), host.garage.staff_watchlist_snapshot(host.selected_team))
+    org.refresh(host.selected_team, host.garage.staff_positions_snapshot(host.selected_team), host.garage.staff_identity_snapshot(host.selected_team), host.garage.staff_human_market_snapshot(), host.garage.staff_watchlist_snapshot(host.selected_team), host.garage.staff_scouting_history_snapshot(host.selected_team))
     var relationships: Array[String] = host.garage.staff_soul_relations(host.selected_team)
     host.staff_relations_label.text = "RELAÇÕES ENTRE DEPARTAMENTOS\n" + (
         "\n".join(relationships) if not relationships.is_empty() else "Contrate pelo menos dois titulares para gerar relações de equipe.")

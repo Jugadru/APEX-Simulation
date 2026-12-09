@@ -144,6 +144,11 @@ static func _commit_championship_result(host) -> void:
 			if not host.garage.save():
 				team["staff_soul"] = previous
 	host._reconcile_championship_rewards()
+	# Observe only this newly saved result, never replay prior GPs as fresh evidence.
+	var observation: Dictionary = host.garage.staff_observe_completed_gp(
+		str(host.championship.state["team"]), int(host.championship.state["serial"]), int(outcome["round"]))
+	if not observation["ok"]:
+		push_warning("Scouting: observação deste GP não salva; resultado esportivo preservado.")
 	host.run_button.text = "▶ PRÓXIMO GP" if not host.championship.is_complete() else "🏆 CLASSIFICAÇÃO"
 	host.run_button.disabled = false
 
