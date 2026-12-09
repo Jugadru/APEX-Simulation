@@ -7,7 +7,32 @@ from urllib.request import Request, build_opener
 from research_valencia_original_039a54 import AOI, NoRedirect
 
 BASE="https://geoportal.valencia.es/server/rest/services/OPENDATA/UrbanismoEInfraestructuras/MapServer/"
-LAYERS=(115,112)
+LEGACY_LAYERS=(115,112)
+NEW_LAYERS=(114,113)
+LAYERS=LEGACY_LAYERS+NEW_LAYERS
+# Completed inventory is historical evidence, not a live snapshot or accuracy proof.
+PRIOR_INVENTORY={
+    "commit":"e090d0cf999d756157ebb18a795f0d15b92e685c",
+    "run":48209714134,"job":147982512152,"artifact":16244126151,
+    "artifact_sha256":"ee124dbc2cd7342a03ae8f529af27086ba26c0c02ca22cb90b7b25ecd0f7ac9a",
+    "layers":[
+        {"layer":115,"rows":2835,"batches":8,"methods":[["Restitucion vuelo fotogrametrico",2835]]},
+        {"layer":112,"rows":56287,"batches":141,"methods":[["Restitucion fotogrametrica Vue",7413],["Datos vectoriales SEC",40285],["Restitucion vuelo fotogrametri",8589]]}
+    ],
+    "explicit_ground_candidates":0,"eligible_independent_checkpoints":0
+}
+
+def research_layers(repeat_completed=False):
+    return LAYERS if repeat_completed else NEW_LAYERS
+
+def date_bucket(v):
+    if isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v):return "unknown"
+    try:d=datetime.fromtimestamp(v/1000,tz=timezone.utc).date().isoformat()
+    except (ValueError,OverflowError,OSError):return "unknown"
+    if d<"2012-06-22":return "before_event"
+    if d<CUTOFF:return "during_event"
+    return "after_event"
+
 CUTOFF="2012-06-25"
 FIELDS=("objectid","elemento","creacion","fechacreac","escala")
 BBOX={"geometry":",".join(map(str,AOI)),"geometryType":"esriGeometryEnvelope","inSR":25830,"spatialRel":"esriSpatialRelIntersects"}
@@ -90,7 +115,7 @@ def inventory_by_ids(layer,rr,md,fetcher=fetch):
     rec["ids_receipt"]={}
     ids=checked_ids(fetcher(layer,{**BBOX,"where":"1=1","returnIdsOnly":"true","f":"json"},rec["ids_receipt"]),n)
     rec["inventory_ids"]=ids
-    selected={};counts={};deadline=time.monotonic()+240
+    selected={};counts={};chronology={};deadline=time.monotonic()+240
     size=min(400,max(1,int(md.get("maxRecordCount") or 400)))
     for start in range(0,len(ids),size):
         if time.monotonic()>deadline:raise ValueError("attribute scan time budget")
@@ -99,11 +124,13 @@ def inventory_by_ids(layer,rr,md,fetcher=fetch):
         rows=attribute_rows(obj,set(batch))
         for ident,a in rows.items():
             method=a["creacion"];counts[method]=counts.get(method,0)+1
+            bucket=date_bucket(a["fechacreac"]);key=(method,bucket);chronology[key]=chronology.get(key,0)+1
             if explicit_ground_method(method) and pre_gp(a["fechacreac"]):
                 selected.setdefault(method,[]).append(ident)
         rec["rows_scanned"]+=len(rows)
         rec["method_counts"]=[{"method":m,"count":c} for m,c in counts.items()]
         rec["pre_gp_ground_ids"]={k:sorted(v) for k,v in selected.items()}
+        rec["method_date_counts"]=[{"method":m,"period":p,"count":c} for (m,p),c in chronology.items()]
     if rec["rows_scanned"]!=n:raise ValueError("incomplete scan")
     rec["status"]="complete_attribute_inventory"
     return list(counts),selected
@@ -124,12 +151,16 @@ def audit_layer(layer,rr):
     rr["total_features_intersecting_aoi"]=q["count"]
     d={};rr["method_inventory_receipt"]=d
     fallback_ids=None
-    try:
-        q=fetch(layer,{**BBOX,"where":"1=1","outFields":"creacion","returnDistinctValues":"true","returnGeometry":"false","f":"json"},d)
-        methods=[f["attributes"]["creacion"] for f in q["features"]]
-    except ValueError as e:
-        d.update(status="BLOCKED",detail=str(e)[:400])
+    if layer in NEW_LAYERS:
+        d.update(status="NOT_RUN",reason="complete ID inventory supplies methods and dates without repeating known failing distinct query")
         methods,fallback_ids=inventory_by_ids(layer,rr,md)
+    else:
+        try:
+            q=fetch(layer,{**BBOX,"where":"1=1","outFields":"creacion","returnDistinctValues":"true","returnGeometry":"false","f":"json"},d)
+            methods=[f["attributes"]["creacion"] for f in q["features"]]
+        except ValueError as e:
+            d.update(status="BLOCKED",detail=str(e)[:400])
+            methods,fallback_ids=inventory_by_ids(layer,rr,md)
     if len(methods)>100:raise ValueError("method count budget")
     rr["observed_method_values"]=methods
     rr["ground_method_queries"]=[]
@@ -178,14 +209,20 @@ def tests():
     rr={"total_features_intersecting_aoi":1}
     assert inventory_by_ids(115,rr,{"maxRecordCount":1},fake)==(["GNSS"],{"GNSS":[1]})
     assert rr["id_inventory_fallback"]["status"]=="complete_attribute_inventory"
-    return ["vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
+    assert research_layers()==(114,113) and research_layers(True)==(115,112,114,113)
+    assert all(sum(c for _,c in x["methods"])==x["rows"] for x in PRIOR_INVENTORY["layers"])
+    assert sum(x["rows"] for x in PRIOR_INVENTORY["layers"])==59122 and PRIOR_INVENTORY["explicit_ground_candidates"]==0
+    assert date_bucket(0)=="before_event" and date_bucket(1340323200000)=="during_event" and date_bucket(1670000000000)=="after_event" and date_bucket(None)=="unknown"
+    assert rr["id_inventory_fallback"]["method_date_counts"]==[{"method":"GNSS","period":"before_event","count":1}]
+    return ["vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");p.add_argument("--repeat-completed-layers",action="store_true");a=p.parse_args()
     r={"checkpoint":"39A.5.4.municipal-vector-lineage","self_tests":tests(),"sporting_ready":False,"motion_authorized":False,"acquisition_status":"BLOCKED","absolute_accuracy":{"status":"BLOCKED","eligible_independent_checkpoints":0,"rmse_x_m":None,"rmse_y_m":None}}
     if not a.self_test_only:
+        r["prior_completed_inventory"]=PRIOR_INVENTORY
         r["layers"]=[]
-        for layer in LAYERS:
+        for layer in research_layers(a.repeat_completed_layers):
             rr={"layer":layer};r["layers"].append(rr)
             try:audit_layer(layer,rr)
             except Exception as e:rr.update(status="BLOCKED",error=type(e).__name__,detail=str(e)[:400])
