@@ -1,5 +1,5 @@
 """Inventory actual frozen wheels, then test reproducible source builds; no publication."""
-import hashlib,json,os, pathlib, subprocess,sys,tarfile,tempfile,urllib.request,zipfile
+import hashlib,json,os, pathlib, subprocess,sys,tarfile,tempfile,urllib.request,zipfile,stat
 from pathlib import Path
 from hosted import run,verify,metadata,INDEX,ENV
 def emit(**kw):print(json.dumps(kw,sort_keys=True),flush=True)
@@ -37,7 +37,7 @@ def main(root):
     # Two independent builds of a real, unsigned wheel from the official sdist.
     # Hash validation of sdist is integrity, not independent publisher authentication.
     tool=root/'buildtools';tool.mkdir()
-    run([seed,'-I','-m','pip','download','--no-cache-dir','--index-url',INDEX,'--only-binary=:all:','--dest',tool,'setuptools==84.2.1','wheel==0.48.0','build==1.6.1'],tool)
+    run([seed,'-I','-m','pip','download','--no-cache-dir','--index-url',INDEX,'--only-binary=:all:','--dest',tool,'setuptools==84.2.1','wheel==0.48.0','build==1.6.1','hatchling==1.28.0'],tool)
     tr=verify(tool,tool/'lock')
     if any(x['advisories'] for x in tr.values()):raise ValueError('build tools advisories')
     v=root/'builder';run([seed,'-I','-m','venv','--without-pip',v],root)
@@ -45,7 +45,7 @@ def main(root):
     py=v/'bin/python'
     for name,version in [('svgwrite','1.4.3'),('colorama','0.4.6')]:
         try:
-            md=metadata(name,version); sd=[x for x in md['urls'] if x['packagetype']=='sdist' and x['filename'].endswith('.tar.gz') and not x['yanked']]
+            md=metadata(name,version); sd=[x for x in md['urls'] if x['packagetype']=='sdist' and x['filename'].endswith(('.tar.gz','.zip')) and not x['yanked']]
             if len(sd)!=1:raise ValueError('sdist selection')
             a=sd[0]
             if not a['url'].startswith('https://files.pythonhosted.org/') or a['size']>32*1024**2:raise ValueError('source limits')
@@ -53,14 +53,25 @@ def main(root):
                 if not f.geturl().startswith('https://files.pythonhosted.org/'):raise ValueError('source redirect')
                 b=f.read(32*1024**2+1)
             if len(b)!=a['size'] or hashlib.sha256(b).hexdigest()!=a['digests']['sha256']:raise ValueError('source integrity')
-            tar=root/(name+'.tar.gz');tar.write_bytes(b);digests=[]
+            tar=root/a['filename'];tar.write_bytes(b);digests=[]
             env={**ENV,'SOURCE_DATE_EPOCH':'1700000000','PYTHONHASHSEED':'0','TZ':'UTC','LC_ALL':'C.UTF-8'}
             for i in (0,1):
                 d=root/f'{name}-build-{i}';d.mkdir()
-                with tarfile.open(tar) as z:
-                    members=z.getmembers()
-                    if len(members)>20000 or sum(x.size for x in members)>128*1024**2 or any(not(x.isfile() or x.isdir()) for x in members):raise ValueError('archive limits')
-                    z.extractall(d,filter='data')
+                if tar.suffix=='.zip':
+                    with zipfile.ZipFile(tar) as z:
+                        members=z.infolist()
+                        if len(members)>20000 or sum(x.file_size for x in members)>128*1024**2:raise ValueError('archive limits')
+                        seen=set()
+                        for x in members:
+                            pp=pathlib.PurePosixPath(x.filename)
+                            if pp.is_absolute() or '..' in pp.parts or '\\' in x.filename or ':' in x.filename or stat.S_ISLNK(x.external_attr>>16) or x.filename in seen:raise ValueError('unsafe source zip')
+                            seen.add(x.filename)
+                        z.extractall(d)
+                else:
+                    with tarfile.open(tar) as z:
+                        members=z.getmembers()
+                        if len(members)>20000 or sum(x.size for x in members)>128*1024**2 or any(not(x.isfile() or x.isdir()) for x in members):raise ValueError('archive limits')
+                        z.extractall(d,filter='data')
                 dirs=[x for x in d.iterdir() if x.is_dir()]
                 if len(dirs)!=1:raise ValueError('source root')
                 out=d/'out';out.mkdir()

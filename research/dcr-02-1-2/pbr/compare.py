@@ -13,7 +13,7 @@ def run(cmd,**kw):
 def emit(**kw): print(json.dumps(kw,sort_keys=True),flush=True)
 def isolated(job,op,asset=None,expect=True):
     # Only the staged working directory is writable. No home, /etc, or repository root.
-    cmd=['bwrap','--unshare-all','--die-with-parent','--new-session','--clearenv',
+    cmd=['sudo','unshare','--net','--','setpriv','--reuid',str(os.getuid()),'--regid',str(os.getgid()),'--clear-groups','--','bwrap','--unshare-all','--share-net','--die-with-parent','--new-session','--clearenv',
          '--ro-bind','/usr','/usr','--ro-bind','/lib','/lib','--ro-bind','/lib64','/lib64',
          '--ro-bind','/opt/hostedtoolcache','/opt/hostedtoolcache',
          '--ro-bind',str(CAND.parent.parent),str(CAND.parent.parent),
