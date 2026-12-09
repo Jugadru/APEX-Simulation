@@ -2,6 +2,26 @@
   "schema": 1,
   "suites": [
     {
+      "id": "racecraft_invariant_tube_e141",
+      "paths": [
+        "scripts/experimental/race_invariant_tube_e141.gd",
+        "scripts/experimental/race_robust_tracking_e14.gd",
+        "scripts/experimental/race_closed_loop_e13.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "tests/invariant_tube_e141_test.gd",
+        "tools/research/verify_invariant_tube_e141.py",
+        "tools/research/verify_robust_tracking_e14.py"
+      ],
+      "fast_tests": [
+        {
+          "script": "invariant_tube_e141_test.gd",
+          "marker": "INVARIANT_TUBE_E141_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "racecraft_robust_tracking_e14",
       "paths": [
         "scripts/experimental/race_robust_tracking_e14.gd",

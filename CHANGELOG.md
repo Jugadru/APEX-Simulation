@@ -4,6 +4,10 @@
 
 - 048 Side-by-Side Dynamics integrada pela PR #207 (`9869ca5`), FAST pós-merge 46273343071 PASS; 047 continua oficial. 049 Switchback permanece na PR #208, pendente de homologação. [Contrato](docs/APEX_074_SIDE_BY_SIDE.md).
 
+## Unreleased — Racecraft E1.4.1 (isolated robust invariant tube research)
+
+- Restored and reproduced 864 comparative trajectories, 5,760 boundary stress intervals, 18 certificates, 154,659 native assertions and 775,983 independent Python checks. Conditional fixed-cadence/wetness scalar-model invariance; strict C2 and proxy vetoes unchanged. E1.4 regression byte-identical; no sporting authority, universal tracking superiority or switching-system guarantee. Exact integration CI pending. [Protocol and evidence](docs/racecraft/E141_INVARIANT_TUBE.md).
+
 ## Unreleased — Racecraft E1.4 (isolated robust tracking research)
 
 - Reproduced 1,134 laboratory trajectories, 152,789 native assertions and 366,459 independent Python checks. Finite-grid constrained MPC and damped tracking; strict C2 and original proxy vetoes unchanged. Exact integration CI pending; no sporting authority or robust recursive feasibility claim. [Protocol and evidence](docs/racecraft/E14_ROBUST_TRACKING.md).
