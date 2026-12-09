@@ -1,0 +1,92 @@
+name: DCR 02.1.2 provenance and image worker
+on:
+  push:
+    branches: [research/dcr-02-1-2-hosted-wheelhouse]
+    paths: ['.github/workflows/dcr-02-1-2-provenance.yml', 'research/dcr-02-1-2/image/**', 'research/dcr-02-1-2/attest.py', 'research/dcr-02-1-2/worker_setup.py']
+permissions:
+  contents: read
+jobs:
+  image-ipc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: ['3.12.16', '3.13.18']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.10.22'
+      - name: Save client interpreter
+        run: echo "APEX_CLIENT=$(command -v python)" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.worker }}
+      - name: Acquire verified candidate only
+        run: |
+          set -euo pipefail
+          python research/dcr-02-1-2/worker_setup.py "$RUNNER_TEMP/apex-image"
+          echo "APEX_SEED=$(command -v python)" >> "$GITHUB_ENV"
+      - name: Offline reconstruction and IPC in network namespace
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/apex-image"
+          isolate() { sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups -- "$@"; }
+          isolate "$APEX_CLIENT" -I -S -c 'import socket; s=socket.socket(); assert s.connect_ex(("1.1.1.1",443)) != 0'
+          for name in a b; do
+            isolate env PIP_CONFIG_FILE=/dev/null PIP_DISABLE_PIP_VERSION_CHECK=1 "$APEX_SEED" -I -m pip --python "$work/$name/bin/python" install --no-index --no-cache-dir --only-binary=:all: --require-hashes --find-links "$work/wheelhouse" -r "$work/verified.lock"
+            isolate env PIP_CONFIG_FILE=/dev/null "$APEX_SEED" -I -m pip --python "$work/$name/bin/python" check
+            isolate env APEX_IMAGE_PYTHON="$work/$name/bin/python" APEX_EXPECT_PILLOW=13.0.0 "$APEX_CLIENT" -S research/dcr-02-1-2/image/test_worker.py
+          done
+          echo "Two independent candidate rebuilds and IPC tests completed in network namespace."
+  pep740:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13.18'
+      - run: python research/dcr-02-1-2/attest.py
+  uv-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13.18'
+      - name: Verify official release attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/apex-uv-release"
+          mkdir "$d"
+          gh release download 0.13.13 --repo astral-sh/uv --pattern uv-x86_64-unknown-linux-gnu.tar.gz --dir "$d"
+          gh attestation verify "$d/uv-x86_64-unknown-linux-gnu.tar.gz" --repo astral-sh/uv --signer-repo astral-sh/uv --format json
+      - name: Compare verified release binary with PyPI wheel
+        run: |
+          set -euo pipefail
+          python -I -m pip download --no-deps --only-binary=:all: --no-cache-dir --index-url https://pypi.org/simple --dest "$RUNNER_TEMP/apex-uv-release" uv==0.13.13
+          python -I -S - "$RUNNER_TEMP/apex-uv-release" <<'PY'
+          import pathlib,sys,tarfile,zipfile,hashlib
+          root=pathlib.Path(sys.argv[1])
+          with tarfile.open(root/'uv-x86_64-unknown-linux-gnu.tar.gz') as t:
+              matches=[x for x in t.getmembers() if x.isfile() and pathlib.PurePosixPath(x.name).name=='uv']
+              assert len(matches)==1 and matches[0].size<=256*1024*1024
+              a=t.extractfile(matches[0]).read()
+          with zipfile.ZipFile(next(root.glob('uv-*.whl'))) as z:
+              matches=[x for x in z.infolist() if pathlib.PurePosixPath(x.filename).name=='uv']
+              assert len(matches)==1 and matches[0].file_size<=256*1024*1024
+              b=z.read(matches[0])
+          print('release uv',hashlib.sha256(a).hexdigest(),'wheel uv',hashlib.sha256(b).hexdigest(),'equal',a==b)
+          if a!=b: raise SystemExit('BLOCKED: wheel executable differs from attested release')
+          PY
