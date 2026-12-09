@@ -11,6 +11,31 @@ func mark_phase(label: String) -> void:
 const INSPECTION_TARGETS := [1,21,66,285,446]
 const INSPECTION_SECONDS := 25.0
 
+# Keep the original exact viewport and sporting gates. Report each failed
+# invariant separately rather than guessing which member of a compound failed.
+static func inspection_violations(state: Dictionary, limit: int) -> Array:
+	var expected: Dictionary={"host_processing":false,"race_running":false,"same_session":true,
+		"tick":limit,"cursor":2,"root_size":[1920,1080],"world_size":[1920,1080],
+		"world_visible":true,"game_visible":true,"render_mode":1,"model_count":24}
+	var failures: Array=[]
+	for key in expected:
+		if state.get(key)!=expected[key]:
+			failures.append(key)
+	return failures
+
+func inspection_state(tree: SceneTree, session) -> Dictionary:
+	return {"host_processing":host.is_processing(),"race_running":host.race.running,
+		"same_session":host.replay_session==session,"tick":session.tick,"cursor":session.cursor,
+		"root_size":[tree.root.size.x,tree.root.size.y],"world_size":[host.world_viewport.size.x,host.world_viewport.size.y],
+		"world_visible":host.world_container.is_visible_in_tree(),"game_visible":host.game_root.is_visible_in_tree(),
+		"render_mode":host.render_mode,"model_count":host.world_view.live_cars.size()}
+
+func inspection_failure(state: Dictionary, failures: Array, snapshot: int, elapsed: int, held_draws: int) -> Dictionary:
+	var diagnostic: Dictionary={"snapshot":snapshot,"elapsed_us":elapsed,"held_draws":held_draws,
+		"violations":failures,"observed":state}
+	printerr("RENDERDOC_047_DIAGNOSTIC ",JSON.stringify(diagnostic))
+	return {"error":"inspection state changed: "+str(failures),"diagnostic":diagnostic}
+
 func run_renderer(render: bool, limit: int, inspection_target: int=0) -> Dictionary:
 	if inspection_target!=0 and (not render or not inspection_target in INSPECTION_TARGETS or OS.get_environment("APEX_RENDERDOC_APPROVED")!="1"):
 		return {"error":"invalid or unapproved capture target"}
@@ -95,15 +120,35 @@ func run_renderer(render: bool, limit: int, inspection_target: int=0) -> Diction
 			var pose_before: String=Codec.digest(host.world_view.occupation)
 			inspection={"snapshot":i+1,"pose_sha256":pose_before,"trace_sha256":trace_hash,
 				"draw_calls_before_hold":draw_rows[-1][2],"hold_seconds":INSPECTION_SECONDS}
+			var hold_start: int=Time.get_ticks_usec()
+			var until: int=hold_start+int(INSPECTION_SECONDS*1000000)
+			var held_draws: int=0
+			var state: Dictionary=inspection_state(tree,session)
+			var failures: Array=inspection_violations(state,limit)
+			if not failures.is_empty():
+				return await _finish_result(inspection_failure(state,failures,i+1,0,held_draws))
+			inspection["state_before_hold"]=state
 			print("RENDERDOC_047_HOLD ",JSON.stringify(inspection)," — F12 once while held")
-			var until: int=Time.get_ticks_usec()+int(INSPECTION_SECONDS*1000000)
 			while Time.get_ticks_usec()<until:
 				await tree.process_frame
-				if host.is_processing() or host.race.running or session.tick!=limit or tree.root.size!=Vector2i(1920,1080):
-					return await _finish_result({"error":"inspection state changed"})
+				state=inspection_state(tree,session)
+				failures=inspection_violations(state,limit)
+				if not failures.is_empty():
+					return await _finish_result(inspection_failure(state,failures,i+1,Time.get_ticks_usec()-hold_start,held_draws))
+				await RenderingServer.frame_post_draw
+				state=inspection_state(tree,session)
+				failures=inspection_violations(state,limit)
+				var held_calls: int=host.world_viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+				if held_calls<=0: failures.append("held_draw_calls")
+				if not failures.is_empty():
+					return await _finish_result(inspection_failure(state,failures,i+1,Time.get_ticks_usec()-hold_start,held_draws))
+				held_draws+=1
 			if Codec.digest(host.world_view.occupation)!=pose_before:
-				return await _finish_result({"error":"inspection pose changed"})
-			print("RENDERDOC_047_HOLD_DONE ",inspection_target)
+				return await _finish_result(inspection_failure(state,["occupation_digest"],i+1,Time.get_ticks_usec()-hold_start,held_draws))
+			inspection["state_after_hold"]=state
+			inspection["held_draws"]=held_draws
+			inspection["hold_elapsed_us"]=Time.get_ticks_usec()-hold_start
+			print("RENDERDOC_047_HOLD_DONE ",JSON.stringify(inspection))
 		if i==0: mark_phase("first_iteration_done")
 		if i==26: mark_phase("iteration27_done")
 		if Time.get_ticks_usec()-tree_start>MAX_WALL_USEC:

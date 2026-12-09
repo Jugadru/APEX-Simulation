@@ -571,6 +571,20 @@ func _probe_native_fixture_047() -> void:
 	check(not Stint.experimental_adaptive_retention_047 and not Stint.experimental_compact_state_047,"native fixture options reset")
 
 func _probe_renderer_fixture_047() -> void:
+	var valid_hold: Dictionary={"host_processing":false,"race_running":false,"same_session":true,
+		"tick":640,"cursor":2,"root_size":[1920,1080],"world_size":[1920,1080],
+		"world_visible":true,"game_visible":true,"render_mode":1,"model_count":24}
+	check(RendererFixture047.inspection_violations(valid_hold,640).is_empty(),"inspection invariant classifier accepts exact state")
+	var mutations: Dictionary={"host_processing":true,"race_running":true,"same_session":false,"tick":641,
+		"cursor":3,"root_size":[1600,900],"world_size":[1600,900],"world_visible":false,
+		"game_visible":false,"render_mode":0,"model_count":23}
+	for key in mutations:
+		var invalid_hold: Dictionary=valid_hold.duplicate(true)
+		invalid_hold[key]=mutations[key]
+		check(RendererFixture047.inspection_violations(invalid_hold,640)==[key],"inspection classifier rejects "+str(key))
+	var missing_hold: Dictionary=valid_hold.duplicate(true)
+	missing_hold.erase("tick")
+	check(RendererFixture047.inspection_violations(missing_hold,640)==["tick"],"inspection classifier rejects missing state")
 	var fixture=RendererFixture047.new()
 	root.add_child(fixture)
 	var report: Dictionary=await fixture.run_renderer(false,144)

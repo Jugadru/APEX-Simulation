@@ -16,6 +16,8 @@ func run() -> void:
 	var report: Dictionary=await fixture.run_renderer(true,640,int(target))
 	if report.has("error"):
 		printerr("RENDERDOC_047_BLOCKED ",report.error)
+		if report.has("diagnostic"):
+			printerr("RENDERDOC_047_FAILURE_RECEIPT ",JSON.stringify(report.diagnostic))
 		quit(2)
 		return
 	var file:=FileAccess.open(OUTPUT,FileAccess.WRITE)

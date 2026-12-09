@@ -23,6 +23,14 @@ def validate_inspection(receipt):
     require(len(hashes)==640 and all(map(digest,hashes)) and hashes[:144]==official_prefix() and hashes[-1]==EXPECTED_FINAL,"sporting history")
     i=receipt.get("inspection",{})
     require(type(i.get("snapshot")) is int and i["snapshot"] in TARGETS and digest(i.get("pose_sha256")) and i.get("trace_sha256")==EXPECTED_TRACE and i.get("hold_seconds")==25.0,"inspection identity")
+    expected={"host_processing":False,"race_running":False,"same_session":True,"tick":640,"cursor":2,
+              "root_size":[1920,1080],"world_size":[1920,1080],"world_visible":True,
+              "game_visible":True,"render_mode":1,"model_count":24}
+    require(i.get("state_before_hold")==expected and i.get("state_after_hold")==expected,
+            "complete held-state evidence required")
+    require(type(i.get("held_draws")) is int and i["held_draws"]>0 and
+            type(i.get("hold_elapsed_us")) is int and i["hold_elapsed_us"]>=25_000_000,
+            "complete held draw coverage required")
     rows=receipt.get("draw_rows",[])
     require(len(rows)==640 and all(len(row)==3 and row[0]==n+1 and all(type(x) is int and x>0 for x in row) for n,row in enumerate(rows)),"draw coverage")
     require(i.get("draw_calls_before_hold")==rows[i["snapshot"]-1][2],"snapshot draw identity")
