@@ -1,0 +1,22 @@
+name: DCR 02.1.2 Debian signed source corroboration
+on:
+  push:
+    branches: [research/dcr-02-1-2-hosted-wheelhouse]
+    paths: ['.github/workflows/dcr-02-1-2-debian.yml','research/dcr-02-1-2/supply/debian_chain.py','research/dcr-02-1-2/supply/test_debian_chain.py','research/dcr-02-1-2/supply/source-hashes.json']
+permissions:
+  contents: read
+jobs:
+  signed-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13.18'
+      - name: Cryptographic fixtures and negative controls
+        run: python research/dcr-02-1-2/supply/test_debian_chain.py
+      - name: Verify signed Debian metadata and upstream source archives
+        run: PYTHONPATH=research/dcr-02-1-2 python research/dcr-02-1-2/supply/debian_chain.py

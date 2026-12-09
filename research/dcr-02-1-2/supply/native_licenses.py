@@ -29,6 +29,21 @@ def feature_probe(wheel,root,lock):
     run(prefix+[sys.executable,'-I','-m','pip','--python',v/'bin/python','install','--no-index','--no-cache-dir','--require-hashes','--find-links',wheel.parent,'-r',lock],root)
     code="import json; from PIL import features,__version__; print(json.dumps({'pillow':__version__,'libimagequant':features.check_feature('libimagequant'),'raqm':features.check_feature('raqm'),'fribidi':features.check_feature('fribidi'),'supported':features.get_supported()}))"
     obj=json.loads(run(prefix+[v/'bin/python','-I','-c',code],root))
+    # Feature reporting alone does not establish the shared object provenance.
+    mapping_code = """import json,os
+from PIL import ImageFont,features
+font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',24,layout_engine=ImageFont.Layout.RAQM)
+assert font.getlength('APEX العربية')>0
+paths=sorted({os.path.realpath(l.split(maxsplit=5)[5].strip()) for l in open('/proc/self/maps') if len(l.split(maxsplit=5))==6 and '/libfribidi' in l})
+print(json.dumps({'fribidi_feature':features.check_feature('fribidi'),'mapped_fribidi':paths}))
+"""
+    mapped=json.loads(run(prefix+[v/'bin/python','-I','-c',mapping_code],root))
+    owners=[]
+    for path in mapped['mapped_fribidi']:
+        p=Path(path)
+        result=subprocess.run(['dpkg-query','-S',path],capture_output=True,text=True,timeout=10)
+        owners.append({'path':path,'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'dpkg_owner':result.stdout.strip() if result.returncode==0 else None})
+    emit(kind='fribidi_origin',mapping=mapped,owners=owners,promotion='BLOCKED',scope='runtime mapping after actual RAQM shaping; license obligations pending')
     emit(kind='candidate_features',values=obj,scope='runtime feature test in network namespace, not proof of static absence',promotion='BLOCKED')
     if obj['pillow']!='13.0.0' or obj['libimagequant'] is not False:raise ValueError('unexpected candidate optional GPL feature')
 def main(root):
