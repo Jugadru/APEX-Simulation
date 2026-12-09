@@ -33,8 +33,11 @@ def parse_stat(raw):
         if len(fields)>=3 and not any(fields[:3]):
             continue  # optional metric-only continuation
         require(len(fields)>=5,"malformed perf stat row: "+line[:120])
-        value,unit,event,runtime,coverage=fields[:5]
-        require(event in EVENTS and event not in rows,"unexpected or duplicate counter: "+event)
+        value,unit,raw_event,runtime,coverage=fields[:5]
+        # Unprivileged perf may print software events with an implicit :u suffix.
+        # Normalize only these four exact aliases; keep hardware scope strict.
+        event=raw_event[:-2] if raw_event.endswith(":u") and raw_event[:-2] in SOFTWARE else raw_event
+        require(event in EVENTS and event not in rows,"unexpected or duplicate counter: "+raw_event)
         require(re.fullmatch(r"[0-9]+(?:\.[0-9]+)?",value) is not None,
                 "counter unavailable: "+event+" "+value)
         require(re.fullmatch(r"[0-9]+",runtime) is not None and int(runtime)>0,"invalid counter runtime: "+event)
@@ -51,7 +54,7 @@ def parse_stat(raw):
             count=int(n)
             require(count>=0 and (event not in ("cycles:u","instructions:u","branches:u") or count>0),
                     "invalid counter value: "+event)
-        rows[event]={"count":count,"unit":unit,"runtime_ns":int(runtime),"running_pct":running}
+        rows[event]={"count":count,"unit":unit,"runtime_ns":int(runtime),"running_pct":running,"raw_event":raw_event}
     require(set(rows)==set(EVENTS),"missing perf counters: "+str(sorted(set(EVENTS)-set(rows))))
     require(rows["branch-misses:u"]["count"]<=rows["branches:u"]["count"],"branch count inconsistency")
     return {"counters":rows,"ipc":rows["instructions:u"]["count"]/rows["cycles:u"]["count"],
@@ -136,6 +139,7 @@ def execute(args):
                    "phase_markers":receipt["phase_markers"],"renderer_timing":timing,**metrics,
                    "limitations":["Whole process, not simulation-only counters; includes setup, rendering and teardown.",
                                   "Hardware events restricted to user space; inherited threads aggregate CPU work.",
+                                  "Software event labels preserved; :u means user-space scope, unqualified labels are not asserted equivalent across hosts.",
                                   "Perf stat values are scaled by perf if multiplexed; minimum running coverage 95%.",
                                   "One instrumented observation; no A/B speedup, function attribution or Tracy session."]})
     except (OSError,ValueError,TypeError,KeyError,AttributeError,InvalidOperation,subprocess.SubprocessError,KeyboardInterrupt) as exc:

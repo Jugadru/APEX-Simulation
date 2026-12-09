@@ -21,3 +21,7 @@ User explicitly confirms idle hardware and runs manually; never sudo, no sysctl 
 References: https://manpages.ubuntu.com/manpages/noble/man1/perf-stat.1.html ; https://manpages.ubuntu.com/manpages/noble/man1/perf-record.1.html ; https://docs.godotengine.org/en/latest/engine_details/development/profiling/tracy.html .
 
 Status: implementation candidate, CI and hardware NOT_RUN at authoring; no merge/release or production behavior change.
+
+
+## Operator probe — 2026-12-09
+Operator supplied Linux Mint / i5-7500 (4 cores, 4 threads), kernel 7.3.3-1-liquorix-amd64, perf 7.3.3-lqx1, perf_event_paranoid=2. Small Python workload: all 8 events at 100.00% coverage, task clock 48.56 ms, cycles 158606452, instructions 423344362, branches 78029092, misses 360212, faults 873, switches and migrations zero. IPC 2.66914969, branch miss fraction 0.00461638. This is operator-supplied capability evidence, not APEX performance or independently observed PMU collection. Perf automatically labelled software events :u; accept only those four exact aliases and retain raw labels. Duplicate aliases, hardware scope changes, unsupported values and coverage below 95% remain rejected. No package installation or permission change needed based on this probe. The exact reported rows are a regression fixture.

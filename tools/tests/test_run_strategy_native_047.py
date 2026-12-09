@@ -167,6 +167,32 @@ class NativeRunner(unittest.TestCase):
                 execute(SimpleNamespace(approve_idle_hardware=False))
             launch.assert_not_called()
 
+    def test_linux_perf_liquorix_operator_probe(self):
+        # Exact eight counter rows supplied by operator, not an APEX run.
+        raw="""48.56;msec;task-clock:u;48561754;100.00;;
+0;;context-switches:u;48561754;100.00;;
+0;;cpu-migrations:u;48561754;100.00;;
+873;;page-faults:u;48561754;100.00;;
+158606452;;cycles:u;48561754;100.00;;
+423344362;;instructions:u;48561754;100.00;;
+78029092;;branches:u;48561754;100.00;;
+360212;;branch-misses:u;48561754;100.00;;"""
+        report=parse_stat(raw)
+        self.assertEqual(set(report["counters"]),set(EVENTS))
+        self.assertEqual(report["counters"]["task-clock"]["count"],48.56)
+        self.assertEqual(report["counters"]["task-clock"]["raw_event"],"task-clock:u")
+        self.assertEqual(report["counters"]["context-switches"]["count"],0)
+        self.assertEqual(report["counters"]["page-faults"]["count"],873)
+        self.assertAlmostEqual(report["ipc"],423344362/158606452)
+        self.assertAlmostEqual(report["branch_miss_fraction"],360212/78029092)
+        for broken in (raw+"\n"+raw.splitlines()[0].replace("task-clock:u","task-clock"),
+                       raw.replace("task-clock:u","task-clock:k"),
+                       raw.replace("cycles:u","cycles"),
+                       raw.replace("100.00","94.99",1),
+                       raw.replace("873;;","<not counted>;;")):
+            with self.assertRaises(InvalidReport):
+                parse_stat(broken)
+
     def test_linux_perf_stat_contract(self):
         raw="\n".join(f"{value};{unit};{event};100000000;100.00;;" for event,value,unit in
                       zip(EVENTS,[100.5,2,0,10,200000,300000,1000,20],["msec"]+[""]*7))
