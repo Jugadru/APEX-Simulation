@@ -1,0 +1,101 @@
+name: APEX - Valencia historical raster acquisition 039A51
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/valencia-raster-039a51.yml'
+permissions:
+  contents: read
+jobs:
+  acquisition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Retrieve bounded georeferenced WMS samples
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, hashlib, json, pathlib, struct, urllib.parse, urllib.request, zlib
+          import xml.etree.ElementTree as ET
+          out = pathlib.Path("valencia-research")
+          out.mkdir()
+          sources = {
+              "ICV": ("https://terramapas.icv.gva.es/0202_2012CVAL0050", "2012CVAL0050_RGB"),
+              "IGN": ("https://www.ign.es/wms/pnoa-historico", "PNOA2012"),
+          }
+          # Broad search envelope, not a measured circuit boundary.
+          # CRS:84 uses longitude, latitude axis order.
+          west,south,east,north = -0.345,39.444,-0.307,39.470
+          def fetch(url, limit):
+              with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"APEX-039A51-research"}),timeout=35) as r:
+                  if r.geturl()!=url or r.status!=200:
+                      raise ValueError("unexpected response or redirect")
+                  raw=r.read(limit+1)
+                  if len(raw)>limit:
+                      raise ValueError("size limit")
+                  return raw,r.headers.get("Content-Type","")
+          def png_dimensions(raw):
+              if raw[:8]!=b"\x89PNG\r\n\x1a\n":
+                  raise ValueError("not PNG")
+              offset=8; dimensions=None; image_data=False; ended=False
+              while offset+12<=len(raw):
+                  n=struct.unpack_from(">I",raw,offset)[0]
+                  end=offset+12+n
+                  if end>len(raw):
+                      raise ValueError("truncated chunk")
+                  kind=raw[offset+4:offset+8]; data=raw[offset+8:end-4]
+                  if zlib.crc32(kind+data)!=struct.unpack_from(">I",raw,end-4)[0]:
+                      raise ValueError("PNG CRC")
+                  if offset==8:
+                      if kind!=b"IHDR" or n!=13:
+                          raise ValueError("invalid IHDR")
+                      dimensions=struct.unpack_from(">II",data)
+                  if kind==b"IDAT": image_data=True
+                  if kind==b"IEND":
+                      if n!=0 or end!=len(raw):
+                          raise ValueError("invalid IEND")
+                      ended=True; break
+                  offset=end
+              if not dimensions or not image_data or not ended:
+                  raise ValueError("incomplete PNG")
+              return dimensions
+          def chunk(kind,data):
+              return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data))
+          fixture=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b"\x00\x00\x00\x00"))+chunk(b"IEND",b"")
+          assert png_dimensions(fixture)==(1,1)
+          for invalid in (b"<ServiceException/>",fixture[:-1],fixture[:-5]+bytes([fixture[-5]^1])+fixture[-4:]):
+              try: png_dimensions(invalid)
+              except ValueError: pass
+              else: raise AssertionError("invalid PNG accepted")
+          def request(item):
+              name,(base,layer)=item
+              report={"source":name,"layer":layer,"status":"error"}
+              try:
+                  cap_url=base+"?service=WMS&request=GetCapabilities&version=1.3.0"
+                  cap,_=fetch(cap_url,8*1024*1024)
+                  root=ET.fromstring(cap)
+                  ns=lambda e:e.tag.rsplit("}",1)[-1]
+                  if ns(root)!="WMS_Capabilities" or root.attrib.get("version")!="1.3.0":
+                      raise ValueError("unexpected capabilities")
+                  targets=[e for e in root.iter() if ns(e)=="Layer" and any(ns(c)=="Name" and c.text==layer for c in e)]
+                  if len(targets)!=1:
+                      raise ValueError("layer missing or ambiguous")
+                  report["capabilities_sha256"]=hashlib.sha256(cap).hexdigest()
+                  # Request a bounded overview; nominal sampling is not native accuracy.
+                  width,height=2048,2048
+                  params={"SERVICE":"WMS","VERSION":"1.3.0","REQUEST":"GetMap","LAYERS":layer,"STYLES":"","CRS":"CRS:84","BBOX":f"{west},{south},{east},{north}","WIDTH":width,"HEIGHT":height,"FORMAT":"image/png","TRANSPARENT":"TRUE"}
+                  url=base+"?"+urllib.parse.urlencode(params)
+                  raw,mime=fetch(url,32*1024*1024)
+                  if not mime.lower().startswith("image/png") or png_dimensions(raw)!=(width,height):
+                      raise ValueError("unexpected image format/dimensions")
+                  # Store only provenance report in CI, not licensed imagery.
+                  report.update(status="overview_received",url=url,bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest(),crs="CRS:84",bbox=[west,south,east,north],width=width,height=height,affine=[(east-west)/width,0,west,0,-(north-south)/height,north])
+              except Exception as e:
+                  report.update(error=type(e).__name__,detail=str(e)[:400])
+              return report
+          with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+              reports=list(pool.map(request,sources.items()))
+          result={"self_tests":4,"sources":reports,"original_raster_acquired":False,"coverage_verified":False,"capture_date_verified":False,"positional_accuracy_verified":False,"sporting_ready":False,"motion_authorized":False}
+          (out/"report.json").write_text(json.dumps(result,indent=2))
+          print("APEX_039A51_RASTER "+json.dumps(result))
+          if not any(r["status"]=="overview_received" for r in reports):
+              raise SystemExit("No valid WMS overview")
+          PY

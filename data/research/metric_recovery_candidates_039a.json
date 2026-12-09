@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "source": "https://git.novox.be/jschoubben/f1-circuits",
+  "commit": "4c4a5611412331c0f1ca8cda4f804a588ad9b211",
+  "license_path": "LICENSE.md",
+  "license_status": "file_and_data_specific_terms_not_yet_verified",
+  "source_quality": "historical_traced_geographic_candidate_not_surveyed",
+  "reference_metadata": {
+    "source": "https://github.com/f1db/f1db",
+    "commit": "4e06358bab6493eec219e9479283cced5f40c8e3"
+  },
+  "tracks": [
+    {
+      "code": "MON",
+      "path": "circuits/monaco/monte-carlo/circuit-de-monaco/2003-2014.geo.json",
+      "layout": "monaco-6",
+      "declared_m": 3340,
+      "lon": 7.420556,
+      "lat": 43.734722
+    },
+    {
+      "code": "EUR",
+      "path": "circuits/spain/valencia/valencia-street-circuit/2008-2012.geo.json",
+      "layout": "valencia-1",
+      "declared_m": 5419,
+      "lon": -0.325556,
+      "lat": 39.458778
+    },
+    {
+      "code": "SIN",
+      "path": "circuits/singapore/marina-bay/marina-bay-street-circuit/2008-2022.geo.json",
+      "layout": "marina-bay-1",
+      "declared_m": 5073,
+      "lon": 103.86385,
+      "lat": 1.291531
+    },
+    {
+      "code": "KOR",
+      "path": "circuits/korea/yeongam-county/korean-international-circuit/2010-2013.geo.json",
+      "layout": "yeongam-1",
+      "declared_m": 5615,
+      "lon": 126.416667,
+      "lat": 34.733333
+    },
+    {
+      "code": "IND",
+      "path": "circuits/india/uttar-pradesh/buddh-international-circuit/2011-2013.geo.json",
+      "layout": "buddh-1",
+      "declared_m": 5125,
+      "lon": 77.535,
+      "lat": 28.350556
+    }
+  ],
+  "metric_reference_added": false,
+  "sporting_ready": false,
+  "motion_authorized": false
+}
