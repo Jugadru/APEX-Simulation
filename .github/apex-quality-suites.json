@@ -2,6 +2,142 @@
   "schema": 1,
   "suites": [
     {
+      "id": "racecraft_trajectory_039r5",
+      "paths": [
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_trajectory_session_039r5.gd",
+        "scripts/experimental/race_gap_prediction_039r4.gd",
+        "scripts/experimental/race_prediction_session_039r4.gd",
+        "scripts/experimental/race_utility_policy_039r3.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/longitudinal_candidates_039r5_test.gd",
+        "tests/trajectory_session_039r5_test.gd",
+        "tests/trajectory_live_039r5_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "longitudinal_candidates_039r5_test.gd",
+          "marker": "LONGITUDINAL_039R5_PASS"
+        },
+        {
+          "script": "trajectory_session_039r5_test.gd",
+          "marker": "TRAJECTORY_SESSION_039R5_PASS"
+        },
+        {
+          "script": "trajectory_live_039r5_test.gd",
+          "marker": "TRAJECTORY_LIVE_039R5_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_prediction_039r4",
+      "paths": [
+        "scripts/experimental/race_gap_prediction_039r4.gd",
+        "scripts/experimental/race_prediction_session_039r4.gd",
+        "scripts/experimental/race_utility_policy_039r3.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/gap_prediction_039r4_test.gd",
+        "tests/prediction_session_039r4_test.gd",
+        "tests/prediction_live_039r4_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "gap_prediction_039r4_test.gd",
+          "marker": "GAP_PREDICTION_039R4_PASS"
+        },
+        {
+          "script": "prediction_session_039r4_test.gd",
+          "marker": "PREDICTION_SESSION_039R4_PASS"
+        },
+        {
+          "script": "prediction_live_039r4_test.gd",
+          "marker": "PREDICTION_LIVE_039R4_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_utility_039r3",
+      "paths": [
+        "scripts/experimental/race_utility_policy_039r3.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/utility_policy_039r3_test.gd",
+        "tests/utility_session_039r3_test.gd",
+        "tests/utility_live_039r3_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "utility_policy_039r3_test.gd",
+          "marker": "UTILITY_POLICY_039R3_PASS"
+        },
+        {
+          "script": "utility_session_039r3_test.gd",
+          "marker": "UTILITY_SESSION_039R3_PASS"
+        },
+        {
+          "script": "utility_live_039r3_test.gd",
+          "marker": "UTILITY_LIVE_039R3_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_multi_rival_039r2",
+      "paths": [
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/multi_rival_039r2_test.gd",
+        "tests/multi_rival_live_039r2_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "multi_rival_039r2_test.gd",
+          "marker": "MULTI_RIVAL_039R2_PASS"
+        },
+        {
+          "script": "multi_rival_live_039r2_test.gd",
+          "marker": "MULTI_RIVAL_LIVE_039R2_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_battle_memory_039r1",
+      "paths": [
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/battle_memory_039r1_test.gd",
+        "tests/battle_memory_live_039r1_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "battle_memory_039r1_test.gd",
+          "marker": "BATTLE_MEMORY_039R1_PASS"
+        },
+        {
+          "script": "battle_memory_live_039r1_test.gd",
+          "marker": "BATTLE_MEMORY_LIVE_039R1_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "scenario_matrix_2012",
       "paths": [
         "scripts/core/**",
