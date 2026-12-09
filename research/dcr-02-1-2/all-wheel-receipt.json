@@ -1,0 +1,391 @@
+{
+  "source_run": 48405536855,
+  "source_commit": "59a4c694a52eddd214a39cb844d60a72ed464d37",
+  "scope": "all distinct frozen historical, bootstrap and successful candidate wheels in three native matrices",
+  "wheels": [
+    {
+      "name": "psutil",
+      "version": "7.2.2",
+      "filename": "psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "pillow",
+      "version": "11.3.0",
+      "filename": "pillow-11.3.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "13f87d581e71d9189ab21fe0efb5a23e9f28552d5be6979e84001d3b8505abe8",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.13.18"
+    },
+    {
+      "name": "pygments",
+      "version": "2.21.0",
+      "filename": "pygments-2.21.0-py3-none-any.whl",
+      "sha256": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "mando",
+      "version": "0.7.1",
+      "filename": "mando-0.7.1-py2.py3-none-any.whl",
+      "sha256": "26ef1d70928b6057ee3ca12583d73c63e05c49de8972d620c278a7b206581a8a",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "uv",
+      "version": "0.13.13",
+      "filename": "uv-0.13.13-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "282acd989aab172885143c209d8ecf3b5cce1d38a8756f243567853039f26dde",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "wheel",
+      "version": "0.48.0",
+      "filename": "wheel-0.48.0-py3-none-any.whl",
+      "sha256": "3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.13.18"
+    },
+    {
+      "name": "tomli",
+      "version": "2.5.0",
+      "filename": "tomli-2.5.0-py3-none-any.whl",
+      "sha256": "32a7b79ac57a2e83670ce329ccf675798bc5a2094783a63676866b70503f2e2b",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.10.22"
+    },
+    {
+      "name": "rich",
+      "version": "15.0.0",
+      "filename": "rich-15.0.0-py3-none-any.whl",
+      "sha256": "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "svgpathtools",
+      "version": "1.6.1",
+      "filename": "svgpathtools-1.6.1-py2.py3-none-any.whl",
+      "sha256": "39967f9a817b8a12cc6dd1646fc162d522fca6c3fd5f8c94913c15ee4cb3a906",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "svgpathtools",
+      "version": "1.7.1",
+      "filename": "svgpathtools-1.7.1-py2.py3-none-any.whl",
+      "sha256": "3cbb8ba0e8d200f9639034608d9c55b68efbc1bef99ea99559a3e7cb024fb738",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "regex",
+      "version": "2026.12.8",
+      "filename": "regex-2026.12.8-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "4077043aec66d3144495c851b77447e9ea519883c5d745f7cfd2a75632458c6a",
+      "state": "ABSENT",
+      "python": "3.12.16"
+    },
+    {
+      "name": "pillow",
+      "version": "13.0.0",
+      "filename": "pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.12.16"
+    },
+    {
+      "name": "pillow",
+      "version": "11.3.0",
+      "filename": "pillow-11.3.0-cp310-cp310-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "4445fa62e15936a028672fd48c4c11a66d641d2c05726c7ec1f8ba6a572036ae",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.10.22"
+    },
+    {
+      "name": "six",
+      "version": "1.17.0",
+      "filename": "six-1.17.0-py2.py3-none-any.whl",
+      "sha256": "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "stevedore",
+      "version": "5.10.0",
+      "filename": "stevedore-5.10.0-py3-none-any.whl",
+      "sha256": "47c48dc09e75933106c1bba0a7690eef3b5acecdb807df6d47cc40b2532fa927",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "filename": "typing_extensions-4.16.0-py3-none-any.whl",
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.10.22"
+    },
+    {
+      "name": "pip-tools",
+      "version": "7.7.0",
+      "filename": "pip_tools-7.7.0-py3-none-any.whl",
+      "sha256": "4cee2e99ae34b37f81ae4b0947911ad462e41f07fc164e084b8f83af3f1efdad",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.13.18"
+    },
+    {
+      "name": "colorama",
+      "version": "0.4.6",
+      "filename": "colorama-0.4.6-py2.py3-none-any.whl",
+      "sha256": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "regex",
+      "version": "2026.9.29",
+      "filename": "regex-2026.9.29-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "4fb41211d2333eb930a51e0546a65999761cf1f572a4da56ef9b8a62966c06f2",
+      "state": "ABSENT",
+      "python": "3.10.22"
+    },
+    {
+      "name": "pyyaml",
+      "version": "6.0.4",
+      "filename": "pyyaml-6.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "pillow",
+      "version": "13.0.0",
+      "filename": "pillow-13.0.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.13.18"
+    },
+    {
+      "name": "pyproject-hooks",
+      "version": "1.3.3",
+      "filename": "pyproject_hooks-1.3.3-py3-none-any.whl",
+      "sha256": "5fc53fdac9f7bd63fbcdc868fb5f90b4784d78a53a3d3388cd738b807441a20b",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.13.18"
+    },
+    {
+      "name": "radon",
+      "version": "6.0.1",
+      "filename": "radon-6.0.1-py2.py3-none-any.whl",
+      "sha256": "632cc032364a6f8bb1010a2f6a12d0f14bc7e5ede76585ef29dc0cecf4cd8859",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "pillow",
+      "version": "11.3.0",
+      "filename": "pillow-11.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "676b2815362456b5b3216b4fd5bd89d362100dc6f4945154ff172e206a22c024",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.12.16"
+    },
+    {
+      "name": "numpy",
+      "version": "2.5.5",
+      "filename": "numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.12.16"
+    },
+    {
+      "name": "markdown-it-py",
+      "version": "4.3.0",
+      "filename": "markdown_it_py-4.3.0-py3-none-any.whl",
+      "sha256": "7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.13.18"
+    },
+    {
+      "name": "packaging",
+      "version": "26.4",
+      "filename": "packaging-26.4-py3-none-any.whl",
+      "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.13.18"
+    },
+    {
+      "name": "numpy",
+      "version": "2.5.5",
+      "filename": "numpy-2.5.5-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.13.18"
+    },
+    {
+      "name": "mdurl",
+      "version": "0.1.2",
+      "filename": "mdurl-0.1.2-py3-none-any.whl",
+      "sha256": "84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "pyyaml",
+      "version": "6.0.4",
+      "filename": "pyyaml-6.0.4-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "88a089e6424a8a256321270620d5a4328ad5227fb2061b07d33f596894336914",
+      "state": "ABSENT",
+      "python": "3.10.22"
+    },
+    {
+      "name": "stevedore",
+      "version": "5.8.0",
+      "filename": "stevedore-5.8.0-py3-none-any.whl",
+      "sha256": "88eede9e66ca80e34085b9174e2327da2c61ac91f24f70e41c3ad76e4bb4872b",
+      "state": "ABSENT",
+      "python": "3.10.22"
+    },
+    {
+      "name": "click",
+      "version": "8.5.1",
+      "filename": "click-8.5.1-py3-none-any.whl",
+      "sha256": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.13.18"
+    },
+    {
+      "name": "pyyaml",
+      "version": "6.0.4",
+      "filename": "pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0",
+      "state": "ABSENT",
+      "python": "3.12.16"
+    },
+    {
+      "name": "scipy",
+      "version": "1.15.3",
+      "filename": "scipy-1.15.3-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "sha256": "9e2abc762b0811e09a0d3258abee2d98e0c703eee49464ce0069590846f31d40",
+      "state": "ABSENT",
+      "python": "3.10.22"
+    },
+    {
+      "name": "regex",
+      "version": "2026.12.8",
+      "filename": "regex-2026.12.8-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "a4be20f0062b190d5465d3c2f6f98b9cd4d6ac242975b24ea5186cb9ce379640",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "svgwrite",
+      "version": "1.4.3",
+      "filename": "svgwrite-1.4.3-py3-none-any.whl",
+      "sha256": "bb6b2b5450f1edbfa597d924f9ac2dd099e625562e492021d7dd614f65f8a22d",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "scons",
+      "version": "4.10.1",
+      "filename": "scons-4.10.1-py3-none-any.whl",
+      "sha256": "bd9d1c52f908d874eba92a8c0c0a8dcf2ed9f3b88ab956d0fce1da479c4e7126",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "docopt-ng",
+      "version": "0.9.0",
+      "filename": "docopt_ng-0.9.0-py3-none-any.whl",
+      "sha256": "bfe4c8b03f9fca424c24ee0b4ffa84bf7391cb18c29ce0f6a8227a3b01b81ff9",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "lark",
+      "version": "1.2.2",
+      "filename": "lark-1.2.2-py3-none-any.whl",
+      "sha256": "c2276486b02f0f1b90be155f2c8ba4a8e194d42775786db622faccd652d8e80c",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "setuptools",
+      "version": "84.2.1",
+      "filename": "setuptools-84.2.1-py3-none-any.whl",
+      "sha256": "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "build",
+      "version": "1.6.1",
+      "filename": "build-1.6.1-py3-none-any.whl",
+      "sha256": "ecd351a4be9d35a9eaaba244a7687143c9c7d4aea6ac964e7e7ddab20cbcf4e7",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.13.18"
+    },
+    {
+      "name": "pillow",
+      "version": "12.3.0",
+      "filename": "pillow-12.3.0-cp310-cp310-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "f0606c8bf2cdefea14a43530f7657cbbb7ecf1c4222512492ef4a4434a9501ec",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.10.22"
+    },
+    {
+      "name": "gdtoolkit",
+      "version": "4.5.0",
+      "filename": "gdtoolkit-4.5.0-py3-none-any.whl",
+      "sha256": "f25c5bf7f7fe861e1127164c5d73e0a7fb204ec74cf05d375b76a5dcf8610cdb",
+      "state": "ABSENT",
+      "python": "3.13.18"
+    },
+    {
+      "name": "pip",
+      "version": "26.3",
+      "filename": "pip-26.3-py3-none-any.whl",
+      "sha256": "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.13.18"
+    },
+    {
+      "name": "scipy",
+      "version": "1.18.1",
+      "filename": "scipy-1.18.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "f55fa87b6c612ecd6b058f167c53231b1d14e412efe361d3d6e38b3631c73218",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.12.16"
+    },
+    {
+      "name": "bandit",
+      "version": "1.9.4",
+      "filename": "bandit-1.9.4-py3-none-any.whl",
+      "sha256": "f89ffa663767f5a0585ea075f01020207e966a9c0f2b9ef56a57c7963a3f6f8e",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.13.18"
+    },
+    {
+      "name": "numpy",
+      "version": "2.2.6",
+      "filename": "numpy-2.2.6-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "sha256": "fc7b73d02efb0e18c000e9ad8b83480dfcd5dfd11065997ed4c6747470ae8915",
+      "state": "ABSENT",
+      "python": "3.10.22"
+    },
+    {
+      "name": "scipy",
+      "version": "1.18.1",
+      "filename": "scipy-1.18.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "fdaf5ea890a6183d0565f51a61799d67081bd5b1cf03c5f4b3fd3732108625c9",
+      "state": "PRESENT_UNVERIFIED",
+      "python": "3.13.18"
+    }
+  ]
+}

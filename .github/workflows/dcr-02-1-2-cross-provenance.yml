@@ -1,0 +1,38 @@
+name: DCR 02.1.2 exact cross-ABI provenance and Ubuntu archive
+on:
+  push:
+    branches: [research/dcr-02-1-2-hosted-wheelhouse]
+    paths: ['.github/workflows/dcr-02-1-2-cross-provenance.yml','research/dcr-02-1-2/all_attest.py','research/dcr-02-1-2/all-wheel-receipt.json','research/dcr-02-1-2/supply/ubuntu_native.py']
+permissions:
+  contents: read
+jobs:
+  attest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ['3.10.22','3.12.16','3.13.18']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.target }}
+      - run: echo "APEX_TARGET=$(command -v python)" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13.18'
+      - run: python research/dcr-02-1-2/all_attest.py "$APEX_TARGET"
+  ubuntu-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13.18'
+      - run: python research/dcr-02-1-2/supply/ubuntu_native.py
