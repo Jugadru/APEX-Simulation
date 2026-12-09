@@ -1,0 +1,185 @@
+{
+  "source_commit": "9a0205059b75a2ab7007e94b071a0f2193d978ea",
+  "run": 48190210169,
+  "job": 147915746590,
+  "artifact": 16237322691,
+  "artifact_sha256": "169376f91efb70e8b404854cc5be0f2abbfa466b315a7f97537e770b05daa472",
+  "artifact_crc_verified": true,
+  "report_sha256": "ea777c62598736754e05707232765346b937b82d85980a2455cebaa0316dbbd2",
+  "self_tests_sha256": "0aaa9e77be7958dea6f89939a36f6c11fe700ae846934b1a2a654ee1d9327405",
+  "report": {
+    "checkpoint": "39A.5.4.regional-sheets",
+    "self_tests": [
+      "regional_sheet_exact_identity_url",
+      "regional_sheet_origin_and_query_rejected",
+      "regional_sheet_labelled_rows_not_certification",
+      "regional_sheet_unlabelled_number_rejected"
+    ],
+    "sporting_ready": false,
+    "motion_authorized": false,
+    "acquisition_status": "BLOCKED",
+    "regional_sheet_receipts": [
+      {
+        "point": "4016",
+        "source_xy_epsg25830": [
+          728804.214,
+          4369510.297
+        ],
+        "url": "https://icvficherosweb.icv.gva.es/01/geova/erva/Utilidades/red4orden/4016.pdf",
+        "http": 200,
+        "bytes": 382277,
+        "sha256": "6ea5912c608e0eba455b7720009667664ff48c316486c8ed32202c14b8d9f0b3",
+        "mime": "application/pdf",
+        "status": "received_pdf_bytes",
+        "extracted": {
+          "labelled_rows": [
+            {
+              "line": 1,
+              "text": "VÈRTEX /        VÉRTICE:       Puente Nazaret                                   Nº CÀLCUL/        Nº CÁLCULO:        4016",
+              "following": "MUNICIPI /      MUNICIPIO:       València                                                                                            VALÈNCIAPROVÍNCIA/PROVINCIA:"
+            },
+            {
+              "line": 3,
+              "text": "COORDENADES/                  COORDENADAS  U.T.M. ETRS89:                                GEODÈSIQUES/                   GEODÉSICAS ETRS89:",
+              "following": "X:       728804,2140                                                                    Long.:       -0,34112535301                                   (DD.dddddd)"
+            },
+            {
+              "line": 7,
+              "text": "TIPUS DE SENYAL/                  Clau en formigó amb placa informativa. / Clavo en",
+              "following": "TIPO DE SEÑAL :                   hormigón con placa informativa."
+            },
+            {
+              "line": 8,
+              "text": "TIPO DE SEÑAL :                   hormigón con placa informativa.",
+              "following": "ESTAT/       ESTADO:"
+            },
+            {
+              "line": 9,
+              "text": "ESTAT/       ESTADO:",
+              "following": "RESSENYA:"
+            },
+            {
+              "line": 12,
+              "text": "RESEÑA:",
+              "following": "En la acera del puente de la CV-5000 sobre FF.CC. lado Valencia,"
+            },
+            {
+              "line": 24,
+              "text": "FF.CC. En el PK2,850. La señal está en la 2ª junta de vigas contando",
+              "following": "desde el estribo del lado de Valencia margen derecha sobre la acera."
+            },
+            {
+              "line": 27,
+              "text": "Formulari incidències vèrtexs /Formulario incidenci as vértices www.icv.gva.es   ; Adreça e-mail /Direc ción e-mail:  vertices_geo@gva.es",
+              "following": null
+            }
+          ],
+          "explicit_identity_rows": [
+            "VÈRTEX /        VÉRTICE:       Puente Nazaret                                   Nº CÀLCUL/        Nº CÁLCULO:        4016"
+          ],
+          "identity_requires_review": true,
+          "individual_installation_date_verified": false,
+          "pre_2012_stability_verified": false,
+          "independence_from_pnoa_control_verified": false,
+          "image_correspondence_verified": false,
+          "usable_as_checkpoint": false,
+          "page_count": 1,
+          "text_chars": 2595,
+          "layout_sha256": "77d4dae377d57f531f757e07d32ac2de28689ec3f37a1eb648707cbb876924b3",
+          "text_available": true
+        }
+      },
+      {
+        "point": "4100",
+        "source_xy_epsg25830": [
+          730198.185,
+          4372338.332
+        ],
+        "url": "https://icvficherosweb.icv.gva.es/01/geova/erva/Utilidades/red4orden/4100.pdf",
+        "http": 200,
+        "bytes": 80942,
+        "sha256": "689d88de4ec6d8bec339d77df72b5966f2ecae47c5058f30cc0a9c50e333fd1a",
+        "mime": "application/pdf",
+        "status": "received_pdf_bytes",
+        "extracted": {
+          "labelled_rows": [
+            {
+              "line": 1,
+              "text": "VÉRTICE:                                                                                                                                                                                        Paseo MarítimoNº CALCULO:                                      4100",
+              "following": "TÉRMINO MUNICIPA                                 València                                                                                                                                                                                                                                                                                                     "
+            },
+            {
+              "line": 3,
+              "text": "COORDENADAS  U.T.M. ETRS89:                                                                                                                         COORDENADAS  GEODÉSICAS ETRS89:                                                                                   (DD.dddddd)",
+              "following": "X:              730198,1850                         FACTOR DE ESCALA:                                              1.000252                         Long.:              -0,32396771787"
+            },
+            {
+              "line": 8,
+              "text": "LECTURA             VERTICE              NOMBRE",
+              "following": "168.1205      0543      FARO DE VALENCIA"
+            },
+            {
+              "line": 12,
+              "text": "TIPO DE SEÑAL:                                      Clavo en hormigón con placa informativa.",
+              "following": "ESTADO:"
+            },
+            {
+              "line": 13,
+              "text": "ESTADO:",
+              "following": "RESEÑA:"
+            },
+            {
+              "line": 14,
+              "text": "RESEÑA:",
+              "following": "Sobre muro que delimita paseo marítimo y arena de 0,5 m de alto."
+            },
+            {
+              "line": 15,
+              "text": "Sobre muro que delimita paseo marítimo y arena de 0,5 m de alto.",
+              "following": "ACCESO:"
+            },
+            {
+              "line": 17,
+              "text": "Se accede al Paseo Marítimo y se deja el vehículo en la",
+              "following": "explanada reservada a la Cruz Roja. Retrocediendo a pie por el"
+            },
+            {
+              "line": 20,
+              "text": "Industrias Metalúrgicas Levantinas, está la señal en el muro.",
+              "following": "Formulario de incidencias en vértices www.icv.gva.es       para cualquier consulta técnica dirijase a:  vertices_geo@gva.es"
+            },
+            {
+              "line": 21,
+              "text": "Formulario de incidencias en vértices www.icv.gva.es       para cualquier consulta técnica dirijase a:  vertices_geo@gva.es",
+              "following": null
+            }
+          ],
+          "explicit_identity_rows": [
+            "VÉRTICE:                                                                                                                                                                                        Paseo MarítimoNº CALCULO:                                      4100"
+          ],
+          "identity_requires_review": true,
+          "individual_installation_date_verified": false,
+          "pre_2012_stability_verified": false,
+          "independence_from_pnoa_control_verified": false,
+          "image_correspondence_verified": false,
+          "usable_as_checkpoint": false,
+          "page_count": 1,
+          "text_chars": 2698,
+          "layout_sha256": "b4517fc3e7a72804e80c850f9f961bf08568c2e1e3b4b438fb00682df4d5b6e2",
+          "text_available": true
+        }
+      }
+    ],
+    "faq_receipt": {
+      "status": "BLOCKED",
+      "error": "HTTPError",
+      "detail": "HTTP Error 503: Service Unavailable"
+    },
+    "absolute_accuracy": {
+      "status": "BLOCKED",
+      "eligible_independent_checkpoints": 0,
+      "rmse_x_m": null,
+      "rmse_y_m": null
+    }
+  }
+}

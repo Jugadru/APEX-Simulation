@@ -14,6 +14,7 @@ on:
       - 'tools/research_valencia_municipal_039a54.py'
       - 'tools/research_valencia_regional_039a54.py'
       - 'tools/research_valencia_regional_sheets_039a54.py'
+      - 'tools/research_valencia_vector_lineage_039a54.py'
       - '.github/workflows/valencia-original-039a54.yml'
   workflow_dispatch:
 permissions:
@@ -218,4 +219,29 @@ jobs:
         with:
           name: valencia-regional-sheets-039a54
           path: research-039a54-regional-sheets/
+          retention-days: 14
+
+  municipal-vector-lineage-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install pinned geometry research runtime
+        run: |
+          python -m pip install --only-binary=:all: 'numpy==2.2.6' 'rasterio==1.4.3' 'shapely==2.1.1' 'pyproj==3.7.2'
+          python -m pip check
+      - name: Validate vector lineage and historical checkpoint guards
+        run: python tools/research_valencia_vector_lineage_039a54.py --self-test-only --output research-039a54-vector-lineage/self-tests.json
+      - name: Inventory actual municipal methods and screen pre-GP ground survey lines
+        run: python tools/research_valencia_vector_lineage_039a54.py --output research-039a54-vector-lineage/report.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: valencia-vector-lineage-039a54
+          path: research-039a54-vector-lineage/
           retention-days: 14
