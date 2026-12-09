@@ -22,8 +22,19 @@ PRIOR_INVENTORY={
     "explicit_ground_candidates":0,"eligible_independent_checkpoints":0
 }
 
+COMPLETED_CONSTRUCTIONS={
+    "commit":"7629fec96a4199b12fabb027d0fe204c28bd8c8e",
+    "run":48318595627,"job":148354671127,"artifact":16300375642,
+    "artifact_sha256":"5ba9478609bf12187a8f7351afbdbe2f2c09d3a89ea477843c518b8f3be5af5e",
+    "layer":114,"rows":1768,"method_counts":[
+        {"method":"Restitucion Vuelo Fotogrametric","count":1724},
+        {"method":"Datos vectoriales SEC","count":44}],
+    "after_event":1768,"explicit_ground_candidates":0,
+    "eligible_independent_checkpoints":0
+}
+
 def research_layers(repeat_completed=False):
-    return LAYERS if repeat_completed else NEW_LAYERS
+    return LAYERS if repeat_completed else (113,)
 
 def date_bucket(v):
     if isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v):return "unknown"
@@ -89,7 +100,10 @@ def candidates(obj,expected_ids,method):
 
 
 def checked_ids(obj,expected_count):
-    ids=obj["objectIds"]
+    if obj.get('error') or obj.get('exceededTransferLimit'):raise ValueError('invalid ID response')
+    ids=obj['objectIds']
+    if ids is None and type(expected_count) is int and expected_count==0 and obj.get('objectIdFieldName')=='objectid':
+        ids=[]
     if not isinstance(ids,list) or any(type(i) is not int for i in ids) or len(set(ids))!=len(ids) or len(ids)!=expected_count:
         raise ValueError("incomplete or duplicate object ID inventory")
     return sorted(ids)
@@ -113,7 +127,16 @@ def inventory_by_ids(layer,rr,md,fetcher=fetch):
     n=rr["total_features_intersecting_aoi"]
     if type(n) is not int or not 0<=n<=60000:raise ValueError("attribute inventory budget")
     rec["ids_receipt"]={}
-    ids=checked_ids(fetcher(layer,{**BBOX,"where":"1=1","returnIdsOnly":"true","f":"json"},rec["ids_receipt"]),n)
+    id_response=fetcher(layer,{**BBOX,"where":"1=1","returnIdsOnly":"true","f":"json"},rec["ids_receipt"])
+    ids=checked_ids(id_response,n)
+    rec["null_ids_normalized"]=id_response["objectIds"] is None
+    if not ids:
+        # An independent feature query must also confirm no rows; null alone is not evidence.
+        rec["empty_features_receipt"]={}
+        empty=fetcher(layer,{**BBOX,"where":"1=1","outFields":",".join(FIELDS),"returnGeometry":"false","f":"json"},rec["empty_features_receipt"])
+        if empty.get("error"):raise ValueError("invalid empty feature response")
+        attribute_rows(empty,set())
+        rec["empty_inventory_confirmed"]=True
     rec["inventory_ids"]=ids
     selected={};counts={};chronology={};deadline=time.monotonic()+240
     size=min(400,max(1,int(md.get("maxRecordCount") or 400)))
@@ -209,18 +232,37 @@ def tests():
     rr={"total_features_intersecting_aoi":1}
     assert inventory_by_ids(115,rr,{"maxRecordCount":1},fake)==(["GNSS"],{"GNSS":[1]})
     assert rr["id_inventory_fallback"]["status"]=="complete_attribute_inventory"
-    assert research_layers()==(114,113) and research_layers(True)==(115,112,114,113)
+    assert research_layers()==(113,) and research_layers(True)==(115,112,114,113)
+    assert sum(x["count"] for x in COMPLETED_CONSTRUCTIONS["method_counts"])==COMPLETED_CONSTRUCTIONS["rows"]==COMPLETED_CONSTRUCTIONS["after_event"]
+    assert COMPLETED_CONSTRUCTIONS["explicit_ground_candidates"]==0
+    zero={"objectIdFieldName":"objectid","objectIds":None}
+    assert checked_ids(zero,0)==[] and checked_ids({"objectIds":[]},0)==[]
+    for obj,n in ((zero,1),({"objectIdFieldName":"other","objectIds":None},0),({"objectIds":None},0),({"objectIds":[],"exceededTransferLimit":True},0),({"objectIds":[],"error":{"code":400}},0)):
+        try:checked_ids(obj,n)
+        except ValueError:pass
+        else:raise AssertionError("invalid null or error accepted")
+    def empty_fake(layer,params,receipt):
+        return zero if params.get("returnIdsOnly") else {"features":[]}
+    empty_rr={"total_features_intersecting_aoi":0}
+    assert inventory_by_ids(113,empty_rr,{"maxRecordCount":1},empty_fake)==([],{})
+    assert empty_rr["id_inventory_fallback"]["empty_inventory_confirmed"]
+    def inconsistent_fake(layer,params,receipt):
+        return zero if params.get("returnIdsOnly") else rows
+    try:inventory_by_ids(113,{"total_features_intersecting_aoi":0},{"maxRecordCount":1},inconsistent_fake)
+    except ValueError:pass
+    else:raise AssertionError("nonempty contradictory response accepted")
     assert all(sum(c for _,c in x["methods"])==x["rows"] for x in PRIOR_INVENTORY["layers"])
     assert sum(x["rows"] for x in PRIOR_INVENTORY["layers"])==59122 and PRIOR_INVENTORY["explicit_ground_candidates"]==0
     assert date_bucket(0)=="before_event" and date_bucket(1340323200000)=="during_event" and date_bucket(1670000000000)=="after_event" and date_bucket(None)=="unknown"
     assert rr["id_inventory_fallback"]["method_date_counts"]==[{"method":"GNSS","period":"before_event","count":1}]
-    return ["vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
+    return ["vector_exact_empty_id_contract","vector_independent_empty_confirmation","vector_construction_receipt_totals","vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");p.add_argument("--repeat-completed-layers",action="store_true");a=p.parse_args()
     r={"checkpoint":"39A.5.4.municipal-vector-lineage","self_tests":tests(),"sporting_ready":False,"motion_authorized":False,"acquisition_status":"BLOCKED","absolute_accuracy":{"status":"BLOCKED","eligible_independent_checkpoints":0,"rmse_x_m":None,"rmse_y_m":None}}
     if not a.self_test_only:
         r["prior_completed_inventory"]=PRIOR_INVENTORY
+        r["prior_completed_constructions"]=COMPLETED_CONSTRUCTIONS
         r["layers"]=[]
         for layer in research_layers(a.repeat_completed_layers):
             rr={"layer":layer};r["layers"].append(rr)
