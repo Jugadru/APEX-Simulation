@@ -1,0 +1,25 @@
+name: DCR 02.1.2 hosted wheelhouse research
+on:
+  push:
+    branches: [research/dcr-02-1-2-hosted-wheelhouse]
+    paths: ['.github/workflows/dcr-02-1-2-wheelhouse.yml', 'research/dcr-02-1-2/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  closure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Acquire, verify and reconstruct candidates
+        run: python -I -S research/dcr-02-1-2/hosted.py
