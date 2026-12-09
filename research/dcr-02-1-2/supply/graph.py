@@ -89,8 +89,19 @@ def compare_sources(root,allw,refs):
             candidates=[ref/n,ref/'src'/n]
             found=[p for p in candidates if p.is_file()]
             sb=[src[k] for k in (n,'src/'+n) if k in src]
-            checks.append(dict(path=n,sha256=digest(b),sdist_equal=len(sb)==1 and sb[0]==b,git_equal=len(found)==1 and found[0].read_bytes()==b))
+            raw=found[0].read_bytes() if len(found)==1 else None
+            # Preserve exact comparison. Diagnose only CRLF/LF; do not normalize the artifact.
+            git_equal=raw is not None and raw==b
+            line_endings_only=raw is not None and not git_equal and raw.replace(b'\r\n',b'\n')==b.replace(b'\r\n',b'\n')
+            checks.append(dict(path=n,sha256=digest(b),sdist_equal=len(sb)==1 and sb[0]==b,git_equal=git_equal,
+                               git_sha256=digest(raw) if raw is not None else None,
+                               wheel_crlf=b.count(b'\r\n'),git_crlf=raw.count(b'\r\n') if raw is not None else None,
+                               line_endings_only=line_endings_only))
         emit(kind='source_comparison',package=name,source_sha256=sha,checks=checks,all_equal=bool(checks) and all(x['sdist_equal'] and x['git_equal'] for x in checks),authentication='UNSIGNED_REFERENCE_NOT_AUTHENTICATED')
+        emit(kind='source_diagnosis',package=name,exact=sum(x['git_equal'] for x in checks),
+             line_endings_only=sum(x['line_endings_only'] for x in checks),
+             unresolved=[x['path'] for x in checks if not(x['git_equal'] or x['line_endings_only'])],
+             promotion='BLOCKED')
 def historical_colorama(root,allw):
     # Never execute historical build tools with known advisories. This is not a production bootstrap.
     d=root/'historical-colorama';d.mkdir();wh=d/'tools';wh.mkdir()
