@@ -58,9 +58,59 @@ def candidates(obj,expected_ids,method):
         if not paths or any(len(p)<2 for p in paths):raise ValueError("invalid paths")
         if sum(map(len,paths))>20000:raise ValueError("vertex budget")
         if any(len(v)<2 or not all(math.isfinite(float(t)) for t in v[:2]) for p in paths for v in p):raise ValueError("invalid coordinate")
-        out.append({"objectid":ident,"attributes":{k:a.get(k) for k in FIELDS},"paths_xy":[[list(v[:2]) for v in p] for p in paths],"observation_date_screened":True,"physical_ground_survey_verified":False,"historical_unchanged_verified":False,"independence_from_pnoa_control_verified":False,"actual_image_correspondence_verified":False,"usable_as_checkpoint":False})
+        out.append({"objectid":ident,"attributes":{k:a.get(k) for k in FIELDS},"paths_xy":[[list(v[:2]) for v in p] for p in paths],"observation_date_screened":True,"event_period":event_period(a.get("fechacreac")),"physical_ground_survey_verified":False,"historical_unchanged_verified":False,"independence_from_pnoa_control_verified":False,"actual_image_correspondence_verified":False,"usable_as_checkpoint":False})
     if found!=expected_ids:raise ValueError("missing geometry IDs")
     return out
+
+
+def checked_ids(obj,expected_count):
+    ids=obj["objectIds"]
+    if not isinstance(ids,list) or any(type(i) is not int for i in ids) or len(set(ids))!=len(ids) or len(ids)!=expected_count:
+        raise ValueError("incomplete or duplicate object ID inventory")
+    return sorted(ids)
+
+def attribute_rows(obj,expected_ids):
+    if obj.get("exceededTransferLimit"):raise ValueError("truncated attribute response")
+    found={}
+    for f in obj["features"]:
+        a=f["attributes"];ident=a["objectid"]
+        if type(ident) is not int or ident not in expected_ids or ident in found or not set(FIELDS).issubset(a):
+            raise ValueError("unexpected, duplicate or incomplete attribute row")
+        method=a["creacion"]
+        if method is not None and not isinstance(method,str):raise ValueError("invalid method value")
+        found[ident]={k:a[k] for k in FIELDS}
+    if set(found)!=expected_ids:raise ValueError("missing attribute IDs")
+    return found
+
+def inventory_by_ids(layer,rr,md,fetcher=fetch):
+    rec={"status":"BLOCKED","batches":[],"method_counts":{},"rows_scanned":0}
+    rr["id_inventory_fallback"]=rec
+    n=rr["total_features_intersecting_aoi"]
+    if type(n) is not int or not 0<=n<=60000:raise ValueError("attribute inventory budget")
+    rec["ids_receipt"]={}
+    ids=checked_ids(fetcher(layer,{**BBOX,"where":"1=1","returnIdsOnly":"true","f":"json"},rec["ids_receipt"]),n)
+    rec["inventory_ids"]=ids
+    selected={};counts={};deadline=time.monotonic()+240
+    size=min(400,max(1,int(md.get("maxRecordCount") or 400)))
+    for start in range(0,len(ids),size):
+        if time.monotonic()>deadline:raise ValueError("attribute scan time budget")
+        batch=ids[start:start+size];b={};rec["batches"].append(b)
+        obj=fetcher(layer,{**BBOX,"where":"1=1","objectIds":",".join(map(str,batch)),"outFields":",".join(FIELDS),"returnGeometry":"false","f":"json"},b)
+        rows=attribute_rows(obj,set(batch))
+        for ident,a in rows.items():
+            method=a["creacion"];counts[method]=counts.get(method,0)+1
+            if explicit_ground_method(method) and pre_gp(a["fechacreac"]):
+                selected.setdefault(method,[]).append(ident)
+        rec["rows_scanned"]+=len(rows)
+        rec["method_counts"]=[{"method":m,"count":c} for m,c in counts.items()]
+        rec["pre_gp_ground_ids"]={k:sorted(v) for k,v in selected.items()}
+    if rec["rows_scanned"]!=n:raise ValueError("incomplete scan")
+    rec["status"]="complete_attribute_inventory"
+    return list(counts),selected
+
+def event_period(v):
+    if not pre_gp(v):return "outside_original_date_screen_or_unknown"
+    return "before_event" if datetime.fromtimestamp(v/1000,tz=timezone.utc).date().isoformat()<"2012-06-22" else "during_event"
 
 def audit_layer(layer,rr):
     m={};rr["metadata"]=m
@@ -73,8 +123,13 @@ def audit_layer(layer,rr):
     q=fetch(layer,{**BBOX,"where":"1=1","returnCountOnly":"true","f":"json"},count)
     rr["total_features_intersecting_aoi"]=q["count"]
     d={};rr["method_inventory_receipt"]=d
-    q=fetch(layer,{**BBOX,"where":"1=1","outFields":"creacion","returnDistinctValues":"true","returnGeometry":"false","f":"json"},d)
-    methods=[f["attributes"]["creacion"] for f in q["features"]]
+    fallback_ids=None
+    try:
+        q=fetch(layer,{**BBOX,"where":"1=1","outFields":"creacion","returnDistinctValues":"true","returnGeometry":"false","f":"json"},d)
+        methods=[f["attributes"]["creacion"] for f in q["features"]]
+    except ValueError as e:
+        d.update(status="BLOCKED",detail=str(e)[:400])
+        methods,fallback_ids=inventory_by_ids(layer,rr,md)
     if len(methods)>100:raise ValueError("method count budget")
     rr["observed_method_values"]=methods
     rr["ground_method_queries"]=[]
@@ -83,7 +138,8 @@ def audit_layer(layer,rr):
         where="creacion = "+quote(method)+" AND fechacreac < DATE '"+CUTOFF+"'"
         try:
             ids_rec={};rec["ids_receipt"]=ids_rec
-            ids=fetch(layer,{**BBOX,"where":where,"returnIdsOnly":"true","f":"json"},ids_rec)["objectIds"]
+            ids=(fallback_ids.get(method,[]) if fallback_ids is not None else fetch(layer,{**BBOX,"where":where,"returnIdsOnly":"true","f":"json"},ids_rec)["objectIds"])
+            if fallback_ids is not None:ids_rec["source"]="complete_client_attribute_inventory"
             if not isinstance(ids,list) or any(not isinstance(i,int) or isinstance(i,bool) for i in ids) or len(set(ids))!=len(ids):raise ValueError("invalid ID inventory")
             rec["pre_gp_ground_method_count"]=len(ids)
             rec["ids"]=sorted(ids)[:LIMIT]
@@ -94,7 +150,7 @@ def audit_layer(layer,rr):
             for start in range(0,len(selected),50):
                 batch=selected[start:start+50]
                 b={};rec["batches"].append(b)
-                obj=fetch(layer,{**BBOX,"where":where,"objectIds":",".join(map(str,batch)),"outFields":",".join(FIELDS),"returnGeometry":"true","returnZ":"false","returnM":"false","outSR":25830,"f":"json"},b)
+                obj=fetch(layer,{**BBOX,"where":("1=1" if fallback_ids is not None else where),"objectIds":",".join(map(str,batch)),"outFields":",".join(FIELDS),"returnGeometry":"true","returnZ":"false","returnM":"false","outSR":25830,"f":"json"},b)
                 rec["candidates"].extend(candidates(obj,set(batch),method))
             rec["status"]="screened_candidates_not_checkpoints"
         except Exception as e:rec.update(status="BLOCKED",error=type(e).__name__,detail=str(e)[:400])
@@ -110,7 +166,19 @@ def tests():
         try:candidates({**q,**change},{1},"GNSS")
         except ValueError:pass
         else:raise AssertionError("invalid geometry receipt accepted")
-    return ["vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
+    assert event_period(0)=="before_event" and event_period(1340323200000)=="during_event" and event_period(None)=="outside_original_date_screen_or_unknown"
+    rows={"features":[{"attributes":{"objectid":1,"elemento":"wall","creacion":"GNSS","fechacreac":0,"escala":500}}]}
+    assert attribute_rows(rows,{1})[1]["creacion"]=="GNSS"
+    for fn in (lambda:checked_ids({"objectIds":[1,1]},2),lambda:checked_ids({"objectIds":[1]},2),lambda:attribute_rows(rows,{1,2}),lambda:attribute_rows({"features":rows["features"]*2},{1}),lambda:attribute_rows({**rows,"exceededTransferLimit":True},{1})):
+        try:fn()
+        except ValueError:pass
+        else:raise AssertionError("incomplete or duplicate inventory accepted")
+    def fake(layer,params,receipt):
+        return {"objectIds":[1]} if params.get("returnIdsOnly") else rows
+    rr={"total_features_intersecting_aoi":1}
+    assert inventory_by_ids(115,rr,{"maxRecordCount":1},fake)==(["GNSS"],{"GNSS":[1]})
+    assert rr["id_inventory_fallback"]["status"]=="complete_attribute_inventory"
+    return ["vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");a=p.parse_args()
