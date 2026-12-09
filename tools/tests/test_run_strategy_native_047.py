@@ -12,6 +12,8 @@ from types import SimpleNamespace
 from analyze_renderdoc_047 import summarize_actions, execute as execute_renderdoc
 from run_renderer_nvidia_047 import parse_query, summarize, PHASES, validate_markers, execute as execute_nvidia
 
+from run_linux_perf_047 import parse_stat, perf_argv, EVENTS, execute as execute_perf
+
 class NativeRunner(unittest.TestCase):
     def test_alternating_order(self):
         self.assertEqual(plan("control","compact",3,False),
@@ -163,6 +165,30 @@ class NativeRunner(unittest.TestCase):
         with patch("run_strategy_native_047.sys.platform","linux"), patch("run_strategy_native_047.subprocess.run") as launch:
             with self.assertRaisesRegex(InvalidReport,"explicit idle"):
                 execute(SimpleNamespace(approve_idle_hardware=False))
+            launch.assert_not_called()
+
+    def test_linux_perf_stat_contract(self):
+        raw="\n".join(f"{value};{unit};{event};100000000;100.00;;" for event,value,unit in
+                      zip(EVENTS,[100.5,2,0,10,200000,300000,1000,20],["msec"]+[""]*7))
+        report=parse_stat(raw)
+        self.assertEqual(report["ipc"],1.5)
+        self.assertEqual(report["branch_miss_fraction"],.02)
+        self.assertEqual(report["counters"]["cpu-migrations"]["count"],0)
+        self.assertEqual(parse_stat("# comment\n"+raw+"\n;;;;;1.5;IPC"),report)
+        for broken in (raw.replace("200000","<not counted>"),raw.replace("300000","<not supported>"),
+                       raw.replace("100.00","94.99",1),raw.replace("100000000","0",1),
+                       raw.replace("300000","nan"),raw.replace("100.5;msec","100.5;seconds"),
+                       raw.replace("20;;branch-misses","2000;;branch-misses"),
+                       raw+"\n"+raw.splitlines()[0],"\n".join(raw.splitlines()[:-1])):
+            with self.assertRaises(InvalidReport):
+                parse_stat(broken)
+        argv=perf_argv(Path("/tmp/result.csv"),["godot","--headless"])
+        self.assertEqual(argv[-3:],["--","godot","--headless"])
+        self.assertNotIn("-a",argv)
+        self.assertIn("{cycles:u,instructions:u,branches:u,branch-misses:u}",argv[-4])
+        with patch("run_linux_perf_047.subprocess.Popen") as launch:
+            with self.assertRaisesRegex(InvalidReport,"explicit Linux idle"):
+                execute_perf(SimpleNamespace(approve_idle_hardware=False))
             launch.assert_not_called()
 
 if __name__=="__main__":
