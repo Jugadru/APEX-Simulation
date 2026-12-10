@@ -6,21 +6,22 @@ TARGETS=('libfribidi.so.0','libc.so.6','libdl.so.2','libgcc_s.so.1','libm.so.6',
 def sha(p):return hashlib.file_digest(p.open('rb'),'sha256').hexdigest()
 def emit(**x):print(json.dumps(x,sort_keys=True),flush=True)
 def cmd(args,cwd=None):
-    return subprocess.run([str(a) for a in args],cwd=cwd,check=True,capture_output=True,text=True,timeout=240).stdout
-def archive(root,key,label,snapshot=None):
+    p=subprocess.run([str(a) for a in args],cwd=cwd,capture_output=True,text=True,timeout=240)
+    if p.returncode:raise RuntimeError('exit '+str(p.returncode)+': '+(p.stdout+'\n'+p.stderr)[-4000:])
+    return p.stdout
+def archive(root,key,label,snapshot=None,suites=('noble','noble-updates','noble-security')):
     # Run APT as the ordinary user with isolated lists/cache/status.
     d=root/label;d.mkdir();lists=d/'lists';lists.mkdir();(lists/'partial').mkdir()
     cache=d/'cache';cache.mkdir();(cache/'archives').mkdir();(cache/'archives'/'partial').mkdir()
     status=d/'status';status.touch()
     src=d/'ubuntu.list'
-    src.write_text(''.join(f'deb [arch=amd64 signed-by={key}] https://archive.ubuntu.com/ubuntu {suite} main universe\n' for suite in ('noble','noble-updates','noble-security')))
+    if snapshot and not re.fullmatch(r'\d{8}T\d{6}Z',snapshot):raise ValueError('snapshot format')
+    uri='https://snapshot.ubuntu.com/ubuntu/'+snapshot+'/' if snapshot else 'https://archive.ubuntu.com/ubuntu/'
+    src.write_text(''.join(f'deb [arch=amd64 signed-by={key}] {uri} {suite} main universe\n' for suite in suites))
     opts=['-o',f'Dir::Etc::sourcelist={src}','-o','Dir::Etc::sourceparts=-','-o',f'Dir::State::lists={lists}','-o',f'Dir::State::status={status}','-o',f'Dir::Cache={cache}','-o','Dir::Cache::pkgcache=','-o','Dir::Cache::srcpkgcache=','-o','Acquire::Languages=none','-o','Acquire::AllowInsecureRepositories=false','-o','Acquire::AllowDowngradeToInsecureRepositories=false','-o','Acquire::Check-Valid-Until=true','-o','APT::Get::AllowUnauthenticated=false','-o','APT::Update::Error-Mode=any']
-    if snapshot:
-        if not re.fullmatch(r'\d{8}T\d{6}Z',snapshot):raise ValueError('snapshot format')
-        opts+=['--snapshot',snapshot]
     cmd(['apt-get',*opts,'update'])
     releases=[dict(name=p.name,sha256=sha(p)) for p in sorted(lists.glob('*InRelease'))]
-    if len(releases)!=3:raise ValueError('missing signed pocket metadata')
+    if len(releases)!=len(suites):raise ValueError('missing signed pocket metadata')
     emit(kind='ubuntu_archive',label=label,snapshot=snapshot,keyring_sha256=sha(key),inrelease=releases,trust='runner Ubuntu keyring; APT signature validation; independent keyring origin not proven')
     return opts
 def package_record(opts,owner,version):
@@ -48,6 +49,29 @@ def snapshot_hints():
             if dt<=datetime.datetime.now():labels.insert(0,m[1]+'T120000Z')
         except ValueError:pass
     return list(dict.fromkeys(labels))
+def acquire_deb(root,opts,owner,version):
+    rec=package_record(opts,owner,version)
+    if rec is None:raise ValueError('exact package absent from signed index: '+owner+'='+version)
+    digest,size=rec
+    d=root/owner.replace(':','-');d.mkdir()
+    cmd(['apt-get',*opts,'download',owner+'='+version],d)
+    packages=list(d.glob('*.deb'))
+    if len(packages)!=1:raise ValueError('deb count')
+    deb=packages[0]
+    if deb.stat().st_size!=int(size) or sha(deb)!=digest:raise ValueError('deb digest')
+    dest=d/'data';dest.mkdir();cmd(['dpkg-deb','-x',deb,dest])
+    return dest,digest
+def gcc_license(root,opts,version,cache):
+    if version not in cache:
+        dest,digest=acquire_deb(root,opts,'gcc-14-base:amd64',version)
+        p=dest/'usr/share/doc/gcc-14-base/copyright'
+        if not p.is_file() or p.is_symlink() or p.stat().st_size>2*1024**2:raise ValueError('base copyright absent')
+        raw=p.read_bytes()
+        cache[version]={'sha256':hashlib.sha256(raw).hexdigest(),'package':'gcc-14-base:amd64','version':version,'deb_sha256':digest,
+          'declared':sorted({l.strip() for l in raw.decode(errors='replace').splitlines() if l.startswith('License:')}),
+          'runtime_exception_mentioned':b'GCC RUNTIME LIBRARY EXCEPTION' in raw.upper(),
+          'scope':'package-level copyright; per-object license conclusion pending'}
+    return cache[version]
 def main(root):
     root=Path(root);key=Path('/usr/share/keyrings/ubuntu-archive-keyring.gpg')
     if not key.is_file():raise ValueError('Ubuntu archive keyring absent')
@@ -57,7 +81,7 @@ def main(root):
     for line in cmd(['/sbin/ldconfig','-p']).splitlines():
         m=re.match(r'\s*(\S+)\s+\(.*x86-64.*\)\s+=>\s+(\S+)',line)
         if m and m[1] in TARGETS:links.setdefault(m[1],Path(m[2]))
-    results={};cache={}
+    results={};cache={};license_cache={}
     for name in TARGETS:
         owner=None
         try:
@@ -110,6 +134,9 @@ def main(root):
             lic=None
             if license_path.is_file() and not license_path.is_symlink() and license_path.stat().st_size<=2*1024**2:
                 raw=license_path.read_bytes();lic=dict(sha256=hashlib.sha256(raw).hexdigest(),declared=sorted({l.strip() for l in raw.decode(errors='replace').splitlines() if l.startswith('License:')}))
+            if lic is None and owner in ('libgcc-s1:amd64','libstdc++6:amd64'):
+                try:lic=gcc_license(root,indexes[label],version,license_cache)
+                except Exception as e:emit(kind='gcc_license_blocked',owner=owner,version=version,error=str(e)[:2000])
             results[name]='MATCH';emit(kind='host_library',library=name,path=str(real),owner=owner,version=version,sha256=local_hash,deb_sha256=digest,archive_index=label,license_receipt=lic,status='MATCH',promotion='BLOCKED')
         except Exception as e:
             if owner is not None and owner not in cache:failed_packages.setdefault(owner,str(e)[:1000])

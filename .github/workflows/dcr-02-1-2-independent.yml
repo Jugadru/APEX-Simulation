@@ -1,0 +1,41 @@
+name: DCR 02.1.2 independent verifier and patched historical generator
+on:
+  push:
+    branches: [research/dcr-02-1-2-hosted-wheelhouse]
+    paths: ['.github/workflows/dcr-02-1-2-independent.yml','research/dcr-02-1-2/independent_verify.py','research/dcr-02-1-2/supply/patched_generator.py']
+permissions:
+  contents: read
+jobs:
+  independent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13.18'
+      - name: Authenticate independent engine before executing it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/apex-cosign"
+          gh release download v3.1.6 --repo sigstore/cosign --pattern cosign-linux-amd64 --dir "$RUNNER_TEMP/apex-cosign"
+          cd "$RUNNER_TEMP/apex-cosign"
+          echo "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6  cosign-linux-amd64" | sha256sum -c -
+          gh attestation verify cosign-linux-amd64 --repo sigstore/cosign --signer-repo sigstore/cosign --format json
+          chmod 700 cosign-linux-amd64
+      - run: python research/dcr-02-1-2/independent_verify.py "$RUNNER_TEMP/apex-cosign/cosign-linux-amd64"
+  patched-generator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13.18'
+      - run: PYTHONPATH=research/dcr-02-1-2 python research/dcr-02-1-2/supply/patched_generator.py
