@@ -164,6 +164,84 @@ def overlap_audit(first,second):
             sums+=np.abs(v).sum(axis=1);squares+=(v*v).sum(axis=1);maximum=np.maximum(maximum,np.abs(v).max(axis=1))
         return {"bounds_epsg25830":list(bounds),"width_px":int(wa.width),"height_px":int(wa.height),"valid_pairs":count,"equal_rgb_pixels":equal,"mae_rgb":(sums/count).tolist() if count else None,"rmse_rgb":np.sqrt(squares/count).tolist() if count else None,"max_abs_rgb":maximum.tolist(),"not_positional_accuracy":True}
 
+
+# Provisional positions from exact checkpoint 3f35e89, vector artifact 16381811249.
+# No survey datum/epoch or physical marker has yet been authenticated.
+PORT_WINDOW_SOURCE={"commit":"3f35e89aa1dc2760ee46eda1081125884e48c736",
+    "artifact":16381811249,"artifact_sha256":"1901461370eb2313807b150b0650d07539e40baf179b343c1204f95fd2e2a548"}
+PORT_WINDOW_POINTS={
+    "E7":(732134.2880308353,4369716.886043458),
+    "E8":(732012.5992270848,4370135.977709006),
+    "E9":(731689.9524482077,4370259.788700429),
+    "E12":(731309.5462495072,4370270.371661424),
+    "E11":(730974.0100464501,4370777.8796694),
+    "E10-E4":(730674.3837793454,4371347.173445106),
+    "E1":(730535.2955630973,4371580.6878363555),
+    "E2":(730238.0696749153,4372179.268385144)}
+
+def station_window(ds, xy, radius=16):
+    t=ds.transform
+    if ds.crs is None or ds.crs.to_epsg()!=25830 or (t.a,t.b,t.d,t.e)!=(.5,0,0,-.5) or ds.count!=3 or tuple(ds.dtypes)!=('uint8',)*3:
+        raise ValueError('unexpected station raster grid or format')
+    if type(radius) is not int or not 1<=radius<=64 or len(xy)!=2 or not all(math.isfinite(v) for v in xy):
+        raise ValueError('invalid station window')
+    c,r=(~t)*tuple(xy)
+    col,row=math.floor(c),math.floor(r)
+    if not (0<=col<ds.width and 0<=row<ds.height):return None
+    x0,y0=max(0,col-radius),max(0,row-radius)
+    x1,y1=min(ds.width,col+radius+1),min(ds.height,row+radius+1)
+    w=Window(x0,y0,x1-x0,y1-y0)
+    rgb=ds.read(window=w);valid=np.all(ds.read_masks(window=w)>0,axis=0)
+    if rgb.shape!=(3,y1-y0,x1-x0) or valid.shape!=(y1-y0,x1-x0):raise ValueError('unexpected window shape')
+    return {'pixel_xy_corner_frame':[c,r],'center_cell_col_row':[col,row],
+        'window_col_row_width_height':[x0,y0,x1-x0,y1-y0],
+        'full_window':(x1-x0,y1-y0)==(2*radius+1,2*radius+1),
+        'pixel_count':int(valid.size),'valid_pixel_count':int(np.count_nonzero(valid)),
+        'central_cell_valid':bool(valid[row-y0,col-x0]),
+        'rgb_band_major_sha256':hashlib.sha256(rgb.tobytes(order='C')).hexdigest(),
+        'mask_sha256':hashlib.sha256(valid.astype(np.uint8).tobytes(order='C')).hexdigest(),
+        'physical_marker_identified':False,'usable_as_checkpoint':False}
+
+def port_window_audit(retained):
+    if set(retained)!=set(PINNED):raise ValueError('both validated original sheets required')
+    result={"source":PORT_WINDOW_SOURCE,"source_crs_authenticated":False,
+        "survey_epoch_verified":False,"physical_marker_identified":False,
+        "eligible_independent_checkpoints":0,"absolute_rmse":None,
+        "diagnostic_only":True,"station_windows":{}}
+    for sheet,path in retained.items():
+        with rasterio.open(path) as ds:
+            for ident,xy in PORT_WINDOW_POINTS.items():
+                w=station_window(ds,xy)
+                if w is not None:
+                    result["station_windows"].setdefault(ident,[]).append({"sheet":sheet,"source_sha256":PINNED[sheet],**w})
+    result["stations_with_windows"]=len(result["station_windows"])
+    result["full_valid_station_windows"]=sum(any(w["full_window"] and w["central_cell_valid"] and w["pixel_count"]==w["valid_pixel_count"] for w in windows) for windows in result["station_windows"].values())
+    return result
+
+def station_window_tests():
+    from rasterio.transform import from_origin
+    checks=[]
+    with tempfile.TemporaryDirectory() as d:
+        p=Path(d)/'window.tif'
+        a=np.full((3,40,40),17,dtype=np.uint8);a[:,20,20]=0
+        with rasterio.open(p,'w',driver='GTiff',width=40,height=40,count=3,dtype='uint8',crs='EPSG:25830',transform=from_origin(100,200,.5,.5),nodata=0) as ds:ds.write(a)
+        with rasterio.open(p) as ds:
+            q=station_window(ds,(110.25,189.75));assert q['center_cell_col_row']==[20,20] and q['pixel_count']==1089 and q['valid_pixel_count']==1088 and not q['central_cell_valid'] and not q['usable_as_checkpoint'];checks.append('native_mask_and_pixel_convention')
+            assert q==station_window(ds,(110.25,189.75));checks.append('deterministic_window_hashes')
+            edge=station_window(ds,(100.25,199.75));assert not edge['full_window'] and edge['pixel_count']==289;checks.append('clipped_window_not_full')
+            assert station_window(ds,(99.99,199.75)) is None and station_window(ds,(120,199.75)) is None;checks.append('outside_not_sampled')
+            for xy,rad in [((float('nan'),1),16),((110,190),0),((110,190),65)]:
+                try:station_window(ds,xy,rad)
+                except ValueError:pass
+                else:raise AssertionError('invalid request accepted')
+            checks.append('invalid_request_rejected')
+        with rasterio.open(p,'r+') as ds:ds.crs='EPSG:4326'
+        with rasterio.open(p) as ds:
+            try:station_window(ds,(110,190))
+            except ValueError:checks.append('wrong_crs_rejected')
+            else:raise AssertionError('wrong CRS accepted')
+    return checks
+
 def metadata_audit(report):
     import xml.etree.ElementTree as ET
     for label,u in [("ckan",CKAN),("icv_csw",CSW+"?"+urlencode({"service":"CSW","version":"2.0.2","request":"GetRecordById","id":"spaicv0202_2012CVAL0050","elementSetName":"full","outputSchema":"http://www.isotc211.org/2005/gmd"}))]:
@@ -274,7 +352,7 @@ def main():
     from research_valencia_reference_039a54 import self_tests as reference_tests, pinned_transfer, geodetic_inventory
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");a=p.parse_args()
     a.output.parent.mkdir(parents=True,exist_ok=True)
-    report={"checkpoint":"39A.5.4.direct","self_tests":self_tests()+remaining_tests()+reference_tests(),"requests":{},"sheets":[],"files":[],"cnig_files":[],
+    report={"checkpoint":"39A.5.4.direct","self_tests":self_tests()+remaining_tests()+reference_tests()+station_window_tests(),"requests":{},"sheets":[],"files":[],"cnig_files":[],
             "original_raster_acquired":False,"aoi_coverage_verified":False,"capture_date_verified":False,"positional_accuracy_verified":False,"redistribution_authorized":False,"sporting_ready":False,"motion_authorized":False,"acquisition_status":"BLOCKED"}
     def save():
         a.output.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf8")
@@ -324,6 +402,8 @@ def main():
         if len(retained)==2:
             try: report["overlap_audit"]=overlap_audit(retained["0722_3-1"],retained["0722_3-2"])
             except Exception as exc: report["overlap_audit"]={"status":"BLOCKED","error":type(exc).__name__,"detail":str(exc)[:250]}
+        try: report["port_station_window_audit"]=port_window_audit(retained)
+        except Exception as exc: report["port_station_window_audit"]={"status":"BLOCKED","error":type(exc).__name__,"detail":str(exc)[:250],"eligible_independent_checkpoints":0,"absolute_rmse":None}
         for f in retained.values(): f.unlink(missing_ok=True)
         good=[x for x in report["files"] if x.get("status")=="original_candidate_received_validated"]
         report["original_raster_acquired"]=bool(good)
