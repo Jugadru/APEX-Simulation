@@ -180,6 +180,55 @@ def audit_port_word_boxes(raw_xml,stations=PORT_STATIONS):
         "xml_sha256":hashlib.sha256(raw_xml).hexdigest(),
         "diagnostic_only":True,"visual_page_review_verified":False,"usable_as_checkpoint":False}
 
+def fixed_port_table(word_report, station_ids):
+    """Pinned page and observed column order; machine evidence, never admission."""
+    ids=set(station_ids)
+    result={'page':52,'field_order':['x','y','z','id'],'associated_rows':0,
+            'machine_association_verified':False,'visual_page_review_verified':False,
+            'usable_as_checkpoint':False}
+    if len(ids)!=18 or set(word_report.get('station_token_diagnostics',{}))!=ids:
+        return {**result,'reason':'station identity coverage'}
+    rows={}; used=set(); spans=[]; columns=[[] for _ in range(4)]
+    for ident,entries in word_report['station_token_diagnostics'].items():
+        matches=[e for e in entries if e.get('page')==52]
+        if len(matches)!=1 or matches[0].get('counts')!=[1,1,1,1]:
+            return {**result,'reason':'missing or ambiguous tokens'}
+        boxes=matches[0].get('unique_token_boxes_unordered')
+        if not isinstance(boxes,list) or len(boxes)!=4:
+            return {**result,'reason':'missing rectangles'}
+        if any(not isinstance(b,list) or len(b)!=4 or not all(type(v) in (int,float) and math.isfinite(v) for v in b) or b[0]>=b[2] or b[1]>=b[3] for b in boxes):
+            return {**result,'reason':'invalid rectangle'}
+        ordered=[boxes[k] for k in (1,2,3,0)]
+        if min(b[3] for b in ordered)<=max(b[1] for b in ordered) or any(a[2]>b[0] for a,b in zip(ordered,ordered[1:])):
+            return {**result,'reason':'fixed order or row alignment mismatch'}
+        for k,b in enumerate(ordered):
+            key=tuple(b)
+            if key in used:return {**result,'reason':'reused token rectangle'}
+            used.add(key);columns[k].append((b[0],b[2]))
+        spans.append((min(b[1] for b in ordered),max(b[3] for b in ordered)))
+        rows[ident]=ordered
+    spans.sort()
+    if any(a[1]>b[0] for a,b in zip(spans,spans[1:])):
+        return {**result,'reason':'overlapping station rows'}
+    if any(min(b for a,b in c)<=max(a for a,b in c) for c in columns):
+        return {**result,'reason':'inconsistent column bands'}
+    return {**result,'associated_rows':len(rows),'unique_token_rectangles':len(used),
+            'machine_association_verified':True,'rectangles_by_station':rows}
+
+
+def port_context_candidates(pages):
+    """Record narrow factual keyword/date candidates, not full source text."""
+    out=[]
+    for page_number in (1,2,3,40,41,42,43,50,51,52):
+        if page_number>len(pages):continue
+        page=pages[page_number-1];low=page.casefold()
+        tags=[k for k in ('hayford','potsdam','ed50','etrs89','utm','huso','leica','tc-605','estaciones','cero del puerto','levantamiento','fecha','campaña','topograf') if k in low]
+        dates=sorted(set(re.findall(r'\b(?:19\d{2}|20\d{2})\b',page)))
+        out.append({'page':page_number,'tags':tags,'year_tokens':dates[:80],
+                    'text_sha256':hashlib.sha256(page.encode('utf8')).hexdigest()})
+    return {'pages':out,'survey_epoch_verified':False,'source_crs_verified':False,'diagnostic_only':True}
+
+
 def extract_port_pdf(raw):
     import subprocess, shutil
     from tempfile import TemporaryDirectory
@@ -195,12 +244,14 @@ def extract_port_pdf(raw):
         pages=out.read_text(encoding="utf8").split("\f")
         if pages and not pages[-1].strip():pages.pop()
         report=audit_port_pages(pages)
+        report["source_context_diagnostics"]=port_context_candidates(pages)
         report["extractor_version"]=version.stderr.decode("utf8",errors="replace").splitlines()[0][:160]
         try:
             xml=Path(temp)/"source.xhtml"
             subprocess.run([exe,"-bbox-layout","-enc","UTF-8",str(p),str(xml)],capture_output=True,timeout=120,check=True)
             if not xml.is_file() or xml.stat().st_size>64*1024*1024:raise ValueError("word box XML budget")
             report["word_box_diagnostics"]=audit_port_word_boxes(xml.read_bytes())
+            report["fixed_page52_association"]=fixed_port_table(report["word_box_diagnostics"],[p[0] for p in PORT_STATIONS])
         except Exception as e:
             report["word_box_diagnostics"]={"status":"BLOCKED","detail":str(e)[:400],"usable_as_checkpoint":False}
         return report
@@ -547,7 +598,28 @@ def tests():
     assert not table_orientation(cross)
     col=layout_fixture();col["1"][3]=[400,20,460,30]
     assert not table_orientation(col) and not table_orientation({"0":layout_fixture()["0"]})
-    return ["port_shared_table_orientation","port_shared_layout_rejects_mixed_rows","port_word_box_exact_value_alignment","port_word_box_ambiguity_rejection","port_pdf_exact_row_layout","port_pdf_duplicate_and_mismatch_guard","vector_hydrography_receipt_preserved","port_station_no_admission","port_grid_catalog_checksum","vector_exact_empty_id_contract","vector_independent_empty_confirmation","vector_construction_receipt_totals","vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
+    import copy
+    station_ids=[p[0] for p in PORT_STATIONS]
+    fixed_fixture={"station_token_diagnostics":{}}
+    for i,ident in enumerate(station_ids):
+        y=20*i
+        fixed_fixture["station_token_diagnostics"][ident]=[{"page":52,"counts":[1,1,1,1],
+            "unique_token_boxes_unordered":[[300,y,350,y+10],[0,y,50,y+10],[100,y,150,y+10],[200,y,250,y+10]]}]
+    fixed=fixed_port_table(fixed_fixture,station_ids)
+    assert fixed["machine_association_verified"] and fixed["associated_rows"]==18 and fixed["unique_token_rectangles"]==72 and not fixed["usable_as_checkpoint"]
+    for mutation in ("wrong_page","duplicate","missing","order","cross_row","nonfinite"):
+        bad=copy.deepcopy(fixed_fixture)
+        table=bad["station_token_diagnostics"];entry=table[station_ids[0]][0]
+        if mutation=="wrong_page":entry["page"]=51
+        elif mutation=="duplicate":table[station_ids[0]].append(copy.deepcopy(entry))
+        elif mutation=="missing":table.pop(station_ids[0])
+        elif mutation=="order":entry["unique_token_boxes_unordered"][1],entry["unique_token_boxes_unordered"][2]=entry["unique_token_boxes_unordered"][2],entry["unique_token_boxes_unordered"][1]
+        elif mutation=="cross_row":entry["unique_token_boxes_unordered"][1]=table[station_ids[1]][0]["unique_token_boxes_unordered"][1]
+        else:entry["unique_token_boxes_unordered"][1][0]=float("nan")
+        assert not fixed_port_table(bad,station_ids)["machine_association_verified"]
+    ctx=port_context_candidates(["Hayford 2006 Leica"]*65)
+    assert "2006" in ctx["pages"][0]["year_tokens"] and not ctx["survey_epoch_verified"] and not ctx["source_crs_verified"]
+    return ["port_page52_fixed_association","port_page52_reject_invalid_associations","port_context_candidates_not_certification","port_shared_table_orientation","port_shared_layout_rejects_mixed_rows","port_word_box_exact_value_alignment","port_word_box_ambiguity_rejection","port_pdf_exact_row_layout","port_pdf_duplicate_and_mismatch_guard","vector_hydrography_receipt_preserved","port_station_no_admission","port_grid_catalog_checksum","vector_exact_empty_id_contract","vector_independent_empty_confirmation","vector_construction_receipt_totals","vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");p.add_argument("--repeat-completed-layers",action="store_true");a=p.parse_args()
