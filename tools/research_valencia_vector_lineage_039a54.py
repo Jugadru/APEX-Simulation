@@ -229,6 +229,41 @@ def port_context_candidates(pages):
     return {'pages':out,'survey_epoch_verified':False,'source_crs_verified':False,'diagnostic_only':True}
 
 
+
+# Indexed factual observations from the same public EIB annex, pages 53-54.
+# These are separately numbered survey observations, not the page 52 bases.
+# E4 -> E10-E4 is a possible code association only, not an identity assertion.
+FIELD_ROWS=((1003,'E2','E2',730349.596,4372391.063,1.77),
+            (3001,'E2','E2',730349.917,4372390.405,1.75),
+            (2003,'E1','E1',730647.459,4371791.240,2.96),
+            (1040,'E4','E10-E4',730785.887,4371558.966,4.26))
+
+def field_point_audit(stations, rows=FIELD_ROWS):
+    if len({r[0] for r in rows})!=len(rows):raise ValueError('duplicate field point number')
+    result=[]
+    for num,code,base,x,y,z in rows:
+        if base not in stations or not all(math.isfinite(v) for v in (x,y,z,*stations[base])):raise ValueError('invalid source coordinate')
+        sx,sy,sz=stations[base]
+        result.append({'point_number':num,'field_code':code,'station_candidate':base,'field_xyz':[x,y,z],
+                       'station_xyz':[sx,sy,sz],'planar_offset_m':math.hypot(x-sx,y-sy),'vertical_offset_m':z-sz,
+                       'same_physical_point_verified':False,'independent_checkpoint':False})
+    return {'rows':result,'eligible_independent_checkpoints':0,'absolute_rmse':None,'indexed_source_only':True}
+
+def field_row_receipts(pages):
+    # Additional exact layout checks are separate from indexed numeric comparisons.
+    out=[]
+    for num,code,base,x,y,z in FIELD_ROWS:
+        found=[]
+        for page in (53,54):
+            if page>len(pages):continue
+            for line in pages[page-1].splitlines():
+                tokens=line.split()
+                if len(tokens)==5 and tokens[0]==str(num) and tokens[4].upper()==code and all(token in diagnostic_number_forms(value) for token,value in zip(tokens[1:4],(x,y,z))):
+                    found.append(page)
+        out.append({'point_number':num,'matching_pages':found,'unique_exact_row':len(found)==1})
+    return {'rows':out,'unique_exact_rows':sum(r['unique_exact_row'] for r in out),
+            'visual_review_verified':False,'usable_as_checkpoint':False}
+
 def extract_port_pdf(raw):
     import subprocess, shutil
     from tempfile import TemporaryDirectory
@@ -245,6 +280,9 @@ def extract_port_pdf(raw):
         if pages and not pages[-1].strip():pages.pop()
         report=audit_port_pages(pages)
         report["source_context_diagnostics"]=port_context_candidates(pages)
+        report["field_point_code_ambiguity"]=field_point_audit({p[0]:p[1:] for p in PORT_STATIONS})
+        report["field_point_exact_row_receipts"]=field_row_receipts(pages)
+        report["indexed_context_review"]={"source":PORT_PDF,"section":"5.2 and 6","tide_graph_2001_is_sample_index":True,"maritime_campaign_2003_not_land_survey_epoch":True,"horizontal_description":"UTM zone 30, Hayford ellipsoid, Potsdam datum","station_survey_epoch_verified":False,"source_crs_authenticated":False,"visual_review_verified":False}
         report["extractor_version"]=version.stderr.decode("utf8",errors="replace").splitlines()[0][:160]
         try:
             xml=Path(temp)/"source.xhtml"
@@ -619,7 +657,21 @@ def tests():
         assert not fixed_port_table(bad,station_ids)["machine_association_verified"]
     ctx=port_context_candidates(["Hayford 2006 Leica"]*65)
     assert "2006" in ctx["pages"][0]["year_tokens"] and not ctx["survey_epoch_verified"] and not ctx["source_crs_verified"]
-    return ["port_page52_fixed_association","port_page52_reject_invalid_associations","port_context_candidates_not_certification","port_shared_table_orientation","port_shared_layout_rejects_mixed_rows","port_word_box_exact_value_alignment","port_word_box_ambiguity_rejection","port_pdf_exact_row_layout","port_pdf_duplicate_and_mismatch_guard","vector_hydrography_receipt_preserved","port_station_no_admission","port_grid_catalog_checksum","vector_exact_empty_id_contract","vector_independent_empty_confirmation","vector_construction_receipt_totals","vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
+    field_stations={p[0]:p[1:] for p in PORT_STATIONS}
+    fa=field_point_audit(field_stations)
+    assert len(fa["rows"])==4 and all(2.9<r["planar_offset_m"]<3.4 for r in fa["rows"]) and fa["eligible_independent_checkpoints"]==0
+    same=field_point_audit(field_stations,[(1,"E2","E2",*field_stations["E2"])])
+    assert same["rows"][0]["planar_offset_m"]==0 and not same["rows"][0]["same_physical_point_verified"]
+    for invalid_stations,invalid_rows in ((field_stations,(FIELD_ROWS[0],FIELD_ROWS[0])),({},FIELD_ROWS),({**field_stations,"E2":(float("nan"),1,2)},FIELD_ROWS)):
+        try:field_point_audit(invalid_stations,invalid_rows)
+        except ValueError:pass
+        else:raise AssertionError("invalid field observation accepted")
+    field_lines=[" ".join([str(n),*(str(v) for v in (x,y,z)),c]) for n,c,b,x,y,z in FIELD_ROWS]
+    field_pages=[""]*52+["\n".join(field_lines[:2]),"\n".join(field_lines[2:])]
+    assert field_row_receipts(field_pages)["unique_exact_rows"]==4
+    field_pages[52]+="\n"+field_lines[0]
+    assert field_row_receipts(field_pages)["unique_exact_rows"]==3
+    return ["port_field_code_not_identity","port_field_exact_row_receipt","port_page52_fixed_association","port_page52_reject_invalid_associations","port_context_candidates_not_certification","port_shared_table_orientation","port_shared_layout_rejects_mixed_rows","port_word_box_exact_value_alignment","port_word_box_ambiguity_rejection","port_pdf_exact_row_layout","port_pdf_duplicate_and_mismatch_guard","vector_hydrography_receipt_preserved","port_station_no_admission","port_grid_catalog_checksum","vector_exact_empty_id_contract","vector_independent_empty_confirmation","vector_construction_receipt_totals","vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");p.add_argument("--repeat-completed-layers",action="store_true");a=p.parse_args()
