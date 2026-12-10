@@ -17,8 +17,9 @@ def archive(root,key,label,snapshot=None,suites=('noble','noble-updates','noble-
     src=d/'ubuntu.list'
     if snapshot and not re.fullmatch(r'\d{8}T\d{6}Z',snapshot):raise ValueError('snapshot format')
     uri='https://snapshot.ubuntu.com/ubuntu/'+snapshot+'/' if snapshot else 'https://archive.ubuntu.com/ubuntu/'
-    src.write_text(''.join(f'deb [arch=amd64 signed-by={key}] {uri} {suite} main universe\n' for suite in suites))
-    opts=['-o',f'Dir::Etc::sourcelist={src}','-o','Dir::Etc::sourceparts=-','-o',f'Dir::State::lists={lists}','-o',f'Dir::State::status={status}','-o',f'Dir::Cache={cache}','-o','Dir::Cache::pkgcache=','-o','Dir::Cache::srcpkgcache=','-o','Acquire::Languages=none','-o','Acquire::AllowInsecureRepositories=false','-o','Acquire::AllowDowngradeToInsecureRepositories=false','-o','Acquire::Check-Valid-Until=true','-o','APT::Get::AllowUnauthenticated=false','-o','APT::Update::Error-Mode=any']
+    components='main' if snapshot else 'main universe'
+    src.write_text(''.join(f'deb [arch=amd64 signed-by={key}] {uri} {suite} {components}\n' for suite in suites))
+    opts=['-o',f'Dir::Etc::sourcelist={src}','-o','Dir::Etc::sourceparts=-','-o',f'Dir::State::lists={lists}','-o',f'Dir::State::status={status}','-o',f'Dir::Cache={cache}','-o','Dir::Cache::pkgcache=','-o','Dir::Cache::srcpkgcache=','-o','Acquire::Languages=none','Acquire::Retries=1','Acquire::IndexTargets::deb::CNF::DefaultEnabled=false','-o','Acquire::AllowInsecureRepositories=false','-o','Acquire::AllowDowngradeToInsecureRepositories=false','-o','Acquire::Check-Valid-Until=true','-o','APT::Get::AllowUnauthenticated=false','-o','APT::Update::Error-Mode=any']
     cmd(['apt-get',*opts,'update'])
     releases=[dict(name=p.name,sha256=sha(p)) for p in sorted(lists.glob('*InRelease'))]
     if len(releases)!=len(suites):raise ValueError('missing signed pocket metadata')
@@ -40,7 +41,7 @@ def package_record(opts,owner,version):
 def snapshot_hints():
     # Runner image label encodes its build day, not proof of package version.
     # Fixed previous CI date plus runner image date if present; never disable expiry checks.
-    labels=['20261129T120000Z','20261111T120000Z']
+    labels=['20261113T120000Z','20261116T120000Z','20261129T120000Z','20261111T120000Z']
     image=os.environ.get('ImageVersion','')
     m=re.search(r'(20\d{6})',image)
     if m:
@@ -107,9 +108,9 @@ def main(root):
                     for label in ['current',*snapshot_hints()]:
                         if label in index_errors:continue
                         if label not in indexes:
-                            try:indexes[label]=archive(root,key,'snapshot-'+label,label)
+                            try:indexes[label]=archive(root,key,'snapshot-'+label,label,suites=('noble-security',))
                             except Exception as e:
-                                index_errors[label]=str(e)[:1000];emit(kind='snapshot_blocked',snapshot=label,error=index_errors[label]);continue
+                                index_errors[label]=str(e)[-4000:];emit(kind='snapshot_blocked',snapshot=label,error=index_errors[label]);continue
                         record=package_record(indexes[label],owner,version)
                         if record is not None:
                             chosen=(label,indexes[label],record);break
