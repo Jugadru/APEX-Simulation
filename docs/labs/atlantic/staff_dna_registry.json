@@ -1,0 +1,3114 @@
+{
+  "version": "0.3.3 R3",
+  "status": "PROPOSED_UNAUDITED",
+  "scope": "13 families × 8 candidates per profession; five shared families, eight specialized. No independent coefficients authorized.",
+  "shared": [
+    {
+      "id": "SH-MET",
+      "name": "Método e raciocínio",
+      "layer": "talent",
+      "confounds": "Dificuldade, experiência no problema, dados e tempo disponíveis",
+      "entries": [
+        {
+          "id": "SH-MET-01",
+          "label": "Formulação de hipóteses",
+          "observable": "Hipóteses alternativas que explicam o mesmo problema",
+          "layer": "talent",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-MET-02",
+          "label": "Teste discriminante",
+          "observable": "Capacidade de separar causas concorrentes com um ensaio",
+          "layer": "talent",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-MET-03",
+          "label": "Leitura de incerteza",
+          "observable": "Intervalos e limites reconhecidos em previsões",
+          "layer": "talent",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-MET-04",
+          "label": "Revisão de premissas",
+          "observable": "Premissas abandonadas diante de evidência contrária",
+          "layer": "talent",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-MET-05",
+          "label": "Priorização de investigação",
+          "observable": "Escolha de ensaio com maior informação útil",
+          "layer": "talent",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-MET-06",
+          "label": "Detecção de inconsistências",
+          "observable": "Contradições identificadas em entradas equivalentes",
+          "layer": "talent",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-MET-07",
+          "label": "Transferência de solução",
+          "observable": "Aplicação de método em cenário novo",
+          "layer": "talent",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-MET-08",
+          "label": "Verificação de resultado",
+          "observable": "Conferência independente após intervenção",
+          "layer": "talent",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        }
+      ]
+    },
+    {
+      "id": "SH-CON",
+      "name": "Conhecimento transversal",
+      "layer": "knowledge",
+      "confounds": "Acesso a treinamento, documentação e experiência prévia",
+      "entries": [
+        {
+          "id": "SH-CON-01",
+          "label": "Regulamento da temporada",
+          "observable": "Identificação das restrições aplicáveis ao caso",
+          "layer": "knowledge",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-CON-02",
+          "label": "Sistemas do carro",
+          "observable": "Identificação das dependências entre subsistemas",
+          "layer": "knowledge",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-CON-03",
+          "label": "Fundamentos de dados",
+          "observable": "Interpretação de unidades, sinais e amostragem",
+          "layer": "knowledge",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-CON-04",
+          "label": "Métodos experimentais",
+          "observable": "Escolha correta de controles e comparação",
+          "layer": "knowledge",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-CON-05",
+          "label": "Processos da equipe",
+          "observable": "Identificação de responsabilidades e aprovações",
+          "layer": "knowledge",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-CON-06",
+          "label": "Segurança operacional",
+          "observable": "Reconhecimento dos limites seguros do procedimento",
+          "layer": "knowledge",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-CON-07",
+          "label": "Economia de recursos",
+          "observable": "Interpretação de custos e restrições de orçamento",
+          "layer": "knowledge",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-CON-08",
+          "label": "Ferramentas técnicas",
+          "observable": "Execução de procedimento documentado na ferramenta disponível",
+          "layer": "knowledge",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        }
+      ]
+    },
+    {
+      "id": "SH-COM",
+      "name": "Comunicação profissional",
+      "layer": "communication",
+      "confounds": "Canal, idioma, urgência, informação disponível e interlocutor",
+      "entries": [
+        {
+          "id": "SH-COM-01",
+          "label": "Síntese",
+          "observable": "Decisões e razões essenciais preservadas em mensagens curtas",
+          "layer": "communication",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-COM-02",
+          "label": "Clareza de instruções",
+          "observable": "Interpretação correta por destinatários em teste",
+          "layer": "communication",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-COM-03",
+          "label": "Expressão de incerteza",
+          "observable": "Distinção explícita entre fato, previsão e hipótese",
+          "layer": "communication",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-COM-04",
+          "label": "Escuta ativa",
+          "observable": "Perguntas que recuperam informações relevantes",
+          "layer": "communication",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-COM-05",
+          "label": "Escalonamento",
+          "observable": "Encaminhamento correto de problemas à autoridade competente",
+          "layer": "communication",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-COM-06",
+          "label": "Feedback corretivo",
+          "observable": "Indicação de problema e próximo passo verificável",
+          "layer": "communication",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-COM-07",
+          "label": "Rastreabilidade",
+          "observable": "Recomendação vinculada à evidência usada",
+          "layer": "communication",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-COM-08",
+          "label": "Comunicação sob pressão",
+          "observable": "Precisão preservada com tempo limitado",
+          "layer": "communication",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        }
+      ]
+    },
+    {
+      "id": "SH-COL",
+      "name": "Colaboração e integração humana",
+      "layer": "chemistry",
+      "confounds": "Pares específicos, hierarquia, conflito de recursos e objetivos",
+      "entries": [
+        {
+          "id": "SH-COL-01",
+          "label": "Alinhamento de objetivos",
+          "observable": "Concordância operacional entre dois setores",
+          "layer": "chemistry",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-COL-02",
+          "label": "Transferência de contexto",
+          "observable": "Informações úteis recebidas por outro profissional",
+          "layer": "chemistry",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-COL-03",
+          "label": "Coordenação de dependências",
+          "observable": "Entregas sincronizadas com necessidades do parceiro",
+          "layer": "chemistry",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-COL-04",
+          "label": "Negociação técnica",
+          "observable": "Alternativa acordada sob restrições concorrentes",
+          "layer": "chemistry",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-COL-05",
+          "label": "Gestão de divergência",
+          "observable": "Discordância resolvida sem ocultar evidência",
+          "layer": "chemistry",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-COL-06",
+          "label": "Confiança operacional",
+          "observable": "Delegações aceitas e cumpridas entre pares",
+          "layer": "chemistry",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-COL-07",
+          "label": "Adaptação ao interlocutor",
+          "observable": "Método de trabalho ajustado ao parceiro",
+          "layer": "chemistry",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-COL-08",
+          "label": "Integração multidisciplinar",
+          "observable": "Solução conjunta sem perda de requisitos",
+          "layer": "chemistry",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        }
+      ]
+    },
+    {
+      "id": "SH-GES",
+      "name": "Organização e disponibilidade",
+      "layer": "condition",
+      "confounds": "Volume de tarefas, pessoal, ferramentas, descanso e prazo",
+      "entries": [
+        {
+          "id": "SH-GES-01",
+          "label": "Fila de trabalho",
+          "observable": "Quantidade e idade de tarefas realmente pendentes",
+          "layer": "condition",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-GES-02",
+          "label": "Disponibilidade temporal",
+          "observable": "Tempo livre verificável antes do compromisso",
+          "layer": "condition",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-GES-03",
+          "label": "Pressão de prazo",
+          "observable": "Diferença entre prazo restante e demanda estimada",
+          "layer": "condition",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-GES-04",
+          "label": "Interrupções",
+          "observable": "Frequência e duração de interrupções registradas",
+          "layer": "condition",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-GES-05",
+          "label": "Carga simultânea",
+          "observable": "Número de tarefas ativas com esforço conhecido",
+          "layer": "condition",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-GES-06",
+          "label": "Recuperação operacional",
+          "observable": "Intervalo disponível após períodos de trabalho",
+          "layer": "condition",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-GES-07",
+          "label": "Continuidade de contexto",
+          "observable": "Tempo necessário para retomar tarefa interrompida",
+          "layer": "condition",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        },
+        {
+          "id": "SH-GES-08",
+          "label": "Capacidade da equipe disponível",
+          "observable": "Recursos humanos efetivamente alocados",
+          "layer": "condition",
+          "status": "PROPOSED_UNAUDITED",
+          "code_mapping": null,
+          "new_parameter_authorized": false
+        }
+      ]
+    }
+  ],
+  "specific": {
+    "helena": [
+      {
+        "id": "TD-DIA",
+        "name": "Diagnóstico sistêmico",
+        "layer": "talent",
+        "confounds": "Telemetria, sensores, acesso ao carro, qualidade dos ensaios",
+        "entries": [
+          {
+            "id": "TD-DIA-01",
+            "label": "Isolamento de subsistema",
+            "observable": "Causa localizada entre sistemas interdependentes",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-DIA-02",
+            "label": "Separação carro e piloto",
+            "observable": "Hipótese testada sem confundir execução e equipamento",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-DIA-03",
+            "label": "Identificação de causa raiz",
+            "observable": "Falha reproduzida e eliminada por intervenção controlada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-DIA-04",
+            "label": "Diagnóstico intermitente",
+            "observable": "Condições de ocorrência caracterizadas",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-DIA-05",
+            "label": "Leitura de sintomas concorrentes",
+            "observable": "Causas distintas separadas por sinais",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-DIA-06",
+            "label": "Triagem de anomalias",
+            "observable": "Ocorrências relevantes separadas de ruído",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-DIA-07",
+            "label": "Validação de correção",
+            "observable": "Sintoma ausente em repetição comparável",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-DIA-08",
+            "label": "Limite de diagnóstico",
+            "observable": "Reconhecimento de causa não identificável",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "TD-INT",
+        "name": "Integração de engenharia",
+        "layer": "talent",
+        "confounds": "Arquitetura do carro, maturidade dos componentes, equipes",
+        "entries": [
+          {
+            "id": "TD-INT-01",
+            "label": "Interfaces mecânicas",
+            "observable": "Incompatibilidades de montagem detectadas",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-INT-02",
+            "label": "Interação aero-mecânica",
+            "observable": "Efeitos acoplados separados em ensaio",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-INT-03",
+            "label": "Distribuição de massa",
+            "observable": "Consequências de mudanças de massa previstas",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-INT-04",
+            "label": "Integração térmica",
+            "observable": "Conflitos de refrigeração identificados",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-INT-05",
+            "label": "Embalagem de sistemas",
+            "observable": "Restrições de espaço respeitadas",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-INT-06",
+            "label": "Integração de suspensão",
+            "observable": "Dependências de geometria e curso identificadas",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-INT-07",
+            "label": "Compatibilidade de energia",
+            "observable": "Limites elétricos e energéticos respeitados",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-INT-08",
+            "label": "Controle de configuração",
+            "observable": "Combinações de versões rastreáveis",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "TD-PRJ",
+        "name": "Portfólio de desenvolvimento",
+        "layer": "philosophy",
+        "confounds": "Orçamento, regulamento, prazo e estratégia da equipe",
+        "entries": [
+          {
+            "id": "TD-PRJ-01",
+            "label": "Prioridade desempenho",
+            "observable": "Preferência revelada por ganho competitivo verificável",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-PRJ-02",
+            "label": "Prioridade confiabilidade",
+            "observable": "Preferência por redução de risco técnico",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-PRJ-03",
+            "label": "Horizonte de desenvolvimento",
+            "observable": "Distribuição de esforço entre curto e longo prazo",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-PRJ-04",
+            "label": "Escolha de conceito",
+            "observable": "Critérios adotados diante de opções viáveis",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-PRJ-05",
+            "label": "Sequenciamento de projetos",
+            "observable": "Ordem de dependências respeitada",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-PRJ-06",
+            "label": "Reserva de recursos",
+            "observable": "Margem mantida para imprevistos",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-PRJ-07",
+            "label": "Decisão de interromper",
+            "observable": "Critérios para abandonar projeto inviável",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-PRJ-08",
+            "label": "Decisão de introdução",
+            "observable": "Critérios de prontidão para usar componente",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "TD-VAL",
+        "name": "Validação e correlação",
+        "layer": "talent",
+        "confounds": "Qualidade de instrumentos, modelo, pista e amostra",
+        "entries": [
+          {
+            "id": "TD-VAL-01",
+            "label": "Plano de validação",
+            "observable": "Ensaios cobrindo requisitos críticos",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-VAL-02",
+            "label": "Correlação entre ambientes",
+            "observable": "Diferenças entre modelos e pista explicadas",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-VAL-03",
+            "label": "Sensibilidade de parâmetros",
+            "observable": "Variáveis dominantes identificadas",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-VAL-04",
+            "label": "Repetibilidade",
+            "observable": "Dispersão de resultados em condições equivalentes",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-VAL-05",
+            "label": "Robustez",
+            "observable": "Resultados preservados fora do cenário nominal",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-VAL-06",
+            "label": "Verificação de unidade",
+            "observable": "Erros de escala e unidade detectados",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-VAL-07",
+            "label": "Controle de regressão",
+            "observable": "Efeitos colaterais detectados após alteração",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-VAL-08",
+            "label": "Critério de homologação",
+            "observable": "Decisão sustentada por critérios definidos antes do teste",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "TD-ARQ",
+        "name": "Arquitetura técnica",
+        "layer": "knowledge",
+        "confounds": "Experiência, regulamento e acesso a dados de projeto",
+        "entries": [
+          {
+            "id": "TD-ARQ-01",
+            "label": "Chassi",
+            "observable": "Restrições estruturais interpretadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-ARQ-02",
+            "label": "Suspensão",
+            "observable": "Relações de geometria e resposta interpretadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-ARQ-03",
+            "label": "Pneus",
+            "observable": "Interações de carga e condição interpretadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-ARQ-04",
+            "label": "Freios",
+            "observable": "Limites térmicos e de energia interpretados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-ARQ-05",
+            "label": "Propulsão",
+            "observable": "Restrições de torque e funcionamento interpretadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-ARQ-06",
+            "label": "Aerodinâmica",
+            "observable": "Relações entre equilíbrio, carga e resistência interpretadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-ARQ-07",
+            "label": "Confiabilidade",
+            "observable": "Modos de falha e margens interpretados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-ARQ-08",
+            "label": "Instrumentação",
+            "observable": "Limites e resolução dos sensores interpretados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "TD-REC",
+        "name": "Alocação de engenharia",
+        "layer": "talent",
+        "confounds": "Pessoal, orçamento, capacidade de teste e autoridade",
+        "entries": [
+          {
+            "id": "TD-REC-01",
+            "label": "Planejamento de ensaios",
+            "observable": "Uso de janelas de teste sem conflitos",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-REC-02",
+            "label": "Alocação de especialistas",
+            "observable": "Tarefas compatíveis com disponibilidade e função",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-REC-03",
+            "label": "Uso de bancada",
+            "observable": "Ocupação planejada de equipamentos",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-REC-04",
+            "label": "Controle de dependências",
+            "observable": "Bloqueios técnicos antecipados",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-REC-05",
+            "label": "Distribuição de esforço",
+            "observable": "Recursos dirigidos a restrições prioritárias",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-REC-06",
+            "label": "Gestão de mudanças",
+            "observable": "Impacto de alteração rastreado antes da aprovação",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-REC-07",
+            "label": "Replanejamento",
+            "observable": "Cronograma ajustado após falha",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-REC-08",
+            "label": "Entrega técnica",
+            "observable": "Critérios de aceitação comunicados à operação",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "TD-SET",
+        "name": "Direção de acerto",
+        "layer": "talent",
+        "confounds": "Carro, pista, piloto, pneus e condições de teste",
+        "entries": [
+          {
+            "id": "TD-SET-01",
+            "label": "Diagnóstico de equilíbrio",
+            "observable": "Condição de desequilíbrio localizada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-SET-02",
+            "label": "Direção de ajuste",
+            "observable": "Mudança proposta com efeito esperado explícito",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-SET-03",
+            "label": "Janela operacional",
+            "observable": "Faixa útil de configuração identificada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-SET-04",
+            "label": "Compromisso de pista",
+            "observable": "Trade-off entre setores identificado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-SET-05",
+            "label": "Interpretação de feedback",
+            "observable": "Relato do piloto associado a hipótese verificável",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-SET-06",
+            "label": "Planejamento A/B",
+            "observable": "Comparação de configurações controlada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-SET-07",
+            "label": "Robustez do acerto",
+            "observable": "Resposta avaliada em variações de condição",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-SET-08",
+            "label": "Retorno de configuração",
+            "observable": "Critério de reversão aplicado quando ganho não aparece",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "TD-GOV",
+        "name": "Governança técnica",
+        "layer": "knowledge",
+        "confounds": "Autoridade, regulamento, documentação e maturidade da organização",
+        "entries": [
+          {
+            "id": "TD-GOV-01",
+            "label": "Revisão de requisitos",
+            "observable": "Requisitos técnicos completos antes de projeto",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-GOV-02",
+            "label": "Controle de versão",
+            "observable": "Origem de configuração recuperável",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-GOV-03",
+            "label": "Gestão de risco técnico",
+            "observable": "Risco documentado com mitigação e responsável",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-GOV-04",
+            "label": "Liberação de componente",
+            "observable": "Evidências exigidas para liberação identificadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-GOV-05",
+            "label": "Tratamento de não conformidade",
+            "observable": "Desvio registrado e encaminhado",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-GOV-06",
+            "label": "Protocolo de incidentes",
+            "observable": "Sequência de investigação identificada",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-GOV-07",
+            "label": "Responsabilidade de aprovação",
+            "observable": "Limites de autoridade respeitados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "TD-GOV-08",
+            "label": "Documentação de lições",
+            "observable": "Conclusões verificáveis recuperáveis",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      }
+    ],
+    "daniel": [
+      {
+        "id": "ST-PRE",
+        "name": "Previsão de corrida",
+        "layer": "talent",
+        "confounds": "Qualidade dos dados, pista, carros, clima e adversários",
+        "entries": [
+          {
+            "id": "ST-PRE-01",
+            "label": "Estimativa de ritmo",
+            "observable": "Erro de previsão de tempo de volta",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-PRE-02",
+            "label": "Previsão de degradação",
+            "observable": "Erro de projeção de tendência de pneus",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-PRE-03",
+            "label": "Estimativa de perda no pit",
+            "observable": "Erro de tempo perdido na parada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-PRE-04",
+            "label": "Previsão de tráfego",
+            "observable": "Erro de posição e intervalo após retorno",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-PRE-05",
+            "label": "Distribuição de resultados",
+            "observable": "Calibração da incerteza das previsões",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-PRE-06",
+            "label": "Atualização de previsão",
+            "observable": "Revisão após nova informação",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-PRE-07",
+            "label": "Separação de efeitos",
+            "observable": "Ritmo limpo separado de tráfego e condições",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-PRE-08",
+            "label": "Previsão de janela",
+            "observable": "Erro no intervalo viável de parada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "ST-PNE",
+        "name": "Estratégia de pneus",
+        "layer": "talent",
+        "confounds": "Compostos disponíveis, regras, temperatura, piloto e carro",
+        "entries": [
+          {
+            "id": "ST-PNE-01",
+            "label": "Seleção de composto",
+            "observable": "Escolha coerente com cenário e restrições",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-PNE-02",
+            "label": "Extensão de stint",
+            "observable": "Benefício e custo estimados de prolongar uso",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-PNE-03",
+            "label": "Antecipação de parada",
+            "observable": "Benefício e custo estimados de trocar cedo",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-PNE-04",
+            "label": "Aquecimento",
+            "observable": "Tempo de recuperação de ritmo considerado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-PNE-05",
+            "label": "Vida útil",
+            "observable": "Limite de uso estimado sem confundir idade e desgaste",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-PNE-06",
+            "label": "Flexibilidade de jogos",
+            "observable": "Preservação de alternativas disponíveis",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-PNE-07",
+            "label": "Gestão de crossover",
+            "observable": "Condições de troca de tipo de pneu reconhecidas",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-PNE-08",
+            "label": "Validação de estratégia",
+            "observable": "Comparação com alternativas sob mesmas entradas",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "ST-TRF",
+        "name": "Tráfego e adversários",
+        "layer": "talent",
+        "confounds": "Posições, ritmo relativo, regras e comportamento adversário",
+        "entries": [
+          {
+            "id": "ST-TRF-01",
+            "label": "Undercut",
+            "observable": "Janela de antecipação avaliada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-TRF-02",
+            "label": "Overcut",
+            "observable": "Janela de prolongamento avaliada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-TRF-03",
+            "label": "Saída do pit",
+            "observable": "Intervalos de retorno previstos",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-TRF-04",
+            "label": "Ar limpo",
+            "observable": "Benefício de pista livre estimado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-TRF-05",
+            "label": "Perda em disputa",
+            "observable": "Custo de tempo no tráfego estimado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-TRF-06",
+            "label": "Resposta ao adversário",
+            "observable": "Ação avaliada sem reação automática",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-TRF-07",
+            "label": "Coordenação entre carros",
+            "observable": "Conflito de janela de pit identificado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-TRF-08",
+            "label": "Mudança de posição",
+            "observable": "Probabilidade de superar adversário estimada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "ST-METEO",
+        "name": "Meteorologia aplicada",
+        "layer": "knowledge",
+        "confounds": "Acesso a previsão, radar, sensores e variabilidade local",
+        "entries": [
+          {
+            "id": "ST-METEO-01",
+            "label": "Leitura de radar",
+            "observable": "Interpretação de movimento de precipitação",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-METEO-02",
+            "label": "Incerteza temporal",
+            "observable": "Faixa de chegada de chuva reconhecida",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-METEO-03",
+            "label": "Intensidade",
+            "observable": "Limites da previsão de intensidade reconhecidos",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-METEO-04",
+            "label": "Secagem",
+            "observable": "Fatores que influenciam evolução de pista identificados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-METEO-05",
+            "label": "Aderência observada",
+            "observable": "Sinais de mudança de condição interpretados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-METEO-06",
+            "label": "Informação do piloto",
+            "observable": "Relato localizado diferenciado da pista inteira",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-METEO-07",
+            "label": "Diferenças por setor",
+            "observable": "Condição heterogênea reconhecida",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-METEO-08",
+            "label": "Revisão de alerta",
+            "observable": "Atualização de informação meteorológica documentada",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "ST-NEU",
+        "name": "Neutralizações e regras",
+        "layer": "knowledge",
+        "confounds": "Regulamento vigente, posição e informação oficial",
+        "entries": [
+          {
+            "id": "ST-NEU-01",
+            "label": "Safety Car",
+            "observable": "Restrições e oportunidades do regime identificadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-NEU-02",
+            "label": "Bandeira vermelha",
+            "observable": "Regras específicas de interrupção identificadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-NEU-03",
+            "label": "Relargada",
+            "observable": "Restrições da retomada identificadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-NEU-04",
+            "label": "Bandeiras locais",
+            "observable": "Limitações de ação sob sinalização identificadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-NEU-05",
+            "label": "Limites de pit lane",
+            "observable": "Condições de acesso e velocidade reconhecidas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-NEU-06",
+            "label": "Penalidades",
+            "observable": "Consequências estratégicas interpretadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-NEU-07",
+            "label": "Classificação",
+            "observable": "Regras de ordenação interpretadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-NEU-08",
+            "label": "Mudança regulamentar",
+            "observable": "Regra da temporada usada sem importar sistemas futuros",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "ST-RIS",
+        "name": "Filosofia de risco estratégico",
+        "layer": "philosophy",
+        "confounds": "Objetivo esportivo, incerteza, pontos e autoridade",
+        "entries": [
+          {
+            "id": "ST-RIS-01",
+            "label": "Margem conservadora",
+            "observable": "Preferência por proteção sob alternativas equivalentes",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-RIS-02",
+            "label": "Busca de oportunidade",
+            "observable": "Preferência por ganho incerto sob alternativas equivalentes",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-RIS-03",
+            "label": "Proteção de posição",
+            "observable": "Peso revelado da posição atual",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-RIS-04",
+            "label": "Proteção de recursos",
+            "observable": "Peso revelado da preservação de pneus e carro",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-RIS-05",
+            "label": "Tolerância a variância",
+            "observable": "Dispersão aceita em cenários comparáveis",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-RIS-06",
+            "label": "Aversão a perda extrema",
+            "observable": "Limite de perda considerado aceitável",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-RIS-07",
+            "label": "Reação a novas informações",
+            "observable": "Grau de flexibilidade após atualização",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-RIS-08",
+            "label": "Preferência por redundância",
+            "observable": "Uso de planos alternativos antes de decidir",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "ST-EXE",
+        "name": "Execução estratégica",
+        "layer": "talent",
+        "confounds": "Canal de comunicação, autoridade, pit crew e tempo",
+        "entries": [
+          {
+            "id": "ST-EXE-01",
+            "label": "Preparação de alternativa",
+            "observable": "Plano executável disponível antes da mudança",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-EXE-02",
+            "label": "Momento da recomendação",
+            "observable": "Tempo útil restante para decisão",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-EXE-03",
+            "label": "Coordenação de parada",
+            "observable": "Conflitos de recursos evitados",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-EXE-04",
+            "label": "Confirmação de instrução",
+            "observable": "Recebimento e execução conferidos",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-EXE-05",
+            "label": "Reação a impossibilidade",
+            "observable": "Alternativa escolhida quando ação bloqueada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-EXE-06",
+            "label": "Gestão de instruções concorrentes",
+            "observable": "Prioridade operacional definida",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-EXE-07",
+            "label": "Reavaliação pós-parada",
+            "observable": "Resultado comparado com previsão",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-EXE-08",
+            "label": "Encerramento de plano",
+            "observable": "Estratégia abandonada quando premissa deixa de valer",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "ST-POS",
+        "name": "Análise pós-corrida",
+        "layer": "development",
+        "confounds": "Dados completos, comparabilidade e repetição longitudinal",
+        "entries": [
+          {
+            "id": "ST-POS-01",
+            "label": "Erro de previsão histórico",
+            "observable": "Mudança do erro em casos equivalentes",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-POS-02",
+            "label": "Revisão de decisão",
+            "observable": "Mudança de qualidade do processo ao longo de casos",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-POS-03",
+            "label": "Aprendizado de pista",
+            "observable": "Conhecimento novo demonstrado em retorno à pista",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-POS-04",
+            "label": "Aprendizado de pneus",
+            "observable": "Melhora verificável da interpretação de comportamento",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-POS-05",
+            "label": "Revisão de risco",
+            "observable": "Calibração de risco melhorada em cenários repetidos",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-POS-06",
+            "label": "Análise contrafactual",
+            "observable": "Alternativas comparadas sem usar informação futura",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-POS-07",
+            "label": "Transferência de lições",
+            "observable": "Lição aplicada em outro cenário comparável",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ST-POS-08",
+            "label": "Atualização de método",
+            "observable": "Mudança documentada e validada em teste",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      }
+    ],
+    "sofia": [
+      {
+        "id": "ME-FAL",
+        "name": "Diagnóstico mecânico",
+        "layer": "talent",
+        "confounds": "Ferramentas, peças, acesso e sintomas observáveis",
+        "entries": [
+          {
+            "id": "ME-FAL-01",
+            "label": "Localização de falha",
+            "observable": "Subsistema responsável identificado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-FAL-02",
+            "label": "Falha intermitente",
+            "observable": "Condições de reprodução registradas",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-FAL-03",
+            "label": "Inspeção dimensional",
+            "observable": "Desvio medido corretamente",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-FAL-04",
+            "label": "Vibração anormal",
+            "observable": "Fonte provável separada de sintomas",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-FAL-05",
+            "label": "Vazamento",
+            "observable": "Origem localizada em inspeção",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-FAL-06",
+            "label": "Desgaste",
+            "observable": "Padrão de desgaste identificado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-FAL-07",
+            "label": "Falha de montagem",
+            "observable": "Erro de montagem detectado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-FAL-08",
+            "label": "Verificação após reparo",
+            "observable": "Funcionamento confirmado em teste",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "ME-MAN",
+        "name": "Manutenção e confiabilidade",
+        "layer": "knowledge",
+        "confounds": "Requisitos do fabricante, idade e histórico de componentes",
+        "entries": [
+          {
+            "id": "ME-MAN-01",
+            "label": "Intervalos de manutenção",
+            "observable": "Limites de serviço identificados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-MAN-02",
+            "label": "Inspeção preventiva",
+            "observable": "Pontos de inspeção adequados ao componente",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-MAN-03",
+            "label": "Vida de componentes",
+            "observable": "Histórico de uso interpretado",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-MAN-04",
+            "label": "Contaminação",
+            "observable": "Condições de limpeza e proteção identificadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-MAN-05",
+            "label": "Lubrificação",
+            "observable": "Procedimento e especificação identificados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-MAN-06",
+            "label": "Reaperto",
+            "observable": "Requisitos de torque e sequência identificados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-MAN-07",
+            "label": "Registro de serviço",
+            "observable": "Intervenções recuperáveis",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-MAN-08",
+            "label": "Critério de substituição",
+            "observable": "Limites de desgaste aplicados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "ME-MON",
+        "name": "Montagem e precisão",
+        "layer": "talent",
+        "confounds": "Ferramental, qualidade de peças, tolerâncias e tempo",
+        "entries": [
+          {
+            "id": "ME-MON-01",
+            "label": "Sequência de montagem",
+            "observable": "Ordem correta sem retrabalho",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-MON-02",
+            "label": "Posicionamento",
+            "observable": "Ajuste dentro de tolerância",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-MON-03",
+            "label": "Torque aplicado",
+            "observable": "Conformidade com procedimento especificado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-MON-04",
+            "label": "Alinhamento",
+            "observable": "Desvio residual medido",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-MON-05",
+            "label": "Conexões",
+            "observable": "Conexões confirmadas por inspeção",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-MON-06",
+            "label": "Proteção de componentes",
+            "observable": "Danos de manuseio evitados",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-MON-07",
+            "label": "Controle de ferramentas",
+            "observable": "Ferramentas recuperadas e conferidas",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-MON-08",
+            "label": "Verificação final",
+            "observable": "Itens críticos confirmados antes da liberação",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "ME-PIT",
+        "name": "Operação de pit stop",
+        "layer": "talent",
+        "confounds": "Treinamento coletivo, equipamento, regras e condições",
+        "entries": [
+          {
+            "id": "ME-PIT-01",
+            "label": "Sincronização da equipe",
+            "observable": "Desvios de tempo entre funções",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-PIT-02",
+            "label": "Preparação de equipamento",
+            "observable": "Recursos prontos antes da parada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-PIT-03",
+            "label": "Distribuição de posições",
+            "observable": "Funções ocupadas sem conflito",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-PIT-04",
+            "label": "Correção de imprevisto",
+            "observable": "Resposta a falha sem violar segurança",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-PIT-05",
+            "label": "Confirmação de fixação",
+            "observable": "Estado de fixação verificado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-PIT-06",
+            "label": "Liberação segura",
+            "observable": "Critérios de liberação cumpridos",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-PIT-07",
+            "label": "Repetibilidade de parada",
+            "observable": "Variação em ensaios equivalentes",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-PIT-08",
+            "label": "Revisão de procedimento",
+            "observable": "Causa de atraso isolada sem culpar indevidamente",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "ME-GAR",
+        "name": "Organização da garagem",
+        "layer": "talent",
+        "confounds": "Pessoal, horários, espaço e estoque",
+        "entries": [
+          {
+            "id": "ME-GAR-01",
+            "label": "Planejamento de turno",
+            "observable": "Cobertura de atividades essenciais",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-GAR-02",
+            "label": "Sequência de preparação",
+            "observable": "Dependências atendidas na ordem",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-GAR-03",
+            "label": "Distribuição de bancadas",
+            "observable": "Conflitos de espaço minimizados",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-GAR-04",
+            "label": "Prontidão do carro",
+            "observable": "Itens críticos concluídos no prazo",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-GAR-05",
+            "label": "Gestão de ferramentas",
+            "observable": "Disponibilidade confirmada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-GAR-06",
+            "label": "Coordenação de transporte",
+            "observable": "Materiais preparados no prazo",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-GAR-07",
+            "label": "Replanejamento de garagem",
+            "observable": "Resposta a alteração de programação",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-GAR-08",
+            "label": "Passagem de turno",
+            "observable": "Informação essencial entregue ao próximo responsável",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "ME-EST",
+        "name": "Peças e rastreabilidade",
+        "layer": "knowledge",
+        "confounds": "Estoque, fornecedor, sistema de registro e orçamento",
+        "entries": [
+          {
+            "id": "ME-EST-01",
+            "label": "Identificação de peça",
+            "observable": "Código e revisão corretamente associados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-EST-02",
+            "label": "Disponibilidade",
+            "observable": "Estoque real distinguido de reservado",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-EST-03",
+            "label": "Histórico de uso",
+            "observable": "Ciclos e intervenções recuperáveis",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-EST-04",
+            "label": "Compatibilidade",
+            "observable": "Versão compatível verificada",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-EST-05",
+            "label": "Controle de lote",
+            "observable": "Origem de peça rastreável",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-EST-06",
+            "label": "Quarentena",
+            "observable": "Peça não conforme segregada",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-EST-07",
+            "label": "Reposição",
+            "observable": "Necessidade de compra identificada sem executar gasto",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-EST-08",
+            "label": "Conferência de entrega",
+            "observable": "Quantidade e conformidade verificadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "ME-SEG",
+        "name": "Segurança e qualidade operacional",
+        "layer": "knowledge",
+        "confounds": "Procedimentos, equipamentos de proteção e autoridade",
+        "entries": [
+          {
+            "id": "ME-SEG-01",
+            "label": "Bloqueio de equipamento",
+            "observable": "Procedimento de isolamento identificado",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-SEG-02",
+            "label": "Verificação de energia",
+            "observable": "Condições de intervenção segura reconhecidas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-SEG-03",
+            "label": "Manuseio térmico",
+            "observable": "Riscos de componentes quentes identificados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-SEG-04",
+            "label": "Sinalização de risco",
+            "observable": "Área e condição de risco reconhecidas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-SEG-05",
+            "label": "Inspeção crítica",
+            "observable": "Itens de liberação corretamente identificados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-SEG-06",
+            "label": "Reporte de incidente",
+            "observable": "Desvio comunicado ao responsável",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-SEG-07",
+            "label": "Interrupção segura",
+            "observable": "Critérios para parar trabalho identificados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-SEG-08",
+            "label": "Auditoria de procedimento",
+            "observable": "Conformidade verificada sem reduzir critérios",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "ME-TRE",
+        "name": "Treinamento operacional",
+        "layer": "development",
+        "confounds": "Tempo de treino, composição da equipe e equipamento",
+        "entries": [
+          {
+            "id": "ME-TRE-01",
+            "label": "Aprendizado de montagem",
+            "observable": "Melhora de conformidade em repetição controlada",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-TRE-02",
+            "label": "Aprendizado de pit",
+            "observable": "Melhora de consistência em treino comparável",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-TRE-03",
+            "label": "Treino de contingência",
+            "observable": "Resposta melhorada a falha simulada",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-TRE-04",
+            "label": "Padronização de método",
+            "observable": "Variação reduzida sem perda de segurança",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-TRE-05",
+            "label": "Transferência entre funções",
+            "observable": "Nova função executada após treinamento",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-TRE-06",
+            "label": "Retenção de procedimento",
+            "observable": "Execução correta após intervalo",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-TRE-07",
+            "label": "Aprendizado de falha",
+            "observable": "Recorrência reduzida sob mesmas condições",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "ME-TRE-08",
+            "label": "Revisão de treinamento",
+            "observable": "Mudança validada do programa de treino",
+            "layer": "development",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      }
+    ],
+    "nicolas": [
+      {
+        "id": "AE-AER",
+        "name": "Fundamentos aerodinâmicos",
+        "layer": "knowledge",
+        "confounds": "Modelo, regime de fluxo e condições experimentais",
+        "entries": [
+          {
+            "id": "AE-AER-01",
+            "label": "Carga aerodinâmica",
+            "observable": "Interpretação da força vertical",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-AER-02",
+            "label": "Resistência aerodinâmica",
+            "observable": "Interpretação da força longitudinal",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-AER-03",
+            "label": "Equilíbrio aero",
+            "observable": "Distribuição de carga interpretada",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-AER-04",
+            "label": "Pressão superficial",
+            "observable": "Distribuição de pressão interpretada",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-AER-05",
+            "label": "Separação de fluxo",
+            "observable": "Indícios de separação reconhecidos",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-AER-06",
+            "label": "Vorticidade",
+            "observable": "Estruturas vorticosas interpretadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-AER-07",
+            "label": "Camada limite",
+            "observable": "Efeitos de condição de superfície reconhecidos",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-AER-08",
+            "label": "Interferência entre componentes",
+            "observable": "Acoplamento de fluxo interpretado",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "AE-SEN",
+        "name": "Sensibilidade aerodinâmica",
+        "layer": "talent",
+        "confounds": "Geometria, pneus, altura, velocidade e resolução do modelo",
+        "entries": [
+          {
+            "id": "AE-SEN-01",
+            "label": "Altura dianteira",
+            "observable": "Gradiente de resposta à altura identificado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-SEN-02",
+            "label": "Altura traseira",
+            "observable": "Gradiente de resposta à altura identificado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-SEN-03",
+            "label": "Inclinação longitudinal",
+            "observable": "Resposta a variação de rake isolada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-SEN-04",
+            "label": "Rolagem",
+            "observable": "Assimetria de carga sob rolagem identificada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-SEN-05",
+            "label": "Guinada",
+            "observable": "Resposta a ângulo de guinada isolada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-SEN-06",
+            "label": "Esterçamento",
+            "observable": "Influência de posição das rodas caracterizada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-SEN-07",
+            "label": "Velocidade",
+            "observable": "Variação de resposta com velocidade avaliada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-SEN-08",
+            "label": "Perturbação de fluxo",
+            "observable": "Resposta a fluxo incidente não uniforme caracterizada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "AE-CFD",
+        "name": "Investigação computacional",
+        "layer": "knowledge",
+        "confounds": "Malha, condições de contorno, solver e recursos computacionais",
+        "entries": [
+          {
+            "id": "AE-CFD-01",
+            "label": "Qualidade de malha",
+            "observable": "Regiões críticas e defeitos identificados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-CFD-02",
+            "label": "Independência de malha",
+            "observable": "Variação de solução com refinamento interpretada",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-CFD-03",
+            "label": "Condições de contorno",
+            "observable": "Hipóteses de entrada e saída verificadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-CFD-04",
+            "label": "Convergência",
+            "observable": "Critérios de convergência interpretados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-CFD-05",
+            "label": "Modelo de turbulência",
+            "observable": "Limites do modelo reconhecidos",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-CFD-06",
+            "label": "Conservação numérica",
+            "observable": "Balanços e resíduos interpretados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-CFD-07",
+            "label": "Pós-processamento",
+            "observable": "Grandezas extraídas com referência correta",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-CFD-08",
+            "label": "Reprodutibilidade",
+            "observable": "Configuração e versão recuperáveis",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "AE-TUN",
+        "name": "Ensaios em túnel",
+        "layer": "knowledge",
+        "confounds": "Escala, instalação, instrumentação e tempo disponível",
+        "entries": [
+          {
+            "id": "AE-TUN-01",
+            "label": "Efeito de escala",
+            "observable": "Diferenças de regime reconhecidas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-TUN-02",
+            "label": "Bloqueio de túnel",
+            "observable": "Limitação da instalação identificada",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-TUN-03",
+            "label": "Calibração de balança",
+            "observable": "Condições de medição verificadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-TUN-04",
+            "label": "Simulação do solo",
+            "observable": "Limites da representação do solo reconhecidos",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-TUN-05",
+            "label": "Movimento de rodas",
+            "observable": "Condições de representação identificadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-TUN-06",
+            "label": "Medição de pressão",
+            "observable": "Qualidade de amostra interpretada",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-TUN-07",
+            "label": "Controle de posição",
+            "observable": "Variações de geometria de ensaio rastreadas",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-TUN-08",
+            "label": "Correção experimental",
+            "observable": "Limites da correção aplicada identificados",
+            "layer": "knowledge",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "AE-COR",
+        "name": "Correlação aerodinâmica",
+        "layer": "talent",
+        "confounds": "Diferenças entre CFD, túnel e pista, instrumentação e modelo",
+        "entries": [
+          {
+            "id": "AE-COR-01",
+            "label": "Correlação de carga",
+            "observable": "Diferença de carga entre métodos quantificada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-COR-02",
+            "label": "Correlação de resistência",
+            "observable": "Diferença de resistência entre métodos quantificada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-COR-03",
+            "label": "Correlação de equilíbrio",
+            "observable": "Diferença de distribuição entre métodos avaliada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-COR-04",
+            "label": "Reconciliação de configuração",
+            "observable": "Versões equivalentes verificadas antes de comparar",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-COR-05",
+            "label": "Triagem de discrepância",
+            "observable": "Causa provável de divergência isolada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-COR-06",
+            "label": "Correlação por condição",
+            "observable": "Diferenças explicadas em pontos operacionais",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-COR-07",
+            "label": "Validação independente",
+            "observable": "Previsão confrontada com dado não usado no ajuste",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-COR-08",
+            "label": "Limite de extrapolação",
+            "observable": "Regiões não validadas explicitadas",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "AE-CMP",
+        "name": "Conceitos e componentes",
+        "layer": "talent",
+        "confounds": "Regulamento, fabricação, embalagem e geometria de base",
+        "entries": [
+          {
+            "id": "AE-CMP-01",
+            "label": "Asa dianteira",
+            "observable": "Conceito comparado sob mesmas restrições",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-CMP-02",
+            "label": "Asa traseira",
+            "observable": "Compromisso carga e resistência investigado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-CMP-03",
+            "label": "Assoalho",
+            "observable": "Conceito avaliado em faixa operacional",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-CMP-04",
+            "label": "Difusor",
+            "observable": "Resposta do conceito a condições variadas investigada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-CMP-05",
+            "label": "Carroceria",
+            "observable": "Interferência de escoamento investigada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-CMP-06",
+            "label": "Dutos",
+            "observable": "Compromisso entre fluxo e refrigeração avaliado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-CMP-07",
+            "label": "Região das rodas",
+            "observable": "Interação do conceito com esteiras investigada",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-CMP-08",
+            "label": "Integração de pacote",
+            "observable": "Efeito combinado testado sem somar ganhos isolados",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "AE-OTI",
+        "name": "Otimização de desenvolvimento",
+        "layer": "philosophy",
+        "confounds": "Objetivo, orçamento, fabricação e capacidade de ensaio",
+        "entries": [
+          {
+            "id": "AE-OTI-01",
+            "label": "Preferência por eficiência",
+            "observable": "Escolhas reveladas entre carga e resistência",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-OTI-02",
+            "label": "Robustez de conceito",
+            "observable": "Peso dado à estabilidade fora do ponto nominal",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-OTI-03",
+            "label": "Exploração de conceito",
+            "observable": "Esforço dedicado a alternativas ainda incertas",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-OTI-04",
+            "label": "Refinamento incremental",
+            "observable": "Preferência por melhoria de conceito existente",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-OTI-05",
+            "label": "Custo de fabricação",
+            "observable": "Peso dado ao esforço produtivo na seleção",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-OTI-06",
+            "label": "Reuso de conhecimento",
+            "observable": "Escolha de aproveitar soluções já investigadas",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-OTI-07",
+            "label": "Reserva experimental",
+            "observable": "Tempo mantido para verificar incertezas",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-OTI-08",
+            "label": "Critério de abandono",
+            "observable": "Limite para interromper investigação definido",
+            "layer": "philosophy",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      },
+      {
+        "id": "AE-PISTA",
+        "name": "Transferência para pista",
+        "layer": "talent",
+        "confounds": "Telemetria, condições de pista, carro e piloto",
+        "entries": [
+          {
+            "id": "AE-PISTA-01",
+            "label": "Mapa de configuração",
+            "observable": "Configurações comparadas com referência conhecida",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-PISTA-02",
+            "label": "Planejamento de medição",
+            "observable": "Sinais necessários para validar conceito identificados",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-PISTA-03",
+            "label": "Diagnóstico de instabilidade",
+            "observable": "Condição aero instável separada de outras causas",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-PISTA-04",
+            "label": "Interpretação de velocidade",
+            "observable": "Diferenças de velocidade analisadas com fatores concorrentes",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-PISTA-05",
+            "label": "Consistência de pacote",
+            "observable": "Comportamento em pontos operacionais comparado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-PISTA-06",
+            "label": "Recomendação de introdução",
+            "observable": "Evidência de prontidão apresentada à direção",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-PISTA-07",
+            "label": "Reversão de pacote",
+            "observable": "Critério de retorno a referência aplicado",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          },
+          {
+            "id": "AE-PISTA-08",
+            "label": "Feedback para projeto",
+            "observable": "Discrepância traduzida em hipótese verificável",
+            "layer": "talent",
+            "status": "PROPOSED_UNAUDITED",
+            "code_mapping": null,
+            "new_parameter_authorized": false
+          }
+        ]
+      }
+    ]
+  },
+  "role_family_ids": {
+    "helena": [
+      "SH-MET",
+      "SH-CON",
+      "SH-COM",
+      "SH-COL",
+      "SH-GES",
+      "TD-DIA",
+      "TD-INT",
+      "TD-PRJ",
+      "TD-VAL",
+      "TD-ARQ",
+      "TD-REC",
+      "TD-SET",
+      "TD-GOV"
+    ],
+    "daniel": [
+      "SH-MET",
+      "SH-CON",
+      "SH-COM",
+      "SH-COL",
+      "SH-GES",
+      "ST-PRE",
+      "ST-PNE",
+      "ST-TRF",
+      "ST-METEO",
+      "ST-NEU",
+      "ST-RIS",
+      "ST-EXE",
+      "ST-POS"
+    ],
+    "sofia": [
+      "SH-MET",
+      "SH-CON",
+      "SH-COM",
+      "SH-COL",
+      "SH-GES",
+      "ME-FAL",
+      "ME-MAN",
+      "ME-MON",
+      "ME-PIT",
+      "ME-GAR",
+      "ME-EST",
+      "ME-SEG",
+      "ME-TRE"
+    ],
+    "nicolas": [
+      "SH-MET",
+      "SH-CON",
+      "SH-COM",
+      "SH-COL",
+      "SH-GES",
+      "AE-AER",
+      "AE-SEN",
+      "AE-CFD",
+      "AE-TUN",
+      "AE-COR",
+      "AE-CMP",
+      "AE-OTI",
+      "AE-PISTA"
+    ]
+  },
+  "overlap_review": [
+    {
+      "families": [
+        "SH-MET",
+        "TD-DIA",
+        "ME-FAL"
+      ],
+      "boundary": "General reasoning vs domain diagnosis; do not multiply effects."
+    },
+    {
+      "families": [
+        "TD-VAL",
+        "AE-COR",
+        "AE-PISTA"
+      ],
+      "boundary": "Direction sets validation requirements; aerodynamicist performs domain correlation; same result not counted twice."
+    },
+    {
+      "families": [
+        "ST-PRE",
+        "ST-PNE",
+        "ST-TRF"
+      ],
+      "boundary": "Forecast output is input to strategy, not an additional independent bonus."
+    },
+    {
+      "families": [
+        "SH-COL",
+        "TD-REC",
+        "ME-GAR",
+        "ST-EXE"
+      ],
+      "boundary": "Pair collaboration vs operational allocation; separate owners and outcomes."
+    },
+    {
+      "families": [
+        "SH-GES",
+        "TD-REC",
+        "ME-GAR"
+      ],
+      "boundary": "Availability is state, allocation is a decision; workload is not talent."
+    },
+    {
+      "families": [
+        "SH-COM",
+        "TD-SET",
+        "ST-EXE"
+      ],
+      "boundary": "Communication channel vs domain judgment; avoid double counting instructions."
+    },
+    {
+      "families": [
+        "TD-GOV",
+        "ME-SEG",
+        "SH-CON"
+      ],
+      "boundary": "Common rules knowledge vs role-specific procedure; do not duplicate compliance."
+    },
+    {
+      "families": [
+        "ST-POS",
+        "ME-TRE",
+        "SH-CON"
+      ],
+      "boundary": "Longitudinal measures are derived observations, not extra learning multipliers."
+    },
+    {
+      "families": [
+        "TD-PRJ",
+        "AE-OTI"
+      ],
+      "boundary": "Portfolio authority vs concept preference; preference is not skill."
+    }
+  ],
+  "profile_assessments": "All 104 per staff member UNKNOWN; no numeric ratings, calibration or motor changes."
+}
