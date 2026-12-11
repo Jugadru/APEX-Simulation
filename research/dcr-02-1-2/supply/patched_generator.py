@@ -48,15 +48,38 @@ def reproduce(root,patched):
     if any(r['advisories'] for r in deps.values()):raise ValueError('build dependency advisory')
     # Explicit command class injection selects the corrected historical generator
     # instead of the modern setuptools command. No source or output rewriting.
-    code="""import sys, pathlib, runpy
+    code="""import sys, pathlib, runpy, types
+import setuptools
+# Experimental adapter restricted to the frozen dependency-free svgwrite 1.4.3.
+# This is not the historical environment and never enables promotion.
+if 'pkg_resources' in sys.modules or 'wheel' in sys.modules:
+    raise RuntimeError('unexpected existing compatibility module')
+def safe_name(value):
+    if value != 'svgwrite':
+        raise ValueError('outside frozen svgwrite name')
+    return value
+def safe_version(value):
+    if value != '1.4.3':
+        raise ValueError('outside frozen svgwrite version')
+    return value
+def split_sections(value):
+    if value.strip():
+        raise ValueError('dependencies are outside this experiment')
+    return []
+shim=types.ModuleType('pkg_resources')
+shim.safe_name=safe_name
+shim.safe_version=safe_version
+shim.split_sections=split_sections
+sys.modules['pkg_resources']=shim
 sys.path.insert(0,sys.argv[1])
 from wheel.bdist_wheel import bdist_wheel
-import wheel, setuptools
+import wheel
 assert wheel.__version__=='0.37.1' and pathlib.Path(wheel.__file__).resolve().is_relative_to(pathlib.Path(sys.argv[1]).resolve())
 original=setuptools.setup
 def setup(*args,**kw):
-    assert 'cmdclass' not in kw
-    return original(*args,cmdclass={'bdist_wheel':bdist_wheel},**kw)
+    if args or kw.get('name')!='svgwrite' or kw.get('version')!='1.4.3' or 'cmdclass' in kw or any(kw.get(k) for k in ('install_requires','extras_require','setup_requires','tests_require','dependency_links')):
+        raise ValueError('setup outside restricted experiment')
+    return original(cmdclass={'bdist_wheel':bdist_wheel},**kw)
 setuptools.setup=setup
 sys.argv=['setup.py','bdist_wheel','--dist-dir',sys.argv[2]]
 runpy.run_path('setup.py',run_name='__main__')
@@ -73,7 +96,7 @@ runpy.run_path('setup.py',run_name='__main__')
         files=list(out.glob('*.whl'))
         if len(files)!=1:raise ValueError('output count')
         built.append(files[0])
-    emit(kind='patched_generator_build',hashes=[sha(x) for x in built],official_sha256=expected,repeat_equal=sha(built[0])==sha(built[1]),official_equal=sha(built[0])==sha(built[1])==expected,generators=[generator(x) for x in built],repeat=wheel_diff(*built),official=wheel_diff(built[0],reference),scope='corrected Ubuntu generator, Linux, modern setuptools; not original Windows environment',promotion='BLOCKED')
+    emit(kind='patched_generator_build',hashes=[sha(x) for x in built],official_sha256=expected,repeat_equal=sha(built[0])==sha(built[1]),official_equal=sha(built[0])==sha(built[1])==expected,generators=[generator(x) for x in built],repeat=wheel_diff(*built),official=wheel_diff(built[0],reference),scope='corrected Ubuntu generator, restricted experimental pkg_resources shim, Linux, modern setuptools; not original Windows environment',promotion='BLOCKED')
     if sha(built[0])!=sha(built[1]):raise ValueError('independent corrected builds differ')
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='apex-patched-wheel-') as d:main(Path(d))
