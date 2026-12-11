@@ -1,0 +1,65 @@
+{
+  "source_tiff_sha256": "1dbbeadf9dc7f0f7e0fcfe7008d10d1507675366502bbf56eb6c7b5bb2b71b31",
+  "source": "ICV WMS research derivative (not original TIFF or CNIG COG)",
+  "requested_pixel_m": 0.5,
+  "records": [
+    {
+      "point": "4016",
+      "xy_epsg25830": [
+        728804.214,
+        4369510.297
+      ],
+      "fractional_pixel_corner_col_row": [
+        1480.4280000000726,
+        5939.405999999493
+      ],
+      "window_col_row": [
+        1432,
+        5891
+      ],
+      "window_size_px": 96,
+      "image_correspondence_verified": false,
+      "eligible_checkpoint": false
+    },
+    {
+      "point": "4100",
+      "xy_epsg25830": [
+        730198.185,
+        4372338.332
+      ],
+      "fractional_pixel_corner_col_row": [
+        4268.370000000112,
+        283.33599999919534
+      ],
+      "window_col_row": [
+        4220,
+        235
+      ],
+      "window_size_px": 96,
+      "image_correspondence_verified": false,
+      "eligible_checkpoint": false
+    },
+    {
+      "point": "228",
+      "xy_epsg25830": [
+        730198.9270000001,
+        4372339.165999999
+      ],
+      "fractional_pixel_corner_col_row": [
+        4269.854000000283,
+        281.6680000014603
+      ],
+      "window_col_row": [
+        4220,
+        235
+      ],
+      "window_size_px": 96,
+      "image_correspondence_verified": false,
+      "eligible_checkpoint": false
+    }
+  ],
+  "absolute_accuracy": null,
+  "eligible_checkpoints": 0,
+  "contact_sheet_sha256": "1445f279f9ff343d125acafae80d981b0e0d4a25a67af25dc2fe80310378d8ac",
+  "visual_review": "4016 near bridge edge and stairs/adjacent structure; 4100 and 228 near promenade/sand boundary. No visually identifiable survey marker center. 5x nearest-neighbor enlargement does not improve source resolution."
+}

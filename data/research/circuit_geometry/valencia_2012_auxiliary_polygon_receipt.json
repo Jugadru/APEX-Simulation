@@ -1,0 +1,653 @@
+{
+  "source_commit": "dfffb232e31e1558ceaa4188e670cf041bdd7d6d",
+  "run": 48097707314,
+  "job": 147588240883,
+  "artifact": 16192281287,
+  "artifact_sha256": "1268c85c7decc97c99585c5f9d6add6365d8e1060a40fe6a73576ee389d0402e",
+  "artifact_crc_verified": true,
+  "report_sha256": "be48925d5fb0f1cc79b0b6c1352177359b4515b2402158d3b797db93147fca91",
+  "self_tests_sha256": "44eb1643f778d666ad40ed48b4a053b940ae5ce9f83b1176377dfd6a132538f0",
+  "report": {
+    "checkpoint": "39A.5.4.auxiliary",
+    "self_tests": [
+      "archive_path_guard",
+      "nested_shapefile_intersection",
+      "date_attribute_preserved",
+      "no_icv_lineage_assumption"
+    ],
+    "sporting_ready": false,
+    "motion_authorized": false,
+    "acquisition_status": "BLOCKED",
+    "auxiliary_transfer": {
+      "url": "https://centrodedescargas.cnig.es/CentroDescargas/documentos/PNOA_Historico_documentacion.zip",
+      "redirects": [],
+      "method": "GET",
+      "status": "received",
+      "http": 200,
+      "final_url": "https://centrodedescargas.cnig.es/CentroDescargas/documentos/PNOA_Historico_documentacion.zip",
+      "bytes": 554675,
+      "sha256": "296d4a9177ca6f4fb28d9e00562a108fada94094d2917e23283b86bfec4679bf",
+      "mime": "application/zip"
+    },
+    "auxiliary_2012": {
+      "inner_sha256": "ed34bed7cd0b5ae5874f38f1b0fb45dacb6c592c691f1d04e64af08dbe175bd9",
+      "inner_bytes": 27805,
+      "layers": [
+        {
+          "name": "hu31_2012_50cm.shp",
+          "status": "parsed",
+          "crs": "PROJCS[\"UTM_Zone_31_Northern_Hemisphere\",GEOGCS[\"GCS_Geographic Coordinate System\",DATUM[\"D_ETRS_1989\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"false_easting\",500000.0],PARAMETER[\"false_northing\",0.0],PARAMETER[\"central_meridian\",3.0],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"latitude_of_origin\",0.0],UNIT[\"Meter\",1.0]]",
+          "field_schema": [
+            [
+              "Resolucion",
+              "N",
+              17,
+              2
+            ],
+            [
+              "Fecha",
+              "C",
+              4,
+              0
+            ]
+          ],
+          "feature_count": 1,
+          "encoding": "latin1",
+          "records": [],
+          "covered_area_fraction": 0
+        },
+        {
+          "name": "hu28_2012_25cm.shp",
+          "status": "parsed",
+          "crs": "PROJCS[\"UTM_Zone_28_Northern_Hemisphere\",GEOGCS[\"GCS_WGS_1984\",DATUM[\"D_WGS84\",SPHEROID[\"WGS84\",6378137.0,298.257223563]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"false_easting\",500000.0],PARAMETER[\"false_northing\",0.0],PARAMETER[\"central_meridian\",-15.0],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"latitude_of_origin\",0.0],UNIT[\"Meter\",1.0]]",
+          "field_schema": [
+            [
+              "Resolucion",
+              "N",
+              17,
+              2
+            ],
+            [
+              "Fecha",
+              "C",
+              4,
+              0
+            ]
+          ],
+          "feature_count": 1,
+          "encoding": "latin1",
+          "records": [],
+          "covered_area_fraction": 0
+        },
+        {
+          "name": "hu29_2012_25cm.shp",
+          "status": "parsed",
+          "crs": "PROJCS[\"UTM_Zone_29_Northern_Hemisphere\",GEOGCS[\"GCS_Geographic Coordinate System\",DATUM[\"D_ETRS_1989\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"false_easting\",500000.0],PARAMETER[\"false_northing\",0.0],PARAMETER[\"central_meridian\",-9.0],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"latitude_of_origin\",0.0],UNIT[\"Meter\",1.0]]",
+          "field_schema": [
+            [
+              "Resolucion",
+              "N",
+              17,
+              2
+            ],
+            [
+              "Fecha",
+              "C",
+              4,
+              0
+            ]
+          ],
+          "feature_count": 1,
+          "encoding": "latin1",
+          "records": [],
+          "covered_area_fraction": 0
+        },
+        {
+          "name": "hu29_2012_50cm.shp",
+          "status": "parsed",
+          "crs": "PROJCS[\"UTM_Zone_29_Northern_Hemisphere\",GEOGCS[\"GCS_Geographic Coordinate System\",DATUM[\"D_ETRS_1989\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"false_easting\",500000.0],PARAMETER[\"false_northing\",0.0],PARAMETER[\"central_meridian\",-9.0],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"latitude_of_origin\",0.0],UNIT[\"Meter\",1.0]]",
+          "field_schema": [
+            [
+              "Resolucion",
+              "N",
+              17,
+              2
+            ],
+            [
+              "Fecha",
+              "C",
+              4,
+              0
+            ]
+          ],
+          "feature_count": 1,
+          "encoding": "latin1",
+          "records": [],
+          "covered_area_fraction": 0
+        },
+        {
+          "name": "hu30_2012_25cm.shp",
+          "status": "parsed",
+          "crs": "PROJCS[\"UTM_Zone_30_Northern_Hemisphere\",GEOGCS[\"GCS_Geographic Coordinate System\",DATUM[\"D_ETRS_1989\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"false_easting\",500000.0],PARAMETER[\"false_northing\",0.0],PARAMETER[\"central_meridian\",-3.0],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"latitude_of_origin\",0.0],UNIT[\"Meter\",1.0]]",
+          "field_schema": [
+            [
+              "Resolucion",
+              "N",
+              17,
+              2
+            ],
+            [
+              "Fecha",
+              "C",
+              4,
+              0
+            ]
+          ],
+          "feature_count": 1,
+          "encoding": "latin1",
+          "records": [],
+          "covered_area_fraction": 0
+        },
+        {
+          "name": "hu30_2012_50cm.shp",
+          "status": "parsed",
+          "crs": "PROJCS[\"UTM_Zone_30_Northern_Hemisphere\",GEOGCS[\"GCS_Geographic Coordinate System\",DATUM[\"D_ETRS_1989\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"false_easting\",500000.0],PARAMETER[\"false_northing\",0.0],PARAMETER[\"central_meridian\",-3.0],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"latitude_of_origin\",0.0],UNIT[\"Meter\",1.0]]",
+          "field_schema": [
+            [
+              "Resolucion",
+              "N",
+              17,
+              2
+            ],
+            [
+              "Fecha",
+              "C",
+              4,
+              0
+            ]
+          ],
+          "feature_count": 1,
+          "encoding": "latin1",
+          "records": [
+            {
+              "record_index": 0,
+              "attributes": {
+                "Resolucion": 0.5,
+                "Fecha": "2012"
+              },
+              "intersection_area_m2": 12582912,
+              "aoi_fraction": 1,
+              "bounds_epsg25830": [
+                728064,
+                4369408,
+                732160,
+                4372480
+              ]
+            }
+          ],
+          "covered_area_fraction": 1
+        },
+        {
+          "name": "hu31_2012_25cm.shp",
+          "status": "parsed",
+          "crs": "PROJCS[\"UTM_Zone_31_Northern_Hemisphere\",GEOGCS[\"GCS_Geographic Coordinate System\",DATUM[\"D_ETRS_1989\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"false_easting\",500000.0],PARAMETER[\"false_northing\",0.0],PARAMETER[\"central_meridian\",3.0],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"latitude_of_origin\",0.0],UNIT[\"Meter\",1.0]]",
+          "field_schema": [
+            [
+              "Resolucion",
+              "N",
+              17,
+              2
+            ],
+            [
+              "Fecha",
+              "C",
+              4,
+              0
+            ]
+          ],
+          "feature_count": 1,
+          "encoding": "latin1",
+          "records": [],
+          "covered_area_fraction": 0
+        }
+      ],
+      "members": [
+        {
+          "name": "hu31_2012_50cm.shp",
+          "bytes": 2080,
+          "sha256": "c8b746ec6de69893066485998f252ae8e612501163a385fe5360e5040f31b732"
+        },
+        {
+          "name": "hu28_2012_25cm.shx",
+          "bytes": 108,
+          "sha256": "17da1e0f21f94ada4c52b00b9e58f7f6405c8d96e731ec2069af795a5b31f08d"
+        },
+        {
+          "name": "hu29_2012_25cm.shx",
+          "bytes": 108,
+          "sha256": "4a307d26a8a7d5e8d6c367f9422f54a290a60ebb38188f2e1354df045ee75032"
+        },
+        {
+          "name": "hu29_2012_50cm.shx",
+          "bytes": 108,
+          "sha256": "3d10c0c030a7fba92546d76f6ad09169c82007fb287c9385510dfc17b965ca61"
+        },
+        {
+          "name": "hu30_2012_25cm.shx",
+          "bytes": 108,
+          "sha256": "b77b15e905fadbbb45a4630fb5cd84977e45cce695bf74009a8f95b46b83b9b2"
+        },
+        {
+          "name": "hu30_2012_50cm.shx",
+          "bytes": 108,
+          "sha256": "b3bbd8b9a5ef1c27f1a07761f8deea65ac98a1b5d63db14ee33243106bc49e9d"
+        },
+        {
+          "name": "hu31_2012_25cm.shx",
+          "bytes": 108,
+          "sha256": "463bcc9c98b251a5d378d4283f1acf9fa3919b3c5c56855a8188228434afdbad"
+        },
+        {
+          "name": "hu31_2012_50cm.shx",
+          "bytes": 108,
+          "sha256": "d50c54511662e2cb9a159f0cdd7438ee2a8930cdc82b544e0a0606fcf3dcb055"
+        },
+        {
+          "name": "hu28_2012_25cm.shp.xml",
+          "bytes": 5243,
+          "sha256": "a0459aaa9f839306fe13057aa1f4aac423672287c2394154741b3a73dcdb7b53"
+        },
+        {
+          "name": "hu29_2012_25cm.shp.xml",
+          "bytes": 5282,
+          "sha256": "01c78ddb78d2bb532812dacfdbe179ad9b5b8bab766163dff078c830fb8c0019"
+        },
+        {
+          "name": "hu29_2012_50cm.shp.xml",
+          "bytes": 5282,
+          "sha256": "daee97276aaaee59ca3eb4c501d0c12fcc5c923f6e051c9e30508de79385f09f"
+        },
+        {
+          "name": "hu30_2012_25cm.shp.xml",
+          "bytes": 5282,
+          "sha256": "a91197722e3e9d2b458722b1ebf6184f47cedf14e52b6231ee4144b3cfb4cd80"
+        },
+        {
+          "name": "hu30_2012_50cm.shp.xml",
+          "bytes": 5282,
+          "sha256": "7fe06cb08ee39073bae7762a654a7e1fc0054382b26cabb0c8358976aa0594d2"
+        },
+        {
+          "name": "hu31_2012_25cm.shp.xml",
+          "bytes": 5281,
+          "sha256": "4cac1a370e56494b6540fa9690970164769a8cd635718732bf921c715a47b018"
+        },
+        {
+          "name": "hu31_2012_50cm.shp.xml",
+          "bytes": 5281,
+          "sha256": "8b6dba39b793d8bb7b1dc3f1aa5d3605404c3415b17b1d7eeabd54e1e16927c3"
+        },
+        {
+          "name": "hu28_2012_25cm.dbf",
+          "bytes": 120,
+          "sha256": "b66825f837c764b747ca4505caf53d920936c3135acf1ed3fe3270ce661f623c"
+        },
+        {
+          "name": "hu29_2012_25cm.dbf",
+          "bytes": 120,
+          "sha256": "b66825f837c764b747ca4505caf53d920936c3135acf1ed3fe3270ce661f623c"
+        },
+        {
+          "name": "hu29_2012_50cm.dbf",
+          "bytes": 120,
+          "sha256": "d2d74a7ca1a6c5ecaa2d6bde609f5f38105a7adfbce5bdf9244a8d9abaacf9fb"
+        },
+        {
+          "name": "hu30_2012_25cm.dbf",
+          "bytes": 120,
+          "sha256": "b66825f837c764b747ca4505caf53d920936c3135acf1ed3fe3270ce661f623c"
+        },
+        {
+          "name": "hu30_2012_50cm.dbf",
+          "bytes": 120,
+          "sha256": "d2d74a7ca1a6c5ecaa2d6bde609f5f38105a7adfbce5bdf9244a8d9abaacf9fb"
+        },
+        {
+          "name": "hu31_2012_25cm.dbf",
+          "bytes": 120,
+          "sha256": "b66825f837c764b747ca4505caf53d920936c3135acf1ed3fe3270ce661f623c"
+        },
+        {
+          "name": "hu31_2012_50cm.dbf",
+          "bytes": 120,
+          "sha256": "d2d74a7ca1a6c5ecaa2d6bde609f5f38105a7adfbce5bdf9244a8d9abaacf9fb"
+        },
+        {
+          "name": "hu28_2012_25cm.prj",
+          "bytes": 406,
+          "sha256": "e04995bf8f57fc2932ab05a3cd138799d2cfeee11400aff136a22d0da0becf5c"
+        },
+        {
+          "name": "hu29_2012_25cm.prj",
+          "bytes": 432,
+          "sha256": "916feed32a75a921e9e8b6dd8654cf1ab1090b4e0c463be9c6bc0d97ef115295"
+        },
+        {
+          "name": "hu29_2012_50cm.prj",
+          "bytes": 432,
+          "sha256": "916feed32a75a921e9e8b6dd8654cf1ab1090b4e0c463be9c6bc0d97ef115295"
+        },
+        {
+          "name": "hu30_2012_25cm.prj",
+          "bytes": 432,
+          "sha256": "3dcd2bf1142b8b39266a4c6cae9c95bd4b3f0ace57173d5f999aa6bb2bf0316e"
+        },
+        {
+          "name": "hu30_2012_50cm.prj",
+          "bytes": 432,
+          "sha256": "3dcd2bf1142b8b39266a4c6cae9c95bd4b3f0ace57173d5f999aa6bb2bf0316e"
+        },
+        {
+          "name": "hu31_2012_25cm.prj",
+          "bytes": 431,
+          "sha256": "c98299c1999445dfbd6a82494fd7ec88913fb024362e88005ef3e32c22162a81"
+        },
+        {
+          "name": "hu31_2012_50cm.prj",
+          "bytes": 431,
+          "sha256": "c98299c1999445dfbd6a82494fd7ec88913fb024362e88005ef3e32c22162a81"
+        },
+        {
+          "name": "hu28_2012_25cm.sbn",
+          "bytes": 132,
+          "sha256": "97f671c04b5bf6a2eb2c1cd727b2121104a43ef94876ccc0b8494c83db07578b"
+        },
+        {
+          "name": "hu29_2012_25cm.sbn",
+          "bytes": 132,
+          "sha256": "5923f93b37f06bc82f172ce062b58b982816d0f05ef23ac142cbfe111da6c4ad"
+        },
+        {
+          "name": "hu29_2012_50cm.sbn",
+          "bytes": 132,
+          "sha256": "d6ceaedaa9b08bf410abd358709155d58faf2d9df3cd98f0e1160e032b3b4758"
+        },
+        {
+          "name": "hu30_2012_25cm.sbn",
+          "bytes": 132,
+          "sha256": "32a2c30d014b72ec493ed4f463076ae313fd2db536b3f300df70925d6ccf3a3f"
+        },
+        {
+          "name": "hu30_2012_50cm.sbn",
+          "bytes": 132,
+          "sha256": "e6ccc21ec3e144971100c56d5688ccd60a6da127b98f9baa46f768c848d07fc0"
+        },
+        {
+          "name": "hu31_2012_25cm.sbn",
+          "bytes": 132,
+          "sha256": "7d262433f8845a22ec02901352d9d44fce05fc473d5a689e3480b7d708dc1fa1"
+        },
+        {
+          "name": "hu31_2012_50cm.sbn",
+          "bytes": 132,
+          "sha256": "2cef9f098350ed8adc00616cf1a27ef774e5ef7c1443cd56d2b0e9dafe8b1254"
+        },
+        {
+          "name": "hu28_2012_25cm.sbx",
+          "bytes": 116,
+          "sha256": "4ee4b106882ef1cb2d559caff2d1ba188582b9b45f2072af257d3250ce6a4453"
+        },
+        {
+          "name": "hu29_2012_25cm.sbx",
+          "bytes": 116,
+          "sha256": "d4b25c41b07ab45d981481860a16b2e8d882df3348f042c1c68a48b03848ef77"
+        },
+        {
+          "name": "hu29_2012_50cm.sbx",
+          "bytes": 116,
+          "sha256": "b48a82af623eab09b8937da157273c527d61a1ab410784a927b581cd431a92e7"
+        },
+        {
+          "name": "hu30_2012_25cm.sbx",
+          "bytes": 116,
+          "sha256": "ba34b925af43352361bcb5dc17c6e99312e40b9e955f1d16690051d9c2a14f28"
+        },
+        {
+          "name": "hu30_2012_50cm.sbx",
+          "bytes": 116,
+          "sha256": "5e7849027b05018742347cc0ace250ec45c85454df57989e2b946f73b7496800"
+        },
+        {
+          "name": "hu31_2012_25cm.sbx",
+          "bytes": 116,
+          "sha256": "06840b212f13d92d46721902cc428a21acd2f677034712f951b560fe844f13b4"
+        },
+        {
+          "name": "hu31_2012_50cm.sbx",
+          "bytes": 116,
+          "sha256": "cc110dfc2024fb2032b063f33a1b6c178257f72fed18e924aa6a3ec20e3ace19"
+        },
+        {
+          "name": "hu28_2012_25cm.shp",
+          "bytes": 1796,
+          "sha256": "92459e5aeb48ec24477dd3c5b6c1861effb7b763ffa7893a5b58b3f2c21c8014"
+        },
+        {
+          "name": "hu29_2012_25cm.shp",
+          "bytes": 844,
+          "sha256": "cf2bab64789d966047f7ce6ab2de45b680d9efb71979eddcc5c2da0fa6bc8469"
+        },
+        {
+          "name": "hu29_2012_50cm.shp",
+          "bytes": 684,
+          "sha256": "062eef6b00715782f4c2f9066dd2dc9d61a145a1b17a4dfde26ae6aff81a1fed"
+        },
+        {
+          "name": "hu30_2012_25cm.shp",
+          "bytes": 1004,
+          "sha256": "9affac543d6f0e021adef3244122b7f8857788db115ca05addce53ba2781cf6d"
+        },
+        {
+          "name": "hu30_2012_50cm.shp",
+          "bytes": 3404,
+          "sha256": "da256e48a7d1b850704d38cc8b3302a11a982d647ce4b940bcef7745e2e7a6fe"
+        },
+        {
+          "name": "hu31_2012_25cm.shp",
+          "bytes": 2292,
+          "sha256": "3168faea5bd9b82d0c171212a85c2597ba910adc181a0a2fc1e7edc052cb8df4"
+        }
+      ],
+      "cnig_dates_require_field_semantic_review": true,
+      "icv_pixel_lineage_verified": false
+    },
+    "geodetic_geographic_bbox": [
+      -0.3736482624356506,
+      39.42441762233995,
+      -0.27720833167956477,
+      39.49023461811561
+    ],
+    "geodetic_alternative_queries": [
+      {
+        "layer": "RED_REGENTE",
+        "url": "https://www.ign.es/wfs/redes-geodesicas?service=WFS&version=2.0.0&request=GetFeature&typeNames=RED_REGENTE&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84&bbox=-0.3736482624356506%2C39.42441762233995%2C-0.27720833167956477%2C39.49023461811561%2Curn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84&outputFormat=application%2Fjson&count=1000",
+        "redirects": [],
+        "final_url": "https://www.ign.es/wfs/redes-geodesicas?service=WFS&version=2.0.0&request=GetFeature&typeNames=RED_REGENTE&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84&bbox=-0.3736482624356506%2C39.42441762233995%2C-0.27720833167956477%2C39.49023461811561%2Curn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84&outputFormat=application%2Fjson&count=1000",
+        "http": 200,
+        "mime": "application/json",
+        "bytes": 147,
+        "sha256": "3878c91b3cab940daf0143233306f8bdf91d2af4d52c92e2edc11910fada1d8a",
+        "status": "received",
+        "receipt": {
+          "layer": "RED_REGENTE",
+          "response_crs": "OGC:CRS84",
+          "declared_crs": null,
+          "feature_count": 0,
+          "nearby_candidates": [],
+          "sha256": "3878c91b3cab940daf0143233306f8bdf91d2af4d52c92e2edc11910fada1d8a",
+          "bytes": 147
+        }
+      },
+      {
+        "layer": "RED_ROI",
+        "url": "https://www.ign.es/wfs/redes-geodesicas?service=WFS&version=2.0.0&request=GetFeature&typeNames=RED_ROI&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84&bbox=-0.3736482624356506%2C39.42441762233995%2C-0.27720833167956477%2C39.49023461811561%2Curn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84&outputFormat=application%2Fjson&count=1000",
+        "redirects": [],
+        "final_url": "https://www.ign.es/wfs/redes-geodesicas?service=WFS&version=2.0.0&request=GetFeature&typeNames=RED_ROI&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84&bbox=-0.3736482624356506%2C39.42441762233995%2C-0.27720833167956477%2C39.49023461811561%2Curn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84&outputFormat=application%2Fjson&count=1000",
+        "http": 200,
+        "mime": "application/json",
+        "bytes": 147,
+        "sha256": "3d73a6813702c8785b7476cd97e3bbbda5ef3dd782449ab8bd6cce94682ae1f4",
+        "status": "received",
+        "receipt": {
+          "layer": "RED_ROI",
+          "response_crs": "OGC:CRS84",
+          "declared_crs": null,
+          "feature_count": 0,
+          "nearby_candidates": [],
+          "sha256": "3d73a6813702c8785b7476cd97e3bbbda5ef3dd782449ab8bd6cce94682ae1f4",
+          "bytes": 147
+        }
+      }
+    ],
+    "absolute_accuracy": {
+      "status": "BLOCKED",
+      "eligible_independent_checkpoints": 0,
+      "rmse_x_m": null,
+      "rmse_y_m": null
+    },
+    "roi_2012_catalog": {
+      "url": "https://centrodedescargas.cnig.es/CentroDescargas/catalogo.do?Serie=COREI",
+      "redirects": [],
+      "method": "GET"
+    },
+    "roi_catalog_error": {
+      "type": "HTTPError",
+      "detail": "HTTP Error 404: "
+    },
+    "cnig_search_protocol": {
+      "url": "https://centrodedescargas.cnig.es/CentroDescargas/buscadorCatalogo.do?codFamilia=PNOAH",
+      "redirects": [],
+      "method": "GET",
+      "status": "received",
+      "http": 200,
+      "final_url": "https://centrodedescargas.cnig.es/CentroDescargas/buscadorCatalogo.do?codFamilia=PNOAH",
+      "bytes": 385571,
+      "sha256": "843421df5b5f32f0ee73334bea6baaa4895f919ca20ebe960887036e0af0e252",
+      "mime": "text/html",
+      "public_script_paths": [
+        "/CentroDescargas/proj4js/proj4.js",
+        "/CentroDescargas/proj4js/defs/EPSG25828.js",
+        "/CentroDescargas/proj4js/defs/EPSG25829.js",
+        "/CentroDescargas/proj4js/defs/EPSG25830.js",
+        "/CentroDescargas/proj4js/defs/EPSG25831.js",
+        "/CentroDescargas/proj4js/defs/EPSG23028.js",
+        "/CentroDescargas/proj4js/defs/EPSG23029.js",
+        "/CentroDescargas/proj4js/defs/EPSG23030.js",
+        "/CentroDescargas/proj4js/defs/EPSG23031.js",
+        "/CentroDescargas/js/jquery-latest.js",
+        "/CentroDescargas/js/jquery.js",
+        "/CentroDescargas/js/jquery-ui.min.js",
+        "/CentroDescargas/js/hojas50.js",
+        "/CentroDescargas/conf/municipios.js",
+        "/CentroDescargas/js/configVisor.js",
+        "/CentroDescargas/js/wicket_new.js",
+        "/CentroDescargas/js/funciones.js",
+        "/CentroDescargas/js/msj.js",
+        "/CentroDescargas/ol5/ol.js",
+        "/CentroDescargas/js/configVisor.js",
+        "/CentroDescargas/jsShp/jszip-utils.js",
+        "/CentroDescargas/jsShp/jszip.js",
+        "/CentroDescargas/jsShp/preprocess.js",
+        "/CentroDescargas/jsShp/preview.js",
+        "/CentroDescargas/js/hojas50.js",
+        "/CentroDescargas/conf/capasVisor.js",
+        "/CentroDescargas/conf/capasVisor2.js",
+        "/CentroDescargas/conf/capasFondo.js",
+        "/CentroDescargas/js/menunew.js",
+        "/CentroDescargas/js/jquery-ui.min.js",
+        "/CentroDescargas/js/arriba.js"
+      ],
+      "relevant_public_scripts": [
+        {
+          "url": "https://centrodedescargas.cnig.es/CentroDescargas/proj4js/proj4.js",
+          "redirects": [],
+          "method": "GET",
+          "status": "received",
+          "http": 200,
+          "final_url": "https://centrodedescargas.cnig.es/CentroDescargas/proj4js/proj4.js",
+          "bytes": 73894,
+          "sha256": "30d241c227300e5f09ba38618cfa6be0f254cdf3da4d5830564a9ddb85090fd2",
+          "mime": "text/javascript",
+          "public_search_occurrences": 0,
+          "public_search_excerpts": []
+        },
+        {
+          "url": "https://centrodedescargas.cnig.es/CentroDescargas/proj4js/defs/EPSG25828.js",
+          "redirects": [],
+          "method": "GET",
+          "status": "received",
+          "http": 200,
+          "final_url": "https://centrodedescargas.cnig.es/CentroDescargas/proj4js/defs/EPSG25828.js",
+          "bytes": 100,
+          "sha256": "b8001e81d96415ce0e922afed9ebe5460cbf387cbcfe9aa7f1bbf12c8e1b26a1",
+          "mime": "text/javascript",
+          "public_search_occurrences": 0,
+          "public_search_excerpts": []
+        },
+        {
+          "url": "https://centrodedescargas.cnig.es/CentroDescargas/proj4js/defs/EPSG25829.js",
+          "redirects": [],
+          "method": "GET",
+          "status": "received",
+          "http": 200,
+          "final_url": "https://centrodedescargas.cnig.es/CentroDescargas/proj4js/defs/EPSG25829.js",
+          "bytes": 100,
+          "sha256": "f056102b9d54802b8b19b9106316a17b05631bc9b4d5e71fd65f87d0781dbdf7",
+          "mime": "text/javascript",
+          "public_search_occurrences": 0,
+          "public_search_excerpts": []
+        },
+        {
+          "url": "https://centrodedescargas.cnig.es/CentroDescargas/proj4js/defs/EPSG25830.js",
+          "redirects": [],
+          "method": "GET",
+          "status": "received",
+          "http": 200,
+          "final_url": "https://centrodedescargas.cnig.es/CentroDescargas/proj4js/defs/EPSG25830.js",
+          "bytes": 100,
+          "sha256": "f37f71b3bbb50d45357d4c574665bf9b5396b4ccb8988f5f68567b067d8ee4a4",
+          "mime": "text/javascript",
+          "public_search_occurrences": 0,
+          "public_search_excerpts": []
+        },
+        {
+          "url": "https://centrodedescargas.cnig.es/CentroDescargas/proj4js/defs/EPSG25831.js",
+          "redirects": [],
+          "method": "GET",
+          "status": "received",
+          "http": 200,
+          "final_url": "https://centrodedescargas.cnig.es/CentroDescargas/proj4js/defs/EPSG25831.js",
+          "bytes": 100,
+          "sha256": "b4949b0376393e5e21aa6dc199e2a0fdb375deba82a0222d1251fb82f2f8dc09",
+          "mime": "text/javascript",
+          "public_search_occurrences": 0,
+          "public_search_excerpts": []
+        },
+        {
+          "url": "https://centrodedescargas.cnig.es/CentroDescargas/proj4js/defs/EPSG23028.js",
+          "redirects": [],
+          "method": "GET",
+          "status": "received",
+          "http": 200,
+          "final_url": "https://centrodedescargas.cnig.es/CentroDescargas/proj4js/defs/EPSG23028.js",
+          "bytes": 106,
+          "sha256": "7fd7ca7b81b3b998506e5d533f31a8f8222d400613bdea8f9a9f672cd5eba642",
+          "mime": "text/javascript",
+          "public_search_occurrences": 0,
+          "public_search_excerpts": []
+        }
+      ]
+    },
+    "cnig_cog_acquired": false
+  }
+}

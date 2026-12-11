@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "checkpoint": "39A.5.4.1",
+  "source_commit": "8cc87329326966bee1779ae76c45cacbafbbd117",
+  "run": 47885503673,
+  "job": 146861392306,
+  "artifact_id": 16089805600,
+  "zip_sha256": "c74262249363d7325ad4401507689bea9ff9731af1371404d81bef095df52e00",
+  "zip_crc_verified": true,
+  "transport_report_sha256": "67bde7135a7bbe9154c4b772827b726e5fb900c5d0ad10a568e7b85b1cb55651",
+  "flight_capabilities_sha256": "a2dc3f2874ebed744bc5a25d818ab62cbe72b01f44ab8d217d92e2f90e706184",
+  "flight_samples": [
+    {
+      "ij": [
+        512,
+        512
+      ],
+      "sha256": "fe57d55a69751dd6c9cdf7fc5336c4073ee7e6e41d20d60d62f931927b1bcbed"
+    },
+    {
+      "ij": [
+        256,
+        256
+      ],
+      "sha256": "6dc246d55cddc27b1b081f8a401db3da92bd4f61937b100fb7c43add06ef183e"
+    },
+    {
+      "ij": [
+        768,
+        768
+      ],
+      "sha256": "143fdbd39473222908809fba8f43e28068aa39ed03b52f0d9ed117a53c69e8a4"
+    }
+  ],
+  "flight": "PNOA_2012_CVAL_VAL",
+  "capture_date_reported": "2012-07-20",
+  "regional_declared_gsd_m": 0.35,
+  "frames": [
+    {
+      "id": "P-0142_0722_045_5195",
+      "digital_copy_id": 251309
+    },
+    {
+      "id": "P-0142_0722_045_5196",
+      "digital_copy_id": 251310
+    },
+    {
+      "id": "P-0142_0722_045_5197",
+      "digital_copy_id": 251311
+    },
+    {
+      "id": "P-0142_0722_045_5198",
+      "digital_copy_id": 251312
+    },
+    {
+      "id": "P-0142_0722_046_5185",
+      "digital_copy_id": 251334
+    },
+    {
+      "id": "P-0142_0722_046_5186",
+      "digital_copy_id": 251335
+    },
+    {
+      "id": "P-0142_0722_046_5187",
+      "digital_copy_id": 251336
+    },
+    {
+      "id": "P-0142_0722_046_5188",
+      "digital_copy_id": 251337
+    }
+  ],
+  "sampled_ign_grid": {
+    "official": "0722-2 El Grao",
+    "actual": "0722-1 València",
+    "version": "20260303",
+    "sample_count_each": 3,
+    "not_icv_sheet_identity": true
+  },
+  "original_raster_acquired": false,
+  "aoi_coverage_verified": false,
+  "capture_date_verified": false,
+  "positional_accuracy_verified": false,
+  "redistribution_authorized": false,
+  "sporting_ready": false,
+  "motion_authorized": false
+}

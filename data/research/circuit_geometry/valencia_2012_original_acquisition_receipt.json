@@ -1,0 +1,226 @@
+{
+  "source_commit": "008a4386f814d3323730f1df11c6112ee68041b8",
+  "workflow": 47942680607,
+  "job": 147059957154,
+  "artifact": 16116353150,
+  "artifact_sha256": "5313410b8eea005e9e28e6fbe2ca8be56faf84c537b518af11837f477bf444e1",
+  "artifact_crc_verified": true,
+  "direct_report_sha256": "16ff47718c56508ed1ef7c70e199fdaa5055498b950821ee3b7209d848e937d4",
+  "report": {
+    "checkpoint": "39A.5.4.direct",
+    "self_tests": [
+      "explicit_public_url",
+      "explicit_directory",
+      "https_upgrade",
+      "wrong_host",
+      "filename_mismatch",
+      "query_rejected",
+      "relative_without_origin",
+      "two_expected_sheets",
+      "incomplete_coverage_rejected",
+      "exact_mask_union",
+      "duplicate_mask_not_counted"
+    ],
+    "requests": {
+      "wfs": {
+        "url": "https://terramapas.icv.gva.es/0202_2012CVAL0050?service=wfs&request=GetFeature&version=2.0.0&Typenames=distribucion_descargas&srsName=EPSG%3A3857&outputformat=geojsonstream",
+        "redirects": [],
+        "final_url": "https://terramapas.icv.gva.es/0202_2012CVAL0050?service=wfs&request=GetFeature&version=2.0.0&Typenames=distribucion_descargas&srsName=EPSG%3A3857&outputformat=geojsonstream",
+        "http": 200,
+        "mime": "application/json",
+        "bytes": 892147,
+        "sha256": "47bc57f7b43486fbabf3bb9fa00a273cb7c890a57fc0d40651322535e27e52c3",
+        "status": "received"
+      },
+      "cnig_catalog": {
+        "url": "https://centrodedescargas.cnig.es/CentroDescargas/catalogo.do?Serie=PNOAH",
+        "redirects": [],
+        "final_url": "https://centrodedescargas.cnig.es/CentroDescargas/catalogo.do?Serie=PNOAH",
+        "http": 200,
+        "mime": "text/html",
+        "bytes": 257624,
+        "sha256": "82096272faf3c829ae51df46983824d2325e64ef3583458ea9f9da7b3af2c9d4",
+        "status": "received"
+      }
+    },
+    "sheets": [
+      {
+        "sheet": "0722_3-1",
+        "id": "455",
+        "bounds": [
+          727400,
+          4370879.999999999,
+          734910,
+          4375929.999999999
+        ],
+        "declared_pixel_spacing": "0050",
+        "nom_tiffrgb": "020201_2012PVAL0050_25830_8bits_RGB_0722_3-1.tif",
+        "link_tiffrgb": "https://descargas.icv.gva.es/dcd/02_imagen/02_ortofoto/2012_CVAL_0050/01_Imagen/01_25830_01_8bits_01_RGB_02_TIFJPG/020201_2012PVAL0050_25830_8bits_RGB_0722_3-1.tif",
+        "location_rgb": "/datos_apl/dce/02_Imagen/02_Ortofoto/2012_CVAL_0050/01_Imagen/01_25830_01_8bits_01_RGB_02_TIFJPG/h10_0722_3-1.tif",
+        "filename": "020201_2012PVAL0050_25830_8bits_RGB_0722_3-1.tif",
+        "download_url": "https://descargas.icv.gva.es/dcd/02_imagen/02_ortofoto/2012_CVAL_0050/01_Imagen/01_25830_01_8bits_01_RGB_02_TIFJPG/020201_2012PVAL0050_25830_8bits_RGB_0722_3-1.tif",
+        "link_status": "direct_public_link"
+      },
+      {
+        "sheet": "0722_3-2",
+        "id": "456",
+        "bounds": [
+          727530,
+          4366249.999999998,
+          735050,
+          4371300
+        ],
+        "declared_pixel_spacing": "0050",
+        "nom_tiffrgb": "020201_2012PVAL0050_25830_8bits_RGB_0722_3-2.tif",
+        "link_tiffrgb": "https://descargas.icv.gva.es/dcd/02_imagen/02_ortofoto/2012_CVAL_0050/01_Imagen/01_25830_01_8bits_01_RGB_02_TIFJPG/020201_2012PVAL0050_25830_8bits_RGB_0722_3-2.tif",
+        "location_rgb": "/datos_apl/dce/02_Imagen/02_Ortofoto/2012_CVAL_0050/01_Imagen/01_25830_01_8bits_01_RGB_02_TIFJPG/h10_0722_3-2.tif",
+        "filename": "020201_2012PVAL0050_25830_8bits_RGB_0722_3-2.tif",
+        "download_url": "https://descargas.icv.gva.es/dcd/02_imagen/02_ortofoto/2012_CVAL_0050/01_Imagen/01_25830_01_8bits_01_RGB_02_TIFJPG/020201_2012PVAL0050_25830_8bits_RGB_0722_3-2.tif",
+        "link_status": "direct_public_link"
+      }
+    ],
+    "files": [
+      {
+        "sheet": "0722_3-1",
+        "declared_filename": "020201_2012PVAL0050_25830_8bits_RGB_0722_3-1.tif",
+        "url": "https://descargas.icv.gva.es/dcd/02_imagen/02_ortofoto/2012_CVAL_0050/01_Imagen/01_25830_01_8bits_01_RGB_02_TIFJPG/020201_2012PVAL0050_25830_8bits_RGB_0722_3-1.tif",
+        "redirects": [],
+        "final_url": "https://descargas.icv.gva.es/dcd/02_imagen/02_ortofoto/2012_CVAL_0050/01_Imagen/01_25830_01_8bits_01_RGB_02_TIFJPG/020201_2012PVAL0050_25830_8bits_RGB_0722_3-1.tif",
+        "http": 200,
+        "mime": "image/tiff",
+        "bytes": 104962773,
+        "sha256": "0a3bc4456c027bde8b37feb73ecc6994a3c0fb073526da6594ebf6fb3c51d62d",
+        "status": "original_candidate_received_validated",
+        "raster": {
+          "source": "ICV",
+          "name": "020201_2012PVAL0050_25830_8bits_RGB_0722_3-1.tif",
+          "sha256": "0a3bc4456c027bde8b37feb73ecc6994a3c0fb073526da6594ebf6fb3c51d62d",
+          "bytes": 104962773,
+          "crs": "EPSG:25830",
+          "bounds": [
+            727400,
+            4370880,
+            734910,
+            4375930
+          ],
+          "dimensions_px": [
+            15020,
+            10100
+          ],
+          "pixel_spacing_m": [
+            0.5,
+            0.5
+          ],
+          "affine": [
+            0.5,
+            0,
+            727400,
+            0,
+            -0.5,
+            4375930
+          ],
+          "layout_tag": null,
+          "tiled": true,
+          "valid_fixed_grid_samples": 8576,
+          "fixed_grid_size": 16384,
+          "capture_date_verified": false,
+          "positional_accuracy_verified": false,
+          "raw_retained": false
+        },
+        "coverage": {
+          "mask_semantics": "all three GDAL band masks valid; absence of declared nodata is not proof of road or seam quality",
+          "nodata": null,
+          "mask_flags": [
+            [
+              "1"
+            ],
+            [
+              "1"
+            ],
+            [
+              "1"
+            ]
+          ]
+        }
+      },
+      {
+        "sheet": "0722_3-2",
+        "declared_filename": "020201_2012PVAL0050_25830_8bits_RGB_0722_3-2.tif",
+        "url": "https://descargas.icv.gva.es/dcd/02_imagen/02_ortofoto/2012_CVAL_0050/01_Imagen/01_25830_01_8bits_01_RGB_02_TIFJPG/020201_2012PVAL0050_25830_8bits_RGB_0722_3-2.tif",
+        "redirects": [],
+        "final_url": "https://descargas.icv.gva.es/dcd/02_imagen/02_ortofoto/2012_CVAL_0050/01_Imagen/01_25830_01_8bits_01_RGB_02_TIFJPG/020201_2012PVAL0050_25830_8bits_RGB_0722_3-2.tif",
+        "http": 200,
+        "mime": "image/tiff",
+        "bytes": 92456510,
+        "sha256": "7cfe387e4ba88dd44c4686983bc72a04a4e7c8a8adc3386b8bdd294117846896",
+        "status": "original_candidate_received_validated",
+        "raster": {
+          "source": "ICV",
+          "name": "020201_2012PVAL0050_25830_8bits_RGB_0722_3-2.tif",
+          "sha256": "7cfe387e4ba88dd44c4686983bc72a04a4e7c8a8adc3386b8bdd294117846896",
+          "bytes": 92456510,
+          "crs": "EPSG:25830",
+          "bounds": [
+            727530,
+            4366250,
+            735050,
+            4371300
+          ],
+          "dimensions_px": [
+            15040,
+            10100
+          ],
+          "pixel_spacing_m": [
+            0.5,
+            0.5
+          ],
+          "affine": [
+            0.5,
+            0,
+            727530,
+            0,
+            -0.5,
+            4371300
+          ],
+          "layout_tag": null,
+          "tiled": true,
+          "valid_fixed_grid_samples": 10112,
+          "fixed_grid_size": 16384,
+          "capture_date_verified": false,
+          "positional_accuracy_verified": false,
+          "raw_retained": false
+        },
+        "coverage": {
+          "mask_semantics": "all three GDAL band masks valid; absence of declared nodata is not proof of road or seam quality",
+          "nodata": null,
+          "mask_flags": [
+            [
+              "1"
+            ],
+            [
+              "1"
+            ],
+            [
+              "1"
+            ]
+          ]
+        }
+      }
+    ],
+    "cnig_files": [],
+    "original_raster_acquired": true,
+    "aoi_coverage_verified": true,
+    "capture_date_verified": false,
+    "positional_accuracy_verified": false,
+    "redistribution_authorized": false,
+    "sporting_ready": false,
+    "motion_authorized": false,
+    "acquisition_status": "BLOCKED",
+    "sheet_polygon_coverage_fraction": 1,
+    "original_sheet_count": 2,
+    "valid_source_mask_pixels": 50331648,
+    "aoi_total_pixels": 50331648,
+    "valid_source_mask_fraction": 1,
+    "cnig_explicit_candidates": []
+  }
+}

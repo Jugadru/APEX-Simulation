@@ -1,0 +1,95 @@
+{
+  "source_commit": "bd1904a2f3b3c0b6cc39f98d1f4e061f26408d9f",
+  "direct_run": 48087725831,
+  "direct_job": 147552697061,
+  "artifact": 16181718565,
+  "artifact_sha256": "fe927cc1e071f0a2684072a40e206dd39ec820916abbc821a41f84708bc89368",
+  "artifact_crc_verified": true,
+  "direct_report_sha256": "c508fb8c736d42ddc7c84b2b9f452772fa6d732316839cc8d75d96d65dd99a66",
+  "original_files": [
+    {
+      "sheet": "0722_3-1",
+      "sha256": "0a3bc4456c027bde8b37feb73ecc6994a3c0fb073526da6594ebf6fb3c51d62d",
+      "bytes": 104962773,
+      "status": "original_candidate_received_validated"
+    },
+    {
+      "sheet": "0722_3-2",
+      "sha256": "7cfe387e4ba88dd44c4686983bc72a04a4e7c8a8adc3386b8bdd294117846896",
+      "bytes": 92456510,
+      "status": "original_candidate_received_validated"
+    }
+  ],
+  "mask_pixels": 50331648,
+  "overlap": {
+    "bounds_epsg25830": [
+      728064,
+      4370880,
+      732160,
+      4371300
+    ],
+    "width_px": 8192,
+    "height_px": 840,
+    "valid_pairs": 6881280,
+    "equal_rgb_pixels": 108178,
+    "mae_rgb": [
+      4.993431599934896,
+      4.846399361746652,
+      5.190442621140253
+    ],
+    "rmse_rgb": [
+      6.378870459978914,
+      6.1909955080069174,
+      6.638584146740462
+    ],
+    "max_abs_rgb": [
+      47,
+      44,
+      52
+    ],
+    "not_positional_accuracy": true
+  },
+  "csw_latest": {
+    "url": "https://catalogo.icv.gva.es/geonetwork/srv/spa/csw?service=CSW&version=2.0.2&request=GetRecordById&id=spaicv0202_2012CVAL0050&elementSetName=full&outputSchema=http%3A%2F%2Fwww.isotc211.org%2F2005%2Fgmd",
+    "redirects": [],
+    "status": "BLOCKED",
+    "error": "URLError",
+    "detail": "<urlopen error timed out>"
+  },
+  "prior_license_receipt": "valencia_2012_overlap_license_receipt.json",
+  "auxiliary": [
+    {
+      "url": "https://centrodedescargas.cnig.es/CentroDescargas/documentos/PNOA_Historico_documentacion.zip",
+      "redirects": [],
+      "method": "GET",
+      "status": "archive_received_inventory_only",
+      "http": 200,
+      "final_url": "https://centrodedescargas.cnig.es/CentroDescargas/documentos/PNOA_Historico_documentacion.zip",
+      "bytes": 554675,
+      "sha256": "296d4a9177ca6f4fb28d9e00562a108fada94094d2917e23283b86bfec4679bf",
+      "mime": "application/zip",
+      "member_count": 22,
+      "2012_members": [
+        {
+          "name": "Resoluciones_y_Fechas_PNOA2012.zip",
+          "bytes": 27805
+        }
+      ],
+      "crc_ok": true,
+      "capture_date_verified": false
+    }
+  ],
+  "auxiliary_job": 147552697496,
+  "auxiliary_failure": "KeyError: covered_area_fraction; local reproducer demonstrated invalid Python codec utf8-sig",
+  "wms": {
+    "run": 48087725511,
+    "job": 147552695877,
+    "artifact": 16181237379,
+    "primary_received": 47,
+    "primary_expected": 48,
+    "transparent_pixels": 1048576,
+    "mosaic_sha256": "397b02939dda45ee31fcaacb7d1eca433624b680ae9ac56b34f6af482397ee8a",
+    "artifact_digest_reported": "8d2bab00150bbe2f12604f4957ced8a2647c77c6076a097e119da05707acb3a9"
+  },
+  "sporting_ready": false
+}

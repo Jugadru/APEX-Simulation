@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "circuit": "EUR",
+  "layout": "valencia-1",
+  "race_date": "2012-06-24",
+  "checkpoint": "39A.5.2.4",
+  "source_commit": "d8752f57dbbb554bd46ee1172d32c55f42fa8da4",
+  "run_id": 47697345068,
+  "job_id": 146233229552,
+  "artifact_id": 16008191782,
+  "artifact_size_bytes": 99604614,
+  "artifact_expires_utc": "2026-12-09T20:33:03Z",
+  "artifact_sha256": "a3ae461426d1c5839464d7acffd83f65ea2b2335d066dc18afbf01dfa5055675",
+  "mosaic_sha256_reported": "1dbbeadf9dc7f0f7e0fcfe7008d10d1507675366502bbf56eb6c7b5bb2b71b31",
+  "evidence_basis": "GitHub Actions job logs and artifact API plus independent Python zip CRC, SHA-256 and Rasterio read in current session",
+  "crs": "EPSG:25830",
+  "bounds_m": [
+    728064,
+    4369408,
+    732160,
+    4372480
+  ],
+  "grid_rows_cols": [
+    6,
+    8
+  ],
+  "dimensions_px": [
+    8192,
+    6144
+  ],
+  "requested_pixel_m": 0.5,
+  "icv_received": 48,
+  "icv_expected": 48,
+  "ign_comparisons": 5,
+  "transparent_pixels": 0,
+  "catalog_url": "https://dadesobertes.gva.es/dataset/ortofoto-de-2012-pnoa-de-la-comunitat-valenciana-en-rgb-y-50-cm-de-resolucion",
+  "catalog_declared_product_pixel_m": 0.5,
+  "catalog_regional_flight_interval": [
+    "2012-06-16",
+    "2012-07-28"
+  ],
+  "catalog_license_label": "Creative Commons Attribution",
+  "original_tiff_catalog_url": "https://descargas.icv.gva.es/00/geoprocesos/descarga/index.php?formato=tiffrgb&recurso=0202_2012CVAL0050&tipo=hoja",
+  "ign_auxiliary_catalog_url": "https://centrodedescargas.cnig.es/CentroDescargas/catalogo.do?Serie=PNOAH",
+  "source_independence": "not established; both PNOA",
+  "original_raster_acquired": false,
+  "native_resolution_verified": false,
+  "circuit_coverage_verified": false,
+  "capture_date_verified": false,
+  "positional_accuracy_verified": false,
+  "exact_license_verified": false,
+  "redistribution_authorized": false,
+  "metric_reference_added": false,
+  "sporting_ready": false,
+  "motion_authorized": false,
+  "local_artifact_verification": {
+    "zip_crc": "PASS",
+    "zip_size_bytes": 99604614,
+    "zip_sha256": "a3ae461426d1c5839464d7acffd83f65ea2b2335d066dc18afbf01dfa5055675",
+    "mosaic_sha256": "1dbbeadf9dc7f0f7e0fcfe7008d10d1507675366502bbf56eb6c7b5bb2b71b31",
+    "mosaic_size_bytes": 100168024,
+    "report_sha256": "9d57957e22699a88636abae9edc135ff09b68cdddc49e41f18d3c1b22ae7c365",
+    "notice_sha256": "d15bbfacaa4c3dc90df7ec8659cefd39e0b70de8236f069281eafd137c136ddc",
+    "rasterio_read": "PASS",
+    "crs": "EPSG:25830",
+    "dimensions_px": [
+      8192,
+      6144
+    ],
+    "bands": [
+      "red",
+      "green",
+      "blue",
+      "alpha"
+    ],
+    "dtype": "uint8",
+    "affine": [
+      0.5,
+      0,
+      728064,
+      0,
+      -0.5,
+      4372480
+    ],
+    "alpha_zero": 0,
+    "alpha_nonopaque": 0,
+    "scope": "Integrity and georeferencing only; no historical race-boundary, capture date, original native pixel, or accuracy certification."
+  }
+}

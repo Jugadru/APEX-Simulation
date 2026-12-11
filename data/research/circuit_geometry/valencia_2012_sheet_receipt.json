@@ -1,0 +1,58 @@
+{
+  "source_commit": "a834628837719c48b94390e19b09fde3f7e9eab2",
+  "workflow": 47939650337,
+  "job": 147049472293,
+  "artifact": 16114110897,
+  "zip_sha256": "3edbfdff6280e1df4029a1a3dccac8dae6105354a6cc579b4b538112ad7e2453",
+  "zip_crc_verified": true,
+  "report_sha256": "c933e6b15d1ebe727c48990e94b7668d3e993725fddf38f281909b52c4c6d8fb",
+  "wfs_sha256": "47bc57f7b43486fbabf3bb9fa00a273cb7c890a57fc0d40651322535e27e52c3",
+  "wfs_bytes": 892147,
+  "feature_count": 832,
+  "layer": "distribucion_descargas",
+  "source_crs": "EPSG:3857",
+  "aoi_epsg25830": [
+    728064,
+    4369408,
+    732160,
+    4372480
+  ],
+  "sheets": [
+    {
+      "id": 455,
+      "hoja": "0722_3-1",
+      "bounds": [
+        727400,
+        4370880,
+        734910,
+        4375930
+      ]
+    },
+    {
+      "id": 456,
+      "hoja": "0722_3-2",
+      "bounds": [
+        727530,
+        4366250,
+        735050,
+        4371300
+      ]
+    }
+  ],
+  "polygon_coverage_fraction": 1,
+  "not_raster_coverage": true,
+  "field_names": [
+    "escala_pix",
+    "hoja",
+    "id",
+    "link_ecwrgb",
+    "link_tiffrgb",
+    "location_rgb",
+    "nom_ecwrgb",
+    "nom_tiffrgb"
+  ],
+  "map_observation": "PASS real map EPSG3857; UI selection not verified",
+  "cnig": "ERR_CONNECTION_RESET both URLs",
+  "original_raster_acquired": false,
+  "sporting_ready": false
+}
