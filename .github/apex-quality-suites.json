@@ -2,6 +2,414 @@
   "schema": 1,
   "suites": [
     {
+      "id": "racecraft_invariant_tube_e141",
+      "paths": [
+        "scripts/experimental/race_invariant_tube_e141.gd",
+        "scripts/experimental/race_robust_tracking_e14.gd",
+        "scripts/experimental/race_closed_loop_e13.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "tests/invariant_tube_e141_test.gd",
+        "tools/research/verify_invariant_tube_e141.py",
+        "tools/research/verify_robust_tracking_e14.py"
+      ],
+      "fast_tests": [
+        {
+          "script": "invariant_tube_e141_test.gd",
+          "marker": "INVARIANT_TUBE_E141_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_robust_tracking_e14",
+      "paths": [
+        "scripts/experimental/race_robust_tracking_e14.gd",
+        "scripts/experimental/race_closed_loop_e13.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "tests/robust_tracking_e14_test.gd",
+        "tools/research/verify_robust_tracking_e14.py"
+      ],
+      "fast_tests": [
+        {"script": "robust_tracking_e14_test.gd", "marker": "ROBUST_TRACKING_E14_PASS"}
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_closed_loop_e13",
+      "paths": [
+        "scripts/experimental/race_closed_loop_e13.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "tests/closed_loop_e13_test.gd",
+        "tools/research/verify_closed_loop_e13.py"
+      ],
+      "fast_tests": [
+        {
+          "script": "closed_loop_e13_test.gd",
+          "marker": "CLOSED_LOOP_E13_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_adaptive_estimation_e12",
+      "paths": [
+        "scripts/experimental/race_adaptive_estimator_e12.gd",
+        "scripts/experimental/race_causal_estimator_e1.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "scripts/experimental/race_multi_agent_session_039r9.gd",
+        "scripts/experimental/race_safe_abort_session_039r8.gd",
+        "scripts/experimental/race_adaptive_defense_session_039r7.gd",
+        "scripts/experimental/race_receding_session_039r6.gd",
+        "scripts/experimental/race_trajectory_session_039r5.gd",
+        "scripts/experimental/race_prediction_session_039r4.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "tests/adaptive_estimator_e12_test.gd",
+        "tests/adaptive_live_e12_test.gd",
+        "tools/research/verify_qr_e12.py"
+      ],
+      "fast_tests": [
+        {
+          "script": "adaptive_estimator_e12_test.gd",
+          "marker": "ADAPTIVE_ESTIMATOR_E12_PASS"
+        },
+        {
+          "script": "adaptive_live_e12_test.gd",
+          "marker": "ADAPTIVE_LIVE_E12_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_causal_estimation_e1",
+      "paths": [
+        "scripts/experimental/race_causal_estimator_e1.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "scripts/experimental/race_multi_agent_session_039r9.gd",
+        "scripts/experimental/race_safe_abort_session_039r8.gd",
+        "scripts/experimental/race_adaptive_defense_session_039r7.gd",
+        "scripts/experimental/race_receding_session_039r6.gd",
+        "scripts/experimental/race_trajectory_session_039r5.gd",
+        "scripts/experimental/race_prediction_session_039r4.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "tests/causal_estimator_e1_test.gd",
+        "tests/causal_seam_e1_test.gd",
+        "tests/causal_live_e1_test.gd",
+        "tools/research/compare_causal_estimators_e1.py"
+      ],
+      "fast_tests": [
+        {
+          "script": "causal_estimator_e1_test.gd",
+          "marker": "CAUSAL_ESTIMATOR_E1_PASS"
+        },
+        {
+          "script": "causal_seam_e1_test.gd",
+          "marker": "CAUSAL_SEAM_E1_PASS"
+        },
+        {
+          "script": "causal_live_e1_test.gd",
+          "marker": "CAUSAL_LIVE_E1_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_multi_agent_039r9",
+      "paths": [
+        "scripts/experimental/race_interaction_graph_039r9.gd",
+        "scripts/experimental/race_multi_agent_session_039r9.gd",
+        "scripts/experimental/race_intent_lifecycle_039r8.gd",
+        "scripts/experimental/race_safe_abort_session_039r8.gd",
+        "scripts/experimental/race_rear_defense_policy_039r7.gd",
+        "scripts/experimental/race_adaptive_defense_session_039r7.gd",
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "scripts/experimental/race_receding_session_039r6.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_trajectory_session_039r5.gd",
+        "scripts/experimental/race_gap_prediction_039r4.gd",
+        "scripts/experimental/race_prediction_session_039r4.gd",
+        "scripts/experimental/race_utility_policy_039r3.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/interaction_graph_039r9_test.gd",
+        "tests/multi_agent_session_039r9_test.gd",
+        "tests/multi_agent_live_039r9_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "interaction_graph_039r9_test.gd",
+          "marker": "INTERACTION_GRAPH_039R9_PASS"
+        },
+        {
+          "script": "multi_agent_session_039r9_test.gd",
+          "marker": "MULTI_AGENT_SESSION_039R9_PASS"
+        },
+        {
+          "script": "multi_agent_live_039r9_test.gd",
+          "marker": "MULTI_AGENT_LIVE_039R9_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_safe_abort_039r8",
+      "paths": [
+        "scripts/experimental/race_intent_lifecycle_039r8.gd",
+        "scripts/experimental/race_safe_abort_session_039r8.gd",
+        "scripts/experimental/race_rear_defense_policy_039r7.gd",
+        "scripts/experimental/race_adaptive_defense_session_039r7.gd",
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "scripts/experimental/race_receding_session_039r6.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_trajectory_session_039r5.gd",
+        "scripts/experimental/race_gap_prediction_039r4.gd",
+        "scripts/experimental/race_prediction_session_039r4.gd",
+        "scripts/experimental/race_utility_policy_039r3.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/intent_lifecycle_039r8_test.gd",
+        "tests/safe_abort_session_039r8_test.gd",
+        "tests/safe_abort_live_039r8_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "intent_lifecycle_039r8_test.gd",
+          "marker": "INTENT_LIFECYCLE_039R8_PASS"
+        },
+        {
+          "script": "safe_abort_session_039r8_test.gd",
+          "marker": "SAFE_ABORT_SESSION_039R8_PASS"
+        },
+        {
+          "script": "safe_abort_live_039r8_test.gd",
+          "marker": "SAFE_ABORT_LIVE_039R8_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_adaptive_defense_039r7",
+      "paths": [
+        "scripts/experimental/race_rear_defense_policy_039r7.gd",
+        "scripts/experimental/race_adaptive_defense_session_039r7.gd",
+        "scripts/experimental/race_receding_session_039r6.gd",
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "scripts/experimental/race_trajectory_session_039r5.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_prediction_session_039r4.gd",
+        "scripts/experimental/race_gap_prediction_039r4.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_utility_policy_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/rear_defense_policy_039r7_test.gd",
+        "tests/adaptive_defense_session_039r7_test.gd",
+        "tests/adaptive_defense_live_039r7_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "rear_defense_policy_039r7_test.gd",
+          "marker": "REAR_DEFENSE_POLICY_039R7_PASS"
+        },
+        {
+          "script": "adaptive_defense_session_039r7_test.gd",
+          "marker": "ADAPTIVE_DEFENSE_SESSION_039R7_PASS"
+        },
+        {
+          "script": "adaptive_defense_live_039r7_test.gd",
+          "marker": "ADAPTIVE_DEFENSE_LIVE_039R7_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_receding_039r6",
+      "paths": [
+        "scripts/experimental/race_receding_compare_039r6.gd",
+        "scripts/experimental/race_receding_session_039r6.gd",
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_trajectory_session_039r5.gd",
+        "scripts/experimental/race_gap_prediction_039r4.gd",
+        "scripts/experimental/race_prediction_session_039r4.gd",
+        "scripts/experimental/race_utility_policy_039r3.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/receding_compare_039r6_test.gd",
+        "tests/receding_session_039r6_test.gd",
+        "tests/receding_live_039r6_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "receding_compare_039r6_test.gd",
+          "marker": "RECEDING_COMPARE_039R6_PASS"
+        },
+        {
+          "script": "receding_session_039r6_test.gd",
+          "marker": "RECEDING_SESSION_039R6_PASS"
+        },
+        {
+          "script": "receding_live_039r6_test.gd",
+          "marker": "RECEDING_LIVE_039R6_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_trajectory_039r5",
+      "paths": [
+        "scripts/experimental/race_longitudinal_candidates_039r5.gd",
+        "scripts/experimental/race_trajectory_session_039r5.gd",
+        "scripts/experimental/race_gap_prediction_039r4.gd",
+        "scripts/experimental/race_prediction_session_039r4.gd",
+        "scripts/experimental/race_utility_policy_039r3.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/longitudinal_candidates_039r5_test.gd",
+        "tests/trajectory_session_039r5_test.gd",
+        "tests/trajectory_live_039r5_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "longitudinal_candidates_039r5_test.gd",
+          "marker": "LONGITUDINAL_039R5_PASS"
+        },
+        {
+          "script": "trajectory_session_039r5_test.gd",
+          "marker": "TRAJECTORY_SESSION_039R5_PASS"
+        },
+        {
+          "script": "trajectory_live_039r5_test.gd",
+          "marker": "TRAJECTORY_LIVE_039R5_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_prediction_039r4",
+      "paths": [
+        "scripts/experimental/race_gap_prediction_039r4.gd",
+        "scripts/experimental/race_prediction_session_039r4.gd",
+        "scripts/experimental/race_utility_policy_039r3.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/gap_prediction_039r4_test.gd",
+        "tests/prediction_session_039r4_test.gd",
+        "tests/prediction_live_039r4_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "gap_prediction_039r4_test.gd",
+          "marker": "GAP_PREDICTION_039R4_PASS"
+        },
+        {
+          "script": "prediction_session_039r4_test.gd",
+          "marker": "PREDICTION_SESSION_039R4_PASS"
+        },
+        {
+          "script": "prediction_live_039r4_test.gd",
+          "marker": "PREDICTION_LIVE_039R4_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_utility_039r3",
+      "paths": [
+        "scripts/experimental/race_utility_policy_039r3.gd",
+        "scripts/experimental/race_utility_session_039r3.gd",
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/utility_policy_039r3_test.gd",
+        "tests/utility_session_039r3_test.gd",
+        "tests/utility_live_039r3_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "utility_policy_039r3_test.gd",
+          "marker": "UTILITY_POLICY_039R3_PASS"
+        },
+        {
+          "script": "utility_session_039r3_test.gd",
+          "marker": "UTILITY_SESSION_039R3_PASS"
+        },
+        {
+          "script": "utility_live_039r3_test.gd",
+          "marker": "UTILITY_LIVE_039R3_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_multi_rival_039r2",
+      "paths": [
+        "scripts/experimental/race_multi_rival_039r2.gd",
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/multi_rival_039r2_test.gd",
+        "tests/multi_rival_live_039r2_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "multi_rival_039r2_test.gd",
+          "marker": "MULTI_RIVAL_039R2_PASS"
+        },
+        {
+          "script": "multi_rival_live_039r2_test.gd",
+          "marker": "MULTI_RIVAL_LIVE_039R2_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "racecraft_battle_memory_039r1",
+      "paths": [
+        "scripts/experimental/race_battle_memory_039r1.gd",
+        "scripts/experimental/race_opportunity_observer.gd",
+        "scripts/experimental/race_driver_judgement_033.gd",
+        "tests/battle_memory_039r1_test.gd",
+        "tests/battle_memory_live_039r1_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "battle_memory_039r1_test.gd",
+          "marker": "BATTLE_MEMORY_039R1_PASS"
+        },
+        {
+          "script": "battle_memory_live_039r1_test.gd",
+          "marker": "BATTLE_MEMORY_LIVE_039R1_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "scenario_matrix_2012",
       "paths": [
         "scripts/core/**",
