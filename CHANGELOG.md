@@ -4,6 +4,10 @@
 
 - 048 Side-by-Side Dynamics integrada pela PR #207 (`9869ca5`), FAST pós-merge 46273343071 PASS; 047 continua oficial. 049 Switchback permanece na PR #208, pendente de homologação. [Contrato](docs/APEX_074_SIDE_BY_SIDE.md).
 
+## Unreleased — Racecraft E1.4.3 (isolated switching-aware research)
+
+- Restored seven exact checkpoint files; added FAST registration without removing prior suites. Local reproduction: 411,040 native assertions (single all run), 6,428,076 independent Python checks, 4,128 trajectories, 17,664 stress intervals, 24 mode/certificate combinations. Four split reports and E1.4–E1.4.2 regression reports byte-identical in the preceding execution session. Preserved negative holdout and regime-specific results; strict C2 and existing vetoes unchanged. No sporting authority, universal superiority, merge, promotion or Stage 40. Exact integration CI pending. [Protocol and evidence](docs/racecraft/E143_SWITCHING_AWARE.md).
+
 ## Unreleased — Racecraft E1.4.2 (isolated adaptive tube research)
 
 - Restored exact checkpoint: 1,056 trajectories, 7,680 boundary stress intervals, 12 mode/certificate combinations, 103,813 native assertions and 1,528,010 Python checks; E1.4/E1.4.1 regression reports reproduced byte-identically. Conditional discrete-mode common invariant set, adaptive radius/gains and guarded causal reference forecast. Switching precision and jerk superiority not established; C2 and proxy vetoes unchanged. Integration CI pending; no sporting authority. [Protocol and evidence](docs/racecraft/E142_ADAPTIVE_TUBE.md).
