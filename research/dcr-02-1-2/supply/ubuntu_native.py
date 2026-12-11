@@ -19,7 +19,7 @@ def archive(root,key,label,snapshot=None,suites=('noble','noble-updates','noble-
     uri='https://snapshot.ubuntu.com/ubuntu/'+snapshot+'/' if snapshot else 'https://archive.ubuntu.com/ubuntu/'
     components='main' if snapshot else 'main universe'
     src.write_text(''.join(f'deb [arch=amd64 signed-by={key}] {uri} {suite} {components}\n' for suite in suites))
-    opts=['-o',f'Dir::Etc::sourcelist={src}','-o','Dir::Etc::sourceparts=-','-o',f'Dir::State::lists={lists}','-o',f'Dir::State::status={status}','-o',f'Dir::Cache={cache}','-o','Dir::Cache::pkgcache=','-o','Dir::Cache::srcpkgcache=','-o','Acquire::Languages=none','Acquire::Retries=1','Acquire::IndexTargets::deb::CNF::DefaultEnabled=false','-o','Acquire::AllowInsecureRepositories=false','-o','Acquire::AllowDowngradeToInsecureRepositories=false','-o','Acquire::Check-Valid-Until=true','-o','APT::Get::AllowUnauthenticated=false','-o','APT::Update::Error-Mode=any']
+    opts=['-o',f'Dir::Etc::sourcelist={src}','-o','Dir::Etc::sourceparts=-','-o',f'Dir::State::lists={lists}','-o',f'Dir::State::status={status}','-o',f'Dir::Cache={cache}','-o','Dir::Cache::pkgcache=','-o','Dir::Cache::srcpkgcache=','-o','Acquire::Languages=none','-o','Acquire::Retries=1','-o','Acquire::IndexTargets::deb::CNF::DefaultEnabled=false','-o','Acquire::AllowInsecureRepositories=false','-o','Acquire::AllowDowngradeToInsecureRepositories=false','-o','Acquire::Check-Valid-Until=true','-o','APT::Get::AllowUnauthenticated=false','-o','APT::Update::Error-Mode=any']
     cmd(['apt-get',*opts,'update'])
     releases=[dict(name=p.name,sha256=sha(p)) for p in sorted(lists.glob('*InRelease'))]
     if len(releases)!=len(suites):raise ValueError('missing signed pocket metadata')
