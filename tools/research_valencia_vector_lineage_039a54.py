@@ -685,20 +685,23 @@ class FlightNoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
         raise ValueError('flight redirect rejected')
 
-def flight_payload():
+def flight_payload(years=(2012,2012)):
+    if years not in ((2012,2012),(2009,2011)):raise ValueError('unapproved flight range')
     from pyproj import Transformer
     bb=Transformer.from_crs(25830,3857,always_xy=True).transform_bounds(*FLIGHT_AOI,densify_pts=21)
-    return {'inputs':{'completo':True,'fecha':'2012-2012','formatogeom':'bbox','geom':list(bb)}}
+    return {'inputs':{'completo':True,'fecha':f'{years[0]}-{years[1]}','formatogeom':'bbox','geom':list(bb)}}
 
-def flight_date(value):
+def flight_date(value,years=(2012,2012)):
     if not isinstance(value,str):raise ValueError('missing frame date')
-    if re.fullmatch(r'\d{1,2}/\d{1,2}/2012',value):
+    if years not in ((2012,2012),(2009,2011)):raise ValueError('unapproved flight range')
+    if not re.search(r'(?:^|/)[0-9]{4}$',value) or not years[0]<=int(value[-4:])<=years[1]:raise ValueError('out-of-range frame date')
+    if re.fullmatch(r'\d{1,2}/\d{1,2}/\d{4}',value):
         d=datetime.strptime(value,'%d/%m/%Y').date().isoformat()
         return d,'before_gp' if d<'2012-06-22' else 'during_gp' if d<='2012-06-24' else 'after_gp'
-    if re.fullmatch(r'(?:0?[1-9]|1[0-2])/2012|2012',value):return value,'partial_date'
+    if re.fullmatch(r'(?:0?[1-9]|1[0-2])/\d{4}|\d{4}',value):return value,'partial_date'
     raise ValueError('invalid or out-of-range frame date')
 
-def parse_flight_inventory(obj):
+def parse_flight_inventory(obj,years=(2012,2012)):
     if not isinstance(obj,dict) or obj.get('id')!='BsqFotogramas' or 'error' in obj or obj.get('exceededTransferLimit') or obj.get('next'):
         raise ValueError('unexpected or incomplete flight response')
     rows=obj.get('fotogramas')
@@ -708,23 +711,23 @@ def parse_flight_inventory(obj):
         ident=row.get('id_copia_digital');name=row.get('nom_fichero')
         if type(ident) is not int or ident<=0 or ident in seen or not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',name) or name in names:raise ValueError('invalid or duplicate frame identity')
         seen.add(ident);names.add(name)
-        date,period=flight_date(row.get('fecha_fotograma'))
+        date,period=flight_date(row.get('fecha_fotograma'),years)
         orientation={k:row.get(k) for k in FLIGHT_ORIENTATION}
         if any(v is not None and (type(v) not in (int,float) or not math.isfinite(v)) for v in orientation.values()):raise ValueError('invalid orientation parameter')
         out.append({'id':ident,'name':name,'date':date,'period':period,'orientation':orientation,'orientation_complete':all(v is not None for v in orientation.values()),'mosaic_membership_verified':False})
     return {'frames':sorted(out,key=lambda r:r['id']),'frame_count':len(out),'orientation_complete_count':sum(r['orientation_complete'] for r in out),'period_counts':{p:sum(r['period']==p for r in out) for p in ('before_gp','during_gp','after_gp','partial_date')}}
 
-def flight_research():
+def flight_research(years=(2012,2012)):
     result={'endpoint':FLIGHT_API,'source_crs':'EPSG:25830','query_crs':'EPSG:3857','status':'BLOCKED','capture_date_verified':False,'mosaic_membership_verified':False,'eligible_independent_checkpoints':0,'absolute_rmse':None}
     try:
-        payload=flight_payload();body=json.dumps(payload,separators=(',',':')).encode();result['request']=payload;result['request_sha256']=hashlib.sha256(body).hexdigest()
+        payload=flight_payload(years);body=json.dumps(payload,separators=(',',':')).encode();result['request']=payload;result['request_sha256']=hashlib.sha256(body).hexdigest()
         req=Request(FLIGHT_API,data=body,headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'APEX cartographic research'},method='POST')
         with build_opener(FlightNoRedirect()).open(req,timeout=45) as response:
             if response.status!=200 or response.geturl()!=FLIGHT_API:raise ValueError('unexpected flight HTTP response')
             raw=response.read(8*1024*1024+1)
             if len(raw)>8*1024*1024:raise ValueError('flight response budget')
             result.update(http=response.status,bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest())
-        result.update(parse_flight_inventory(json.loads(raw)));result['status']='inventory_received_not_mosaic_certified'
+        result.update(parse_flight_inventory(json.loads(raw),years));result['status']='inventory_received_not_mosaic_certified'
     except Exception as e:result.update(error=type(e).__name__,detail=str(e)[:300])
     return result
 
@@ -743,15 +746,32 @@ def flight_tests():
     return ['flight_aoi_epsg3857','flight_inventory_identity_orientation','flight_date_precision_gp_periods','flight_invalid_inventory_rejected','flight_missing_orientation_not_complete','flight_empty_inventory_not_certified']
 
 
+def earlier_flight_tests():
+    years=(2009,2011)
+    assert flight_payload(years)['inputs']['fecha']=='2009-2011'
+    assert flight_payload(years)['inputs']['geom']==flight_payload()['inputs']['geom']
+    fixture={'id':'BsqFotogramas','fotogramas':[{'id_copia_digital':1,'nom_fichero':'frame2010','fecha_fotograma':'01/07/2010',**dict.fromkeys(FLIGHT_ORIENTATION,1.0)}]}
+    assert parse_flight_inventory(fixture,years)['period_counts']['before_gp']==1
+    assert flight_date('2011',years)[1]=='partial_date' and flight_date('06/2010',years)[1]=='partial_date'
+    for value in ('01/01/2012','01/01/2008','29/02/2009','13/2010','2012'):
+        try:flight_date(value,years)
+        except ValueError:pass
+        else:raise AssertionError('invalid earlier frame date accepted')
+    try:parse_flight_inventory(fixture)
+    except ValueError:pass
+    else:raise AssertionError('2012 parser admitted earlier frame')
+    return ['earlier_flight_range_same_aoi','earlier_flight_date_precision','earlier_flight_range_isolation']
+
 def main():
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");p.add_argument("--repeat-completed-layers",action="store_true");a=p.parse_args()
-    r={"checkpoint":"39A.5.4.municipal-vector-lineage","self_tests":tests()+flight_tests(),"sporting_ready":False,"motion_authorized":False,"acquisition_status":"BLOCKED","absolute_accuracy":{"status":"BLOCKED","eligible_independent_checkpoints":0,"rmse_x_m":None,"rmse_y_m":None}}
+    r={"checkpoint":"39A.5.4.municipal-vector-lineage","self_tests":tests()+flight_tests()+earlier_flight_tests(),"sporting_ready":False,"motion_authorized":False,"acquisition_status":"BLOCKED","absolute_accuracy":{"status":"BLOCKED","eligible_independent_checkpoints":0,"rmse_x_m":None,"rmse_y_m":None}}
     if not a.self_test_only:
         r["prior_completed_inventory"]=PRIOR_INVENTORY
         r["prior_completed_constructions"]=COMPLETED_CONSTRUCTIONS
         r["prior_completed_hydrography"]=COMPLETED_HYDROGRAPHY
         r["port_archive_research"]=port_archive_research()
         r["cnig_flight_inventory"]=flight_research()
+        r["cnig_earlier_flight_inventory"]=flight_research((2009,2011))
         r["layers"]=[]
         for layer in research_layers(a.repeat_completed_layers):
             rr={"layer":layer};r["layers"].append(rr)
