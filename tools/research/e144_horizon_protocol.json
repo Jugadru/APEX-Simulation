@@ -1,0 +1,46 @@
+{
+  "base": "c22defd4d93a211cc99edf31a439b9e1ed332945",
+  "dev_a": [
+    91009
+  ],
+  "dev_b": [
+    92003
+  ],
+  "confirm_a": [
+    101009
+  ],
+  "confirm_b": [
+    102001
+  ],
+  "confirm_c": [
+    103001
+  ],
+  "confirm_d": [
+    104003
+  ],
+  "scenarios": [
+    "dry",
+    "wet",
+    "switch",
+    "block"
+  ],
+  "speeds": [
+    30,
+    90
+  ],
+  "profiles": [
+    "ramp",
+    "chirp",
+    "pulse",
+    "step"
+  ],
+  "steps": 30,
+  "policies": [
+    "smooth_4",
+    "adaptive_hysteresis",
+    "horizon_raw",
+    "horizon_hysteresis"
+  ],
+  "acceptance": "horizon_hysteresis <= smooth_4 for all three metrics in each confirmation regime, at least one strict improvement, zero assertion/oracle failures and complete matrix; report nontrivial selections and raw ablation; no tuning on confirmation",
+  "guard": "common uncertainty endpoints of squared one-step velocity error relative to current reference, actual jerk and issued jerk difference; strict 1e-10 improvement in at least one endpoint; no positive difference allowed. Same-state counterfactual only. Additional nominal second move comparison: abs(v2-r2), abs(u2), abs(u2-u) <= baseline, all three. Continuous weights w=clamp(abs(r-ob.v)/6,0,1), fast (3-1.5w,1-.5w), smooth (3+3(1-w),1+(1-w)). No retuning on confirmation."
+}

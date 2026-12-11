@@ -1,0 +1,55 @@
+{
+  "base": "c22defd4d93a211cc99edf31a439b9e1ed332945",
+  "dev_a": [
+    110017
+  ],
+  "dev_b": [
+    120011
+  ],
+  "confirm_a": [
+    190027
+  ],
+  "confirm_b": [
+    200003
+  ],
+  "confirm_c": [
+    210011
+  ],
+  "confirm_d": [
+    220009
+  ],
+  "scenarios": [
+    "dry",
+    "wet",
+    "switch",
+    "block",
+    "dry_fast",
+    "dry_slow",
+    "dry_switch",
+    "dry_block"
+  ],
+  "speeds": [
+    30,
+    90
+  ],
+  "profiles": [
+    "ramp",
+    "chirp",
+    "pulse",
+    "step"
+  ],
+  "steps": 30,
+  "policies": [
+    "smooth_4",
+    "direct_gated"
+  ],
+  "acceptance": "same exact 3 metrics <= smooth_4 in all eight regimes, at least one strict improvement, all tests PASS; four untouched seeds. No retuning after confirmation",
+  "guard": "feasible incumbent smooth_4, exact arm and terminal K checks, continuous quadratic minimization along Newton direction then 3 coordinate sweeps, 30 bisections only if infeasible; terminal variant adds backup terminal velocity cost weight 3 and 2*h jerk change penalty; no global optimum or dominance guarantee",
+  "candidate": "Based only on previous development and completed diagnostic evidence: dry-only certificate and explicit fixed cadence contract .2/.4 enable continuous nominal optimization. Variable cadence (0), fixed 1s, or wet-capable certificate fall back to identical smooth_4. Missing/invalid contract and mismatch veto atomically. Fixture config set before draws. Caller must guarantee immutability throughout segment; no claim for unannounced changes or production wiring.",
+  "challenge_a": [
+    170003
+  ],
+  "challenge_b": [
+    180001
+  ]
+}

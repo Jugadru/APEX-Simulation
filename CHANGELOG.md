@@ -4,6 +4,10 @@
 
 - 048 Side-by-Side Dynamics integrada pela PR #207 (`9869ca5`), FAST pós-merge 46273343071 PASS; 047 continua oficial. 049 Switchback permanece na PR #208, pendente de homologação. [Contrato](docs/APEX_074_SIDE_BY_SIDE.md).
 
+## Unreleased — Racecraft E1.4.4 (isolated contract-aware direct MPC research)
+
+- Restore all 38 exact source/protocol/documentation files from the verified Direct Contract checkpoint, including rejected variants. Add an argument-free FAST adapter invoking the four unchanged final native fixtures, independent Python oracles, eight-regime aggregate non-inferiority gate and active boundary stress. Local adapter: 50,623 Godot assertions, 1,358,248 independent checks, 512 trajectories, 15,360 comparison intervals, 1,920 stress executions; zero assertion/oracle failures. Original checkpoint records 1,003,228 native checks including historical reruns and 5,032,806 final independent checks. Continuous optimization is confined to declared dry-only fixed 0.2/0.4 s cadence, exact smooth_4 fallback otherwise. Production caller contract immutability is NOT_RUN; no sporting authority or promotion. CI pending on exact integration tree. [Research and limits](docs/racecraft/E144_DIRECT_CONTRACT_MPC.md).
+
 ## Unreleased — Racecraft E1.4.3 (isolated switching-aware research)
 
 - Restored seven exact checkpoint files; added FAST registration without removing prior suites. Local reproduction: 411,040 native assertions (single all run), 6,428,076 independent Python checks, 4,128 trajectories, 17,664 stress intervals, 24 mode/certificate combinations. Four split reports and E1.4–E1.4.2 regression reports byte-identical in the preceding execution session. Preserved negative holdout and regime-specific results; strict C2 and existing vetoes unchanged. No sporting authority, universal superiority, merge, promotion or Stage 40. Exact integration CI pending. [Protocol and evidence](docs/racecraft/E143_SWITCHING_AWARE.md).
