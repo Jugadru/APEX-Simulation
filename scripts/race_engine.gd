@@ -476,6 +476,42 @@ func get_state_snapshot() -> Dictionary:
 		"cars": entries, "pit_history": get_pit_history(),
 		"recent_events": events.duplicate(true), "weather": weather_snapshot()}
 
+# Explicit opt-in diagnostic. Never invoked by step(), replay, or tactics.
+func get_racecraft_opportunities(previous_snapshot: Dictionary) -> Dictionary:
+	var observer = preload("res://scripts/experimental/race_opportunity_observer.gd")
+	return observer.observe(previous_snapshot,get_state_snapshot())
+
+# Explicit sandbox A/B query. The supplied pace must be before wake
+# adjustment. Sample one source from current positions; no call in step.
+func get_racecraft_wake_comparison(car_id: int,clean_pace_s: float,dt: float=0.2) -> Dictionary:
+	var model = preload("res://scripts/experimental/race_physical_wake_031.gd")
+	var wake_model = preload("res://scripts/core/race_aero_wake_091711.gd")
+	if not running or finished or clock<24.0 or racing_line_profile.is_empty(): return {}
+	var frame: Dictionary=get_state_snapshot()
+	var eligible: Array=[]
+	var car: Dictionary={}
+	for candidate in frame.cars:
+		if bool(candidate.get("finished",false)) or bool(candidate.get("disqualified",false)) or float(candidate.get("pit_left",0.0))>0.0 or bool(candidate.get("pit_request",false)) or float(candidate.progress)<0.0: continue
+		eligible.append(candidate)
+		if int(candidate.id)==car_id: car=candidate
+	if car.is_empty() or not car.has(Longitudinal069.KEY): return {}
+	var wet: float=float(frame.weather.get("wetness_factor",0.0))
+	var line: Dictionary=RacingLine.sample(racing_line_profile,float(car.progress),wet,float(car.get("skill",80.0)))
+	var preview_progress: float=float(car.progress)+Longitudinal069.PREVIEW_M/maxf(1.0,lap_km*1000.0)
+	var preview: Dictionary=RacingLine.sample(racing_line_profile,preview_progress,wet,float(car.get("skill",80.0)))
+	var curve: Dictionary={"legacy_factor":line.pace_factor,"load":line.load,"mean":racing_line_profile.mean,"ahead_load":preview.load,"progress":car.progress,"ahead_progress":preview_progress,"corners":racing_line_profile.get("corners",[]),"power_delivery_070":{"drs_active":bool(car.get("drs_active",false))}}
+	if car.has(Fuel0701.KEY): curve[Fuel0701.KEY]=Fuel0701.mass_kg(car[Fuel0701.KEY])
+	var effect: Dictionary=wake_model.choose(car,eligible,float(space_profile.length),lap_km,float(line.load),float(preview.load),wet,true)
+	return model.compare(car,curve,clean_pace_s,lap_km*1000.0,dt,frame.weather,effect)
+
+# Explicit read-only judgement query, no call from step or replay.
+# The caller retains prior consecutive snapshots from this session.
+func get_racecraft_driver_judgements(previous_snapshots: Array) -> Dictionary:
+	var model=preload("res://scripts/experimental/race_driver_judgement_033.gd")
+	var frames: Array=previous_snapshots.duplicate()
+	frames.append(get_state_snapshot())
+	return model.assess(frames)
+
 func get_sorted() -> Array:
 	var order := cars.duplicate()
 	if finished:
