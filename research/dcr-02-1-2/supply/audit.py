@@ -34,6 +34,63 @@ def generator(path):
         candidates=[x for x in z.namelist() if x.endswith('.dist-info/WHEEL')]
         if len(candidates)!=1:raise ValueError('WHEEL metadata count')
         return [l for l in z.read(candidates[0]).decode().splitlines() if l.startswith(('Generator:','Wheel-Version:','Tag:','Root-Is-Purelib:'))]
+def version_nodes(path):
+    """Static GNU ELF version-node evidence only; never invokes the loader."""
+    import re
+    p=subprocess.run(['readelf','-W','--version-info',str(path)],capture_output=True,text=True,timeout=60,env={**ENV,'LC_ALL':'C'})
+    if p.returncode or p.stderr.strip():raise ValueError('readelf version info failed: '+p.stderr[-1000:])
+    mode=None; provider=None; needs={}; definitions=set()
+    for line in p.stdout.splitlines():
+        if line.startswith('Version '):
+            mode='needs' if line.startswith('Version needs section') else 'definitions' if line.startswith('Version definition section') else None
+            provider=None
+        if mode=='needs':
+            m=re.search(r'\bFile: (\S+)\s+Cnt:',line)
+            if m:provider=m[1];needs.setdefault(provider,set())
+            m=re.search(r'\bName: (\S+)\s+Flags:',line)
+            if m:
+                if provider is None:raise ValueError('version need without provider')
+                needs[provider].add(m[1])
+        elif mode=='definitions':
+            m=re.search(r'\bRev:.*\bName: (\S+)',line)
+            if m:definitions.add(m[1])
+    return {'needs':{k:sorted(v) for k,v in sorted(needs.items())},'definitions':sorted(definitions)}
+
+def host_version_inventory():
+    # Use the exact previously corroborated host bytes; no silent substitution.
+    receipt=json.loads(Path(__file__).with_name('recovered-ci-receipt-20261211.json').read_text())
+    host={}
+    for row in receipt['host']:
+        p=Path(row['path'])
+        actual=sha(p) if p.is_file() else None
+        if actual!=row['sha256']:
+            host[row['library']]={'status':'HOST_BYTES_DIFFER','expected_sha256':row['sha256'],'observed_sha256':actual}
+        else:
+            host[row['library']]={'status':'EXACT_HASH_MATCH','sha256':actual,**version_nodes(p)}
+    emit(kind='native_host_versions',host=host,promotion='BLOCKED')
+    return host
+
+def compare_version_nodes(objects,host):
+    # Basename candidates are NOT loader resolution. Record ambiguities and
+    # exact host-byte drift explicitly; retain promotion BLOCKED regardless.
+    by_name={}
+    for obj in objects:by_name.setdefault(obj['path'].rsplit('/',1)[-1],[]).append(obj)
+    checks=[]
+    for obj in objects:
+        for name,required in obj['versions']['needs'].items():
+            candidates=by_name.get(name,[])
+            if len(candidates)==1:
+                provider=candidates[0];scope='BUNDLED_BASENAME_CANDIDATE';available=provider['versions']['definitions'];digest=provider['sha256']
+            elif len(candidates)>1:
+                checks.append({'consumer':obj['path'],'provider':name,'required':required,'status':'AMBIGUOUS'});continue
+            elif name in host and host[name]['status']=='EXACT_HASH_MATCH':
+                scope='EXACT_HOST_BYTES';available=host[name]['definitions'];digest=host[name]['sha256']
+            else:
+                checks.append({'consumer':obj['path'],'provider':name,'required':required,'status':'PROVIDER_NOT_CORROBORATED'});continue
+            missing=sorted(set(required)-set(available))
+            checks.append({'consumer':obj['path'],'provider':name,'provider_sha256':digest,'scope':scope,'required':required,'missing':missing,'status':'MISSING_NODES' if missing else 'NODES_PRESENT'})
+    return checks
+
 def main(root):
     root=Path(root);seed=sys.executable
     lock_data=json.loads(Path(__file__).parents[1].joinpath('historical-locks.json').read_text())['3.13.18']
@@ -45,8 +102,9 @@ def main(root):
         rows=verify(d,d/'verified.lock')
         if {n:{k:r[k] for k in ('version','filename','sha256')} for n,r in rows.items()}!=entries:raise ValueError('lock changed')
         for n,r in rows.items():unique[r['sha256']]=(n,r,d/r['filename'])
+    host_versions=host_version_inventory()
     for digest,(n,r,p) in sorted(unique.items()):
-        elves=[];embedded=[]
+        elves=[];embedded=[];abi=[]
         with zipfile.ZipFile(p) as z:
             for info in z.infolist():
                 if info.is_dir():continue
@@ -56,8 +114,11 @@ def main(root):
                 if info.file_size>256*1024**2:raise ValueError('native limit')
                 b=z.read(info);f=root/'elf-inspect';f.write_bytes(b)
                 details=execute(['readelf','-d',f],root)
-                elves.append({'path':info.filename,'sha256':hashlib.sha256(b).hexdigest(),'needed':[l.strip() for l in details.splitlines() if '(NEEDED)' in l]});f.unlink()
+                elves.append({'path':info.filename,'sha256':hashlib.sha256(b).hexdigest(),'needed':[l.strip() for l in details.splitlines() if '(NEEDED)' in l]})
+                abi.append({'path':info.filename,'sha256':hashlib.sha256(b).hexdigest(),'versions':version_nodes(f),'dynamic_paths':[l.strip() for l in details.splitlines() if any(t in l for t in ('(SONAME)','(RPATH)','(RUNPATH)'))]});f.unlink()
         emit(kind='native_inventory',package=n,version=r['version'],wheel_sha256=digest,elf_count=len(elves),elf=elves,embedded_sboms=embedded,license_files=r['license_sha256'],native_license_status='REVIEW_PENDING')
+        checks=compare_version_nodes(abi,host_versions)
+        emit(kind='native_version_nodes',package=n,wheel_sha256=digest,objects=abi,checks=checks,all_nodes_present=all(c['status']=='NODES_PRESENT' for c in checks),scope='static candidates, not loader or symbol binding',promotion='BLOCKED')
     # Two independent builds of a real, unsigned wheel from the official sdist.
     # Hash validation of sdist is integrity, not independent publisher authentication.
     tool=root/'buildtools';tool.mkdir()
