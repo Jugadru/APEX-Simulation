@@ -28,6 +28,36 @@ def main(root):
     if not any(x['mentions_cve'] for x in evidence):raise ValueError('patch evidence absent')
     if digest!='ff6c017b52946026b88898483925996b584e75d598ae52c72fc3e1ab6d3412f6' or sha(module)!='daf7efde0fdbf01bd9e43a3d6e92c405dbbd75011cbe8310d5f957a4a6052435':raise ValueError('corrected package differs from prior verified receipt')
     reproduce(root,dest/'usr/lib/python3/dist-packages')
+def inspect_wheel(path):
+    """Read-only strict SHA256 RECORD validation for the two svgwrite wheels."""
+    import base64, csv, email.parser, io, zipfile
+    with zipfile.ZipFile(path) as z:
+        names=[i.filename for i in z.infolist() if not i.is_dir()]
+        if len(names)!=len(set(names)):raise ValueError('duplicate members')
+        ms=[n for n in names if n.endswith('.dist-info/METADATA')]
+        if len(ms)!=1:raise ValueError('METADATA count')
+        rec=ms[0].rsplit('/',1)[0]+'/RECORD'
+        rows=list(csv.reader(io.StringIO(z.read(rec).decode('utf-8'),newline='')))
+        if any(len(r)!=3 for r in rows):raise ValueError('RECORD shape')
+        if len({r[0] for r in rows})!=len(rows) or {r[0] for r in rows}!=set(names):raise ValueError('RECORD coverage')
+        for name,digest,size in rows:
+            if name==rec:
+                if digest or size:raise ValueError('RECORD self entry')
+                continue
+            b=z.read(name);expected='sha256='+base64.urlsafe_b64encode(hashlib.sha256(b).digest()).rstrip(b'=').decode('ascii')
+            if digest!=expected or size!=str(len(b)):raise ValueError('RECORD mismatch: '+name)
+        m=email.parser.BytesParser().parsebytes(z.read(ms[0]))
+        if m.defects or m.is_multipart():raise ValueError('METADATA structure')
+        fields={k:sorted(m.get_all(k)) for k in sorted({k.lower() for k in m.keys()})}
+        body=m.get_payload()
+        return {'fields':fields,'body_sha256':hashlib.sha256(body.encode('utf-8','surrogateescape')).hexdigest(),'record_entries':len(rows)}
+
+def compare_metadata(a,b):
+    x,y=inspect_wheel(a),inspect_wheel(b)
+    keys=set(x['fields'])|set(y['fields'])
+    diff={k:{'built':x['fields'].get(k,[]),'official':y['fields'].get(k,[])} for k in sorted(keys) if x['fields'].get(k)!=y['fields'].get(k)}
+    return {'field_differences':diff,'body_equal':x['body_sha256']==y['body_sha256'],'record_entries':[x['record_entries'],y['record_entries']], 'record_valid':[True,True]}
+
 def reproduce(root,patched):
     from hosted import run,verify,INDEX
     from graph import source_members,download_source
@@ -98,5 +128,6 @@ runpy.run_path('setup.py',run_name='__main__')
         built.append(files[0])
     emit(kind='patched_generator_build',hashes=[sha(x) for x in built],official_sha256=expected,repeat_equal=sha(built[0])==sha(built[1]),official_equal=sha(built[0])==sha(built[1])==expected,generators=[generator(x) for x in built],repeat=wheel_diff(*built),official=wheel_diff(built[0],reference),scope='corrected Ubuntu generator, restricted experimental pkg_resources shim, Linux, modern setuptools; not original Windows environment',promotion='BLOCKED')
     if sha(built[0])!=sha(built[1]):raise ValueError('independent corrected builds differ')
+    emit(kind='patched_metadata_diagnostics',comparison=compare_metadata(built[0],reference),second_record_entries=inspect_wheel(built[1])['record_entries'],promotion='BLOCKED')
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='apex-patched-wheel-') as d:main(Path(d))
