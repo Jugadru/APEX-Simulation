@@ -2,7 +2,7 @@ name: DCR 02.1.2 independent verifier and patched historical generator
 on:
   push:
     branches: [research/dcr-02-1-2-hosted-wheelhouse]
-    paths: ['.github/workflows/dcr-02-1-2-independent.yml','research/dcr-02-1-2/independent_verify.py','research/dcr-02-1-2/supply/patched_generator.py']
+    paths: ['.github/workflows/dcr-02-1-2-independent.yml','research/dcr-02-1-2/independent_verify.py','research/dcr-02-1-2/supply/patched_generator.py','research/dcr-02-1-2/supply/ubuntu_native.py']
 permissions:
   contents: read
 jobs:
