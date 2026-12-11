@@ -673,14 +673,85 @@ def tests():
     assert field_row_receipts(field_pages)["unique_exact_rows"]==3
     return ["port_field_code_not_identity","port_field_exact_row_receipt","port_page52_fixed_association","port_page52_reject_invalid_associations","port_context_candidates_not_certification","port_shared_table_orientation","port_shared_layout_rejects_mixed_rows","port_word_box_exact_value_alignment","port_word_box_ambiguity_rejection","port_pdf_exact_row_layout","port_pdf_duplicate_and_mismatch_guard","vector_hydrography_receipt_preserved","port_station_no_admission","port_grid_catalog_checksum","vector_exact_empty_id_contract","vector_independent_empty_confirmation","vector_construction_receipt_totals","vector_completed_scope_not_repeated","vector_archived_inventory_totals","vector_method_date_histogram","vector_event_period_separation","vector_attribute_inventory_integrity","vector_id_fallback_fixture","vector_explicit_ground_method_only","vector_pre_gp_date","vector_candidate_not_checkpoint","vector_crs_truncation_duplicate_guards"]
 
+import hashlib, json, math, re
+from datetime import datetime
+from urllib.request import Request, build_opener, HTTPRedirectHandler
+
+FLIGHT_API='https://api-processes.idee.es/processes/bsq-fotogramas/execution'
+FLIGHT_AOI=(728064,4369408,732160,4372480)
+FLIGHT_ORIENTATION=('x_fotocentro_at','y_fotocentro_at','z_fotocentro_at','giro_w_at','giro_phi_at','giro_k_at')
+
+class FlightNoRedirect(HTTPRedirectHandler):
+    def redirect_request(self,*args,**kwargs):
+        raise ValueError('flight redirect rejected')
+
+def flight_payload():
+    from pyproj import Transformer
+    bb=Transformer.from_crs(25830,3857,always_xy=True).transform_bounds(*FLIGHT_AOI,densify_pts=21)
+    return {'inputs':{'completo':True,'fecha':'2012-2012','formatogeom':'bbox','geom':list(bb)}}
+
+def flight_date(value):
+    if not isinstance(value,str):raise ValueError('missing frame date')
+    if re.fullmatch(r'\d{1,2}/\d{1,2}/2012',value):
+        d=datetime.strptime(value,'%d/%m/%Y').date().isoformat()
+        return d,'before_gp' if d<'2012-06-22' else 'during_gp' if d<='2012-06-24' else 'after_gp'
+    if re.fullmatch(r'(?:0?[1-9]|1[0-2])/2012|2012',value):return value,'partial_date'
+    raise ValueError('invalid or out-of-range frame date')
+
+def parse_flight_inventory(obj):
+    if not isinstance(obj,dict) or obj.get('id')!='BsqFotogramas' or 'error' in obj or obj.get('exceededTransferLimit') or obj.get('next'):
+        raise ValueError('unexpected or incomplete flight response')
+    rows=obj.get('fotogramas')
+    if not isinstance(rows,list) or len(rows)>10000:raise ValueError('frame inventory budget/schema')
+    seen=set();names=set();out=[]
+    for row in rows:
+        ident=row.get('id_copia_digital');name=row.get('nom_fichero')
+        if type(ident) is not int or ident<=0 or ident in seen or not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',name) or name in names:raise ValueError('invalid or duplicate frame identity')
+        seen.add(ident);names.add(name)
+        date,period=flight_date(row.get('fecha_fotograma'))
+        orientation={k:row.get(k) for k in FLIGHT_ORIENTATION}
+        if any(v is not None and (type(v) not in (int,float) or not math.isfinite(v)) for v in orientation.values()):raise ValueError('invalid orientation parameter')
+        out.append({'id':ident,'name':name,'date':date,'period':period,'orientation':orientation,'orientation_complete':all(v is not None for v in orientation.values()),'mosaic_membership_verified':False})
+    return {'frames':sorted(out,key=lambda r:r['id']),'frame_count':len(out),'orientation_complete_count':sum(r['orientation_complete'] for r in out),'period_counts':{p:sum(r['period']==p for r in out) for p in ('before_gp','during_gp','after_gp','partial_date')}}
+
+def flight_research():
+    result={'endpoint':FLIGHT_API,'source_crs':'EPSG:25830','query_crs':'EPSG:3857','status':'BLOCKED','capture_date_verified':False,'mosaic_membership_verified':False,'eligible_independent_checkpoints':0,'absolute_rmse':None}
+    try:
+        payload=flight_payload();body=json.dumps(payload,separators=(',',':')).encode();result['request']=payload;result['request_sha256']=hashlib.sha256(body).hexdigest()
+        req=Request(FLIGHT_API,data=body,headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'APEX cartographic research'},method='POST')
+        with build_opener(FlightNoRedirect()).open(req,timeout=45) as response:
+            if response.status!=200 or response.geturl()!=FLIGHT_API:raise ValueError('unexpected flight HTTP response')
+            raw=response.read(8*1024*1024+1)
+            if len(raw)>8*1024*1024:raise ValueError('flight response budget')
+            result.update(http=response.status,bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest())
+        result.update(parse_flight_inventory(json.loads(raw)));result['status']='inventory_received_not_mosaic_certified'
+    except Exception as e:result.update(error=type(e).__name__,detail=str(e)[:300])
+    return result
+
+def flight_tests():
+    from copy import deepcopy
+    p=flight_payload()['inputs'];b=p['geom'];assert p['fecha']=='2012-2012' and p['completo'] and -40000<b[0]<b[2]<-32000 and 4780000<b[1]<b[3]<4800000
+    a={'id_copia_digital':1,'nom_fichero':'frame1','fecha_fotograma':'22/06/2012',**dict.fromkeys(FLIGHT_ORIENTATION,1.0)}
+    fixture={'id':'BsqFotogramas','fotogramas':[a]};q=parse_flight_inventory(fixture);assert q['frame_count']==q['orientation_complete_count']==1 and q['period_counts']['during_gp']==1 and not q['frames'][0]['mosaic_membership_verified']
+    assert flight_date('21/06/2012')[1]=='before_gp' and flight_date('24/06/2012')[1]=='during_gp' and flight_date('25/06/2012')[1]=='after_gp' and flight_date('06/2012')[1]=='partial_date' and flight_date('2012')[1]=='partial_date'
+    for bad in ({'id':'BsqFotogramas','fotogramas':[a,a]},{**fixture,'next':'url'},{**fixture,'error':'bad'}, {'id':'BsqFotogramas','fotogramas':[{**a,'fecha_fotograma':'31/02/2012'}]}, {'id':'BsqFotogramas','fotogramas':[{**a,'fecha_fotograma':'01/01/2013'}]}, {'id':'BsqFotogramas','fotogramas':[{**a,'giro_w_at':float('nan')}]}, {'id':'BsqFotogramas','fotogramas':[{**a,'nom_fichero':'../file'}]}):
+        try:parse_flight_inventory(bad)
+        except ValueError:pass
+        else:raise AssertionError('invalid flight inventory accepted')
+    partial=deepcopy(fixture);partial['fotogramas'][0]['giro_w_at']=None;assert parse_flight_inventory(partial)['orientation_complete_count']==0
+    assert parse_flight_inventory({'id':'BsqFotogramas','fotogramas':[]})['frame_count']==0
+    return ['flight_aoi_epsg3857','flight_inventory_identity_orientation','flight_date_precision_gp_periods','flight_invalid_inventory_rejected','flight_missing_orientation_not_complete','flight_empty_inventory_not_certified']
+
+
 def main():
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--self-test-only",action="store_true");p.add_argument("--repeat-completed-layers",action="store_true");a=p.parse_args()
-    r={"checkpoint":"39A.5.4.municipal-vector-lineage","self_tests":tests(),"sporting_ready":False,"motion_authorized":False,"acquisition_status":"BLOCKED","absolute_accuracy":{"status":"BLOCKED","eligible_independent_checkpoints":0,"rmse_x_m":None,"rmse_y_m":None}}
+    r={"checkpoint":"39A.5.4.municipal-vector-lineage","self_tests":tests()+flight_tests(),"sporting_ready":False,"motion_authorized":False,"acquisition_status":"BLOCKED","absolute_accuracy":{"status":"BLOCKED","eligible_independent_checkpoints":0,"rmse_x_m":None,"rmse_y_m":None}}
     if not a.self_test_only:
         r["prior_completed_inventory"]=PRIOR_INVENTORY
         r["prior_completed_constructions"]=COMPLETED_CONSTRUCTIONS
         r["prior_completed_hydrography"]=COMPLETED_HYDROGRAPHY
         r["port_archive_research"]=port_archive_research()
+        r["cnig_flight_inventory"]=flight_research()
         r["layers"]=[]
         for layer in research_layers(a.repeat_completed_layers):
             rr={"layer":layer};r["layers"].append(rr)
