@@ -58,6 +58,41 @@ def compare_metadata(a,b):
     diff={k:{'built':x['fields'].get(k,[]),'official':y['fields'].get(k,[])} for k in sorted(keys) if x['fields'].get(k)!=y['fields'].get(k)}
     return {'field_differences':diff,'body_equal':x['body_sha256']==y['body_sha256'],'record_entries':[x['record_entries'],y['record_entries']], 'record_valid':[True,True]}
 
+def package_diagnostics(a,b):
+    """Compare originals read-only, including description and ZIP envelope."""
+    import email.parser,zipfile
+    def inspect(path):
+        with zipfile.ZipFile(path) as z:
+            entries=z.infolist()
+            if len({x.filename for x in entries})!=len(entries):raise ValueError('duplicate ZIP entry')
+            metadata=[x for x in entries if x.filename.endswith('.dist-info/METADATA')]
+            if len(metadata)!=1:raise ValueError('METADATA count')
+            raw=z.read(metadata[0]);m=email.parser.BytesParser().parsebytes(raw)
+            body=m.get_payload().encode('utf-8','surrogateescape')
+            normalized=body.replace(b'\r\n',b'\n').replace(b'\r',b'\n')
+            return {'body_sha256':hashlib.sha256(body).hexdigest(),'body_bytes':len(body),'body_crlf':body.count(b'\r\n'),
+                'body_lf':body.count(b'\n'),'body_cr':body.count(b'\r'),
+                'body_normalized_sha256':hashlib.sha256(normalized).hexdigest(),
+                'body_normalized_rstrip_sha256':hashlib.sha256(normalized.rstrip()).hexdigest(),
+                'metadata_bytes':len(raw),'metadata_version':m['Metadata-Version'],
+                'archive_comment_sha256':hashlib.sha256(z.comment).hexdigest(),
+                'members':{x.filename:{'timestamp':list(x.date_time),'create_system':x.create_system,'create_version':x.create_version,
+                    'extract_version':x.extract_version,'external_attr':x.external_attr,'internal_attr':x.internal_attr,
+                    'flag_bits':x.flag_bits,'compression_method':x.compress_type,'compressed_size':x.compress_size,
+                    'size':x.file_size,'crc32':x.CRC,'extra_sha256':hashlib.sha256(x.extra).hexdigest(),
+                    'comment_sha256':hashlib.sha256(x.comment).hexdigest(),'header_offset':x.header_offset,
+                    'content_sha256':hashlib.sha256(z.read(x)).hexdigest()} for x in entries}}
+    x,y=inspect(a),inspect(b);p=x.pop('members');q=y.pop('members')
+    common=sorted(set(p)&set(q));diff={}
+    for key in next(iter(p.values())):
+        names=[n for n in common if p[n][key]!=q[n][key]]
+        diff[key]={'count':len(names),'sample':[{'member':n,'built':p[n][key],'official':q[n][key]} for n in names[:3]]}
+    return {'built':x,'official':y,'changed_fields':diff,'only_built':sorted(set(p)-set(q)),'only_official':sorted(set(q)-set(p)),
+        'normalized_body_equal':x['body_normalized_sha256']==y['body_normalized_sha256'],
+        'normalized_rstrip_body_equal':x['body_normalized_rstrip_sha256']==y['body_normalized_rstrip_sha256'],
+        'scope':'diagnostic comparison only; no rewriting or normalized acceptance'}
+
+
 def reproduce(root,patched):
     from hosted import run,verify,INDEX
     from graph import source_members,download_source
@@ -129,5 +164,6 @@ runpy.run_path('setup.py',run_name='__main__')
     emit(kind='patched_generator_build',hashes=[sha(x) for x in built],official_sha256=expected,repeat_equal=sha(built[0])==sha(built[1]),official_equal=sha(built[0])==sha(built[1])==expected,generators=[generator(x) for x in built],repeat=wheel_diff(*built),official=wheel_diff(built[0],reference),scope='corrected Ubuntu generator, restricted experimental pkg_resources shim, Linux, modern setuptools; not original Windows environment',promotion='BLOCKED')
     if sha(built[0])!=sha(built[1]):raise ValueError('independent corrected builds differ')
     emit(kind='patched_metadata_diagnostics',comparison=compare_metadata(built[0],reference),second_record_entries=inspect_wheel(built[1])['record_entries'],promotion='BLOCKED')
+    emit(kind='patched_packaging_diagnostics',comparison=package_diagnostics(built[0],reference),promotion='BLOCKED')
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='apex-patched-wheel-') as d:main(Path(d))
