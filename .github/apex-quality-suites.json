@@ -2,6 +2,22 @@
   "schema": 1,
   "suites": [
     {
+      "id": "sporting_geometry_catalog_047",
+      "paths": [
+        "scripts/core/race_geometry_catalog_047.gd",
+        "scripts/core/race_racing_line_091710.gd",
+        "data/sporting_geometry_catalog_047.json",
+        "tests/sporting_geometry_catalog_047_test.gd"
+      ],
+      "fast_tests": [
+        {
+          "script": "sporting_geometry_catalog_047_test.gd",
+          "marker": "SPORTING_GEOMETRY_047_PASS"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "scenario_matrix_2012",
       "paths": [
         "scripts/core/**",
