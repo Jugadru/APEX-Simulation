@@ -2,6 +2,8 @@
 
 ## Unreleased — Homologação visual REBORNS
 
+- Prévia opt-in em corrida para os três candidatos, com quatro níveis de detalhe e montagem das rodas, dos freios e da aba de DRS do Monoposto aos controles visuais do jogo.
+
 - Ensaio isolado de importação no Godot para o Monoposto 2012 R07, o Endurance R05 REV7 e o GT REV2. Registra hashes, triângulos e compatibilidade com os adaptadores atuais. [Ensaio](qa/reborn_visual/README.md).
 
 ## Unreleased — Staff Architecture Bridge 0.3 Professional Identity (candidate)

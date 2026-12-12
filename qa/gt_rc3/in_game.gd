@@ -5,6 +5,7 @@ const GTPreview = preload("res://scripts/presentation/gt_rc3_preview.gd")
 const C02Preview = preload("res://scripts/presentation/monoposto_2012_c02_preview.gd")
 const M01Preview = preload("res://scripts/presentation/monoposto_moderno_m01_preview.gd")
 const E04Preview = preload("res://scripts/presentation/endurance_e04_preview.gd")
+const RebornPreview = preload("res://scripts/presentation/reborn_preview.gd")
 const Replay = preload("res://scripts/core/race_replay_0660.gd")
 const Codec = preload("res://scripts/core/race_state_codec_0660.gd")
 const SEED := 660
@@ -110,6 +111,58 @@ func _check_imports(preview_scenes: Array[PackedScene], mode: String) -> Diction
 	return {"historical_pivots_per_lod": contract.nodes.size(), "triangles": counts}
 
 
+func _check_reborn(model: Node3D, mode: String) -> Dictionary:
+	var preview := model as RebornPreview
+	preview.update_lod(0.0)
+	var near := preview.levels[0]
+	var hubs: Array[Node3D] = []
+	var initial_heights: Array[float] = []
+	for corner: String in RebornPreview.CORNERS:
+		var hub := near.get_node(corner) as Node3D
+		hubs.append(hub)
+		initial_heights.append(hub.position.y)
+		_check(absf(hub.position.x) > 0.6 and absf(hub.position.z) > 1.0, "Centered wheel pivot " + corner)
+	for direction: float in [-0.23, 0.23]:
+		preview.update_motion(0.42, direction, 0.5)
+		for i in hubs.size():
+			var spin := hubs[i].get_node("Spin") as Node3D
+			var steered := hubs[i].rotation.y * direction > 0.0
+			_check(steered if i < 2 else is_zero_approx(hubs[i].rotation.y), "Steering " + String(hubs[i].name))
+			_check(not is_zero_approx(spin.rotation.x), "Spin " + String(hubs[i].name))
+			_check(absf(hubs[i].position.y - initial_heights[i]) < 0.019, "Wheel travel envelope " + String(hubs[i].name))
+	var flap := near.get_node_or_null("DRS_Flap") as Node3D
+	_check((flap != null) == (mode == "reborn-2012"), "DRS appears on the monoposto")
+	preview.set_race_animation(true, 1.0)
+	if flap:
+		_check(absf(flap.rotation.x) > 0.3, "DRS reaches open position")
+	preview.set_tire_compound("Chuva")
+	_check(not preview.rubber.is_empty(), "Tire material responds to compound")
+	preview.set_pit_wheel_swap(0.4, 0.0, 1.0)
+	for hub in hubs:
+		var spin := hub.get_node("Spin") as Node3D
+		_check(not spin.get_node("Wheel").visible and spin.visible, "Pit removes just the service wheel")
+	var selected_levels: Array[int] = []
+	for distance in [0.0, 20.0, 32.0, 47.0, 44.0, 43.0, 28.0, 16.0]:
+		preview.update_lod(distance)
+		selected_levels.append(preview.active_level)
+		var shown: Array[Node3D] = preview.levels.filter(func(level): return level.visible)
+		_check(shown.size() == 1, "Only one REBORN LOD is visible")
+		if shown.size() != 1:
+			continue
+		for i in RebornPreview.CORNERS.size():
+			var hub := shown[0].get_node(RebornPreview.CORNERS[i]) as Node3D
+			_check(hub.position.distance_to(hubs[i].position) < 0.05, "Wheel position survives LOD switch")
+			_check(not hub.get_node("Spin/Wheel").visible, "Pit wheel stays hidden across LOD")
+		var moved_flap := shown[0].get_node_or_null("DRS_Flap") as Node3D
+		if moved_flap:
+			_check(absf(moved_flap.rotation.x) > 0.3, "DRS pose survives LOD switch")
+	_check(selected_levels == [0, 1, 2, 3, 3, 2, 1, 0], "REBORN LOD hysteresis")
+	preview.set_pit_wheel_swap(0.6, 0.0, 1.0)
+	preview.set_race_animation(false, 1.0)
+	_check(flap == null or absf(flap.rotation.x) < 0.001, "DRS returns to closed position")
+	return {"levels": selected_levels, "tire_materials": preview.rubber.size()}
+
+
 func _check_c02_visual_state(host: Node, preview: Node3D) -> Dictionary:
 	# Present a copied snapshot through the same Track3D entry point the game uses.
 	var draw: Array = host.presentation.build(host.race.cars, host.selected_team,
@@ -203,7 +256,7 @@ func _capture(host: Node, output: String, mode: String) -> Dictionary:
 	var basis := model.global_transform.basis.orthonormalized()
 	camera.global_position = model.global_position + basis * Vector3(6.0, 3.6, -8.8)
 	camera.look_at(model.global_position + Vector3.UP * .52)
-	if model is GTPreview:
+	if model is GTPreview or model is RebornPreview:
 		model.update_lod(camera.global_position.distance_to(model.global_position))
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -238,7 +291,8 @@ func _run() -> void:
 	var out := args[0]
 	var code := args[1]
 	var mode := args[2]
-	var use_preview := mode in ["rc3", "c02", "m01", "e04"]
+	var is_reborn := mode in RebornPreview.PROFILES
+	var use_preview := mode in ["rc3", "c02", "m01", "e04"] or is_reborn
 	var capture := "--capture" in args
 	var host := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(host)
@@ -279,7 +333,7 @@ func _run() -> void:
 	_check(cars.size() == 24 and hashes.size() > 70, "24 cars and at least 71 real ticks")
 	var preview_count := 0
 	for car in cars.values():
-		preview_count += int(car is GTPreview)
+		preview_count += int(car is RebornPreview if is_reborn else car is GTPreview)
 		if car is GTPreview:
 			_check((car is C02Preview) == (mode in ["c02", "m01"]) and
 				(car is M01Preview) == (mode == "m01") and (car is E04Preview) == (mode == "e04"), "Expected exact preview type")
@@ -296,6 +350,8 @@ func _run() -> void:
 		details["asset_contract"] = _check_imports(host.world_view.preview_scenes, mode)
 	if model is C02Preview:
 		details["drs_and_upright"] = _check_c02_visual_state(host, model)
+	if model is RebornPreview:
+		details = _check_reborn(model, mode)
 	_check(original_state == snapshot and Codec.sporting_hash(host.race, replay.policy) == snapshot,
 		"Visual operations preserve sporting state")
 	var filename := "%s-%s%s.json" % [code, mode, "-" + evidence.get("renderer", "") if capture else ""]
@@ -304,6 +360,9 @@ func _run() -> void:
 		"seed": SEED, "circuit": code, "cars": cars.size(), "preview_cars": preview_count,
 		"ticks": replay.tick, "hashes": hashes, "sporting_hash": snapshot, "lod_proof": details,
 		"capture": evidence, "issues": errors}, "  ") + "\n")
+	file.close()
 	for error in errors:
 		push_error(error)
+	host.free()
+	await process_frame
 	quit(0 if errors.is_empty() else 1)
