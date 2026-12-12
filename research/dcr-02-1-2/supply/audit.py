@@ -129,7 +129,8 @@ def symbol_inventory(path):
         p=subprocess.run(['readelf','-W',flag,str(path)],capture_output=True,text=True,timeout=60,env={**ENV,'LC_ALL':'C'})
         if p.returncode or p.stderr.strip():raise ValueError('readelf failed: '+p.stderr[-1000:])
         return p.stdout
-    return parse_symbols(read('--dyn-syms'),read('--version-info'))
+    dyn=read('--dyn-syms')
+    return {**parse_symbols(dyn,read('--version-info')),**plain_inventory(dyn)}
 
 def check_symbols(consumer,providers):
     rows=[]
@@ -167,6 +168,66 @@ def symbol_receipts(objects,host):
     return results
 
 
+def fallback(lib, sym, ver, direct_status, providers, trusted_host_names, required_provider_nodes):
+    # Only the documented glibc migration. Do not overwrite the original result.
+    import re
+    if direct_status not in ('SYMBOL_ABSENT','WEAK_SYMBOL_ABSENT'):
+        return 'NOT_APPLICABLE'
+    if lib not in ('libpthread.so.0','libdl.so.2') or not re.fullmatch(r'GLIBC_[0-9]+(?:\.[0-9]+)+',ver):
+        return 'NOT_APPLICABLE'
+    if not {lib,'libc.so.6'} <= set(trusted_host_names) or ver not in required_provider_nodes.get(lib,()):
+        return 'MIGRATION_EVIDENCE_MISSING'
+    if (sym,ver) in providers.get('libc.so.6',{}).get('exports',set()):
+        return 'GLIBC_COMPATIBILITY_CANDIDATE'
+    return 'MIGRATION_SYMBOL_ABSENT'
+
+def plain_inventory(dyn):
+    import re
+    imports=[]; exports=set()
+    for line in dyn.splitlines():
+        m=re.match(r'^\s*(\d+):\s+[0-9a-fA-F]+\s+\d+\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s*(.*)$',line)
+        if not m:continue
+        _,typ,bind,vis,ndx,name=m.groups()
+        name=name.strip()
+        if not name:continue
+        name=re.sub(r'\s+\(\d+\)$','',name)
+        if ndx=='UND' and '@' not in name:
+            imports.append((name,bind,typ,vis))
+        elif ndx!='UND' and bind in ('GLOBAL','WEAK','UNIQUE') and vis in ('DEFAULT','PROTECTED') and ndx!='ABS':
+            if '@' not in name or '@@' in name:exports.add(name.split('@',1)[0])
+    return {'plain_imports':imports,'plain_exports':exports}
+
+def plain_candidates(imports, providers):
+    result=[]
+    for name,bind,typ,vis in imports:
+        candidates=sorted(k for k,v in providers.items() if name in v.get('plain_exports',set()))
+        status=('NAME_CANDIDATE' if len(candidates)==1 else 'MULTIPLE_NAME_CANDIDATES' if candidates else 'WEAK_UNRESOLVED' if bind=='WEAK' else 'STRONG_UNRESOLVED')
+        result.append((name,bind,typ,vis,status,candidates))
+    return result
+
+def scope_receipts(objects,host,host_versions):
+    # Deliberately a wheel-local candidate pool, not a process-global loader scope.
+    from collections import Counter
+    by_name={}
+    for obj in objects:by_name.setdefault(obj['path'].rsplit('/',1)[-1],[]).append(obj)
+    providers={k:v for k,v in host.items() if k not in by_name}
+    providers.update({k:v[0]['symbols'] for k,v in by_name.items() if len(v)==1})
+    trusted=set(host)-set(by_name)
+    nodes={k:host_versions[k]['definitions'] for k in trusted}
+    results=[]
+    for obj in objects:
+        direct=check_symbols(obj['symbols'],providers)
+        migration=[(*r,fallback(r[0],r[1],r[2],r[4],providers,trusted,nodes)) for r in direct if r[4] in ('SYMBOL_ABSENT','WEAK_SYMBOL_ABSENT')]
+        plain=plain_candidates(obj['symbols']['plain_imports'],providers)
+        if len(plain)!=obj['symbols']['unversioned']:raise ValueError('unversioned count mismatch')
+        results.append({'path':obj['path'],'sha256':obj['sha256'],'migration_checks':migration,
+            'migration_counts':dict(Counter(r[-1] for r in migration)),
+            'plain_imports':len(plain),'plain_counts':dict(Counter(r[4] for r in plain)),
+            'plain_rows_sha256':hashlib.sha256(json.dumps(plain,separators=(',',':')).encode()).hexdigest(),
+            'plain_unresolved_sample':[r for r in plain if r[4] in ('STRONG_UNRESOLVED','WEAK_UNRESOLVED')][:20]})
+    return results
+
+
 def main(root):
     root=Path(root);seed=sys.executable
     lock_data=json.loads(Path(__file__).parents[1].joinpath('historical-locks.json').read_text())['3.13.18']
@@ -198,6 +259,7 @@ def main(root):
         checks=compare_version_nodes(abi,host_versions)
         emit(kind='native_version_nodes',package=n,wheel_sha256=digest,objects=abi,checks=checks,all_nodes_present=all(c['status']=='NODES_PRESENT' for c in checks),scope='static candidates, not loader or symbol binding',promotion='BLOCKED')
         emit(kind='native_symbol_candidates',package=n,wheel_sha256=digest,objects=symbol_receipts(symbol_objects,host_symbol_data),scope='versioned name candidates only; no loader, relocation, type or unversioned binding proof',promotion='BLOCKED')
+        emit(kind='native_symbol_scope',package=n,wheel_sha256=digest,objects=scope_receipts(symbol_objects,host_symbol_data,host_versions),scope='static wheel-local candidates; no actual loader scope, CPython exports or relocation proof',promotion='BLOCKED')
     # Two independent builds of a real, unsigned wheel from the official sdist.
     # Hash validation of sdist is integrity, not independent publisher authentication.
     tool=root/'buildtools';tool.mkdir()
