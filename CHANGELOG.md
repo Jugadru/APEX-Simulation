@@ -1,5 +1,57 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Unreleased — Racecraft Structural Integration R0 (research candidate)
+
+- Consolidate the cumulative Stage30–38 / 39R.1–9 / E1–E1.3 line with the verified #235 main. Preserve all existing main suites and historical research entries, retain the #235 periodic-station correction, and import original research blobs. New exact integration CI pending; no sporting activation, no Stage40, no release. See #283.
+
+## Unreleased — Racecraft E1.3 (isolated closed-loop research)
+
+- Longitudinal feedback-controlled laboratory plant with strict original C2 audit of executed and unused plans, continuous proxy-limit vetoes, and independent Python integration oracle. Local native PASS; exact integration CI pending. [Protocol and evidence](docs/racecraft/E13_CLOSED_LOOP.md).
+
+## Unreleased — Racecraft E1.2 (isolated adaptive estimation research)
+
+- Causal past-prediction scoring, QR with reorthogonalization, hysteretic estimator selection and independent Python SVD reference. Native isolated tests PASS; integrated live CI pending. [Protocol and evidence](docs/racecraft/E12_ADAPTIVE_ESTIMATION.md).
+
+## Unreleased — Racecraft E1 (isolated causal estimation research)
+
+- Five causal estimators, independent Python/SVD comparison, native synthetic error and unchanged-C2 seam tests, passive live experiment pending exact CI. [Protocol and evidence](docs/racecraft/E1_CAUSAL_ESTIMATION.md).
+
+## Unreleased — Racecraft 39R.9 (isolated research)
+
+- Simultaneous observational interaction graph, participant-indexed diagnostic conflicts, connected groups and per-driver partial views, cached per accepted sample. Native isolated graph PASS; integrated CI pending. [Contract and evidence](docs/racecraft/039R9_MULTI_AGENT.md).
+
+## Unreleased — Racecraft 39R.8 (isolated research)
+
+- Causal diagnostic intention lifecycle with immediate cancellation, rival identity, continuation gates, cooldown and fresh evidence. Native isolated lifecycle PASS; integrated candidate CI pending. [Contract and evidence](docs/racecraft/039R8_SAFE_ABORT.md).
+
+## Unreleased — Racecraft 39R.7 (isolated research)
+
+- Causal rear-pursuer awareness and individual diagnostic defense intents; same-pair evidence, short-horizon forecast stress veto, conservative nearest/tie screening and derived cache. Native isolated policy PASS; exact integrated CI pending. [Contract and evidence](docs/racecraft/039R7_ADAPTIVE_DEFENSE.md).
+
+## Unreleased — Racecraft 39R.6 (isolated research)
+
+- Causal receding-window longitudinal comparison against fixed-origin continuations, matched 0.4/1s horizons, explicit C2 seam errors, current weather and forecast diagnostics; derived per-sample cache. Native isolated core PASS; integrated CI pending. [Contract and evidence](docs/racecraft/039R6_RECEDING_HORIZON.md).
+
+## Unreleased — Racecraft 39R.5 (isolated research)
+
+- Adaptive longitudinal progress candidates with analytic proxy kinematic bounds, explicit missing geometry and sampled rival-forecast uncertainty vetoes. Independent arithmetic oracle PASS; native integrated CI pending. [Contract and evidence](docs/racecraft/039R5_ADAPTIVE_TRAJECTORY.md).
+
+## Unreleased — Racecraft 39R.4 (isolated research)
+
+- Causal longitudinal opponent-gap forecasts: constant relative velocity and damped relative acceleration, explicit abstention and heuristic uncertainty. Native pure-model walk-forward comparison PASS; integrated candidate CI pending. [Contract and evidence](docs/racecraft/039R4_OPPONENT_PREDICTION.md).
+
+## Unreleased — Racecraft 39R.3 (isolated research)
+
+- Diagnostic Utility AI over accepted 39R.2 history: explicit hold alternative, explainable quantized utility, mandatory longitudinal screen veto and unchanged individual memory. Native local fixtures and short A/B passed; exact candidate CI pending. [Contract and evidence](docs/racecraft/039R3_UTILITY_AI.md).
+
+## Unreleased — Racecraft 39R.2 (isolated research)
+
+- Passive multi-rival awareness from accepted 39R.1 history, pairwise evidence and longitudinal screening. Original memory and nearest-rival control retained. Native CI pending. [Contract](docs/racecraft/039R2_MULTI_RIVAL.md).
+
+## Unreleased — Racecraft 39R.1 (isolated research)
+
+- Session-bound, deterministic battle observation memory; passive only, no sporting commands or save schema changes. [Contract and evidence](docs/racecraft/039R1_BATTLE_MEMORY.md). Candidate native CI pending; no Stage40 authorization.
+
 ## Unreleased — Staff Architecture Bridge 0.3 Professional Identity (candidate)
 
 - Identidade persistente de instâncias legadas, registro no Garage existente, projeção somente leitura e retenção após rescisão/expiração. Sem novos efeitos, transferências ou avaliação histórica. [Contrato](docs/APEX_STAFF_IDENTITY_03.md).
