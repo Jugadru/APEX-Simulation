@@ -269,6 +269,7 @@ jobs:
             ci-results/test-plan.txt
             ci-results/premerge-*.json
             ci-results/lab-perf/
+            ci-results/e144-contract/
             qa/stabilization_0667/pitwall_1600.png
             qa/stabilization_0667/pitwall_1920.png
             qa/quality_0923/center_*.png

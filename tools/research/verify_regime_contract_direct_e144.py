@@ -109,12 +109,12 @@ def audit_step(row,cert,p,legacy,i,stress=False):
     e.old.plant(row,h,wet,i)
 
 
-def main(path):
+def main(path,legacy_report=None):
     d=json.loads(Path(path).read_text());root=Path(__file__).resolve().parents[2];rd=lambda p:json.loads((root/p).read_text())
     prior=rd('tools/research/e142_design.json');new=rd('tools/research/e143_design.json')
     certs={c['wet_floor']:e.certify(c,new,prior) for c in d['certs']}
     legacy={}
-    for c in rd('evidence/reproduction_280/e142.json')['certs']:
+    for c in (json.loads(Path(legacy_report).read_text()) if legacy_report is not None else rd('evidence/reproduction_280/e142.json'))['certs']:
         N,H,m,_=e.old.certify(c,prior);legacy[c['wet_floor']]=(N,H,m,c['common'])
     ck(len(certs)==2 and len(legacy)==2,'certificate matrix',-1);ck(d['failures']==0,'native PASS',-1)
     seeds=P[d['split']];expected=set(itertools.product(P['scenarios'],seeds,P['speeds'],P['profiles'],P['policies']))
@@ -170,4 +170,4 @@ def main(path):
     for (scenario,kind),a in grouped.items():metrics.setdefault(scenario,{})[kind]=dict(mae=a['error']/a['time'],jerk_rms=math.sqrt(a['jerk_sq']/a['time']),delta_jerk_rms=math.sqrt(a['delta_sq']/a['steps']),switches=a['switches'],compatible=a['compatible'],rejected=a['steps']-a['compatible'])
     comparisons={s:{k:m['direct_gated'][k]-m['smooth_4'][k] for k in ('mae','jerk_rms','delta_jerk_rms')} for s,m in metrics.items()};passes=all(v<=0 for m in comparisons.values() for v in m.values()) and any(v<0 for m in comparisons.values() for v in m.values())
     result=dict(split=d['split'],checks=e.checks+e.old.checks,failures=e.failures+int(e.old.maxerr['failures_total']),errors=e.errors,plant_errors=e.old.errors,trajectories=len(d['rows']),trace_steps=len(d['trace']),stress_steps=len(d['stress']),metrics=metrics,delta_vs_smooth4=comparisons,passes_performance_gate=passes,max_errors=dict(e.maxerr),plant_max_errors=dict(e.old.maxerr));print(json.dumps(result,indent=2));return bool(result['failures'])
-if __name__=='__main__':sys.exit(main(sys.argv[1]))
+if __name__=='__main__':sys.exit(main(*sys.argv[1:]))

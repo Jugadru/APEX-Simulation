@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Execute unchanged E144 final fixtures/oracles and enforce the aggregate gate."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -44,6 +45,21 @@ def main(godot, output):
     require(__debug__, 'Python assertions must be enabled')
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=False)
+    # Reproduce the historical E142 report in a clean checkout. Never depend
+    # on untracked archival files or regenerate from the candidate controller.
+    legacy = output / 'evidence' / 'reproduction_280'
+    legacy.mkdir(parents=True)
+    legacy_report = legacy / 'e142.json'
+    native(godot, 'adaptive_tube_e142_test.gd', [legacy_report], legacy / 'e142.log',
+           'ADAPTIVE_TUBE_E142_PASS')
+    d = json.loads(legacy_report.read_text(encoding='utf-8'))
+    require(d['checks'] == 103813 and d['failures'] == 0 and len(d['certs']) == 2
+            and len(d['rows']) == 1056 and len(d['trace']) == 31680
+            and len(d['stress']) == 7680, 'legacy E142 report coverage mismatch')
+    digest = hashlib.sha256(legacy_report.read_bytes()).hexdigest()
+    require(digest == '76c08d292fbd17b37fb3885a71cac37a0bf32efdede8f51477df0f230a50c10d',
+            'legacy E142 historical report hash mismatch: ' + digest)
+    print('E144_LEGACY_E142_SHA256 ' + digest, flush=True)
     folder = output / 'evidence' / 'e144_contract_direct'
     folder.mkdir(parents=True)
     for stem in STEMS:
@@ -54,7 +70,7 @@ def main(godot, output):
         require(d['split'] == stem and d['checks'] == 12456 and d['failures'] == 0
                 and len(d['rows']) == 128 and len(d['trace']) == 3840
                 and len(d['stress']) == 384, 'native coverage mismatch: ' + stem)
-        out = run([sys.executable, ROOT / 'tools/research/verify_regime_contract_direct_e144.py', p],
+        out = run([sys.executable, ROOT / 'tools/research/verify_regime_contract_direct_e144.py', p, legacy_report],
                   folder / (stem + '_py.log'))
         (folder / (stem + '_py.json')).write_text(out, encoding='utf-8')
         o = json.loads(out)
