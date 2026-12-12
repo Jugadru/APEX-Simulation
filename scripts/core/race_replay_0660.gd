@@ -163,6 +163,18 @@ func _packed_checkpoint(legacy: Dictionary) -> Dictionary:
 		"state_bytes": raw.size(), "packed_state": compressed,
 		"policy": legacy.policy}
 
+# Periodic live checkpoint only. No worker, yield or borrowed state retention.
+# Keep the old detached fallback if compression/encoding cannot be used.
+func _pack_live_checkpoint() -> Dictionary:
+	var raw: PackedByteArray = Codec.encode_checkpoint(race)
+	if raw.is_empty() or raw.size() > MAX_STATE_BYTES:
+		return checkpoint()
+	var compressed: PackedByteArray = raw.compress(CHECKPOINT_CODEC)
+	if compressed.is_empty():
+		return checkpoint()
+	return {"tick": tick, "cursor": cursor, "state_bytes": raw.size(),
+		"packed_state": compressed, "policy": policy.duplicate(true)}
+
 func _checkpoint_state(cp: Dictionary) -> Dictionary:
 	if cp.has("state"):
 		return cp.state
@@ -348,7 +360,7 @@ func step_tick() -> bool:
 		hashes.append(value)
 		end_tick = tick
 		if tick % CHECKPOINT_TICKS == 0:
-			checkpoints.append(_packed_checkpoint(checkpoint()))
+			checkpoints.append(_pack_live_checkpoint())
 			if checkpoints.size() > MAX_CHECKPOINTS:
 				# Keep both race start and the most recent checkpoint.
 				# Among interior anchors, remove the one whose loss adds
