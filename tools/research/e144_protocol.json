@@ -1,0 +1,8 @@
+{
+ "base":"c22defd4d93a211cc99edf31a439b9e1ed332945",
+ "dev":[51001,52009],"confirm":[61001,62003,63029,64007],
+ "scenarios":["dry","wet","switch","block"],"speeds":[30,90],"profiles":["ramp","chirp","pulse","step"],"steps":30,
+ "policies":["legacy_fixed","legacy_guarded","smooth_1","smooth_4","smooth_5","adaptive_raw","adaptive_hysteresis"],
+ "acceptance":"adaptive_hysteresis <= smooth_4 for MAE, actual jerk RMS, issued delta jerk RMS in each confirmation scenario; at least one strict improvement; zero assertion/oracle failures, complete matrix, C2 unchanged; no tuning on confirm",
+ "notes":"All refined policies share exact certificate. No scenario labels in selector; block exogenous schedule is independent. No inference of statistical significance."
+}
