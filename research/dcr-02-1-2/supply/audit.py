@@ -228,6 +228,29 @@ def scope_receipts(objects,host,host_versions):
     return results
 
 
+def correlate_sbom(elfs, documents):
+    """Exact digest correlation; component declarations are not legal conclusions."""
+    import re
+    links={}
+    for path,raw in documents:
+        if len(raw)>16*1024**2:raise ValueError('SBOM size')
+        obj=json.loads(raw)
+        if obj.get('bomFormat')!='CycloneDX':raise ValueError('unexpected SBOM format')
+        stack=list(obj.get('components',[]))
+        if isinstance(obj.get('metadata',{}).get('component'),dict):stack.append(obj['metadata']['component'])
+        count=0
+        while stack:
+            c=stack.pop();count+=1
+            if count>100000:raise ValueError('SBOM component limit')
+            stack.extend(c.get('components',[]))
+            for h in c.get('hashes',[]):
+                if h.get('alg')!='SHA-256':continue
+                digest=h.get('content','').lower()
+                if not re.fullmatch(r'[0-9a-f]{64}',digest):raise ValueError('invalid SHA-256')
+                links.setdefault(digest,[]).append({'sbom':path,'ref':c.get('bom-ref'),'name':c.get('name'),'version':c.get('version'),'declared_licenses':c.get('licenses',[])})
+    return [{'path':e['path'],'sha256':e['sha256'],'matches':links.get(e['sha256'],[]),'license_concluded':'NOASSERTION'} for e in elfs]
+
+
 def main(root):
     root=Path(root);seed=sys.executable
     lock_data=json.loads(Path(__file__).parents[1].joinpath('historical-locks.json').read_text())['3.13.18']
@@ -242,11 +265,14 @@ def main(root):
     host_versions=host_version_inventory()
     host_symbol_data=host_symbols(host_versions)
     for digest,(n,r,p) in sorted(unique.items()):
-        elves=[];embedded=[];abi=[];symbol_objects=[]
+        elves=[];embedded=[];abi=[];symbol_objects=[];sbom_documents=[]
         with zipfile.ZipFile(p) as z:
             for info in z.infolist():
                 if info.is_dir():continue
                 if '/sboms/' in info.filename.lower():embedded.append({'path':info.filename,'sha256':hashlib.sha256(z.read(info)).hexdigest()})
+                if '/sboms/' in info.filename.lower() and info.filename.lower().endswith('.cdx.json'):
+                    if info.file_size>16*1024**2:raise ValueError('SBOM size')
+                    sbom_documents.append((info.filename,z.read(info)))
                 with z.open(info) as f: head=f.read(4)
                 if head!=b'\x7fELF':continue
                 if info.file_size>256*1024**2:raise ValueError('native limit')
@@ -260,6 +286,7 @@ def main(root):
         emit(kind='native_version_nodes',package=n,wheel_sha256=digest,objects=abi,checks=checks,all_nodes_present=all(c['status']=='NODES_PRESENT' for c in checks),scope='static candidates, not loader or symbol binding',promotion='BLOCKED')
         emit(kind='native_symbol_candidates',package=n,wheel_sha256=digest,objects=symbol_receipts(symbol_objects,host_symbol_data),scope='versioned name candidates only; no loader, relocation, type or unversioned binding proof',promotion='BLOCKED')
         emit(kind='native_symbol_scope',package=n,wheel_sha256=digest,objects=scope_receipts(symbol_objects,host_symbol_data,host_versions),scope='static wheel-local candidates; no actual loader scope, CPython exports or relocation proof',promotion='BLOCKED')
+        emit(kind='native_sbom_links',package=n,wheel_sha256=digest,objects=correlate_sbom(elves,sbom_documents),scope='exact ELF digest links only; component declarations not legal conclusions',promotion='BLOCKED')
     # Two independent builds of a real, unsigned wheel from the official sdist.
     # Hash validation of sdist is integrity, not independent publisher authentication.
     tool=root/'buildtools';tool.mkdir()
