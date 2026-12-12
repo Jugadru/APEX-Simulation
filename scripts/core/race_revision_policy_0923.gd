@@ -29,6 +29,7 @@ const VEHICLE_DYNAMICS_SIM_REVISION := "045_vehicle_dynamics_experimental_v1"
 const OVERTAKING_PREPARATION_SIM_REVISION := "046_overtaking_preparation_v1"
 const BRAKING_INTELLIGENCE_SIM_REVISION := "047_braking_intelligence_v1"
 const SIDE_BY_SIDE_SIM_REVISION := "048_side_by_side_dynamics_v1"
+const SWITCHBACK_SIM_REVISION := "049_switchback_intelligence_v1"
 const REVISIONS := [
 	OVERTAKING_SIM_REVISION,
 	START20_SIM_REVISION,
@@ -56,6 +57,7 @@ const REVISIONS := [
 	OVERTAKING_PREPARATION_SIM_REVISION,
 	BRAKING_INTELLIGENCE_SIM_REVISION,
 	SIDE_BY_SIDE_SIM_REVISION,
+	SWITCHBACK_SIM_REVISION,
 ]
 const OVERTAKING := 1 << 0
 const START20 := 1 << 1
@@ -84,8 +86,11 @@ const VEHICLE_DYNAMICS := 1 << 22
 const OVERTAKING_PREPARATION := 1 << 23
 const BRAKING_INTELLIGENCE := 1 << 24
 const SIDE_BY_SIDE := 1 << 25
+const SWITCHBACK := 1 << 26
 
 static func capability_mask(revision: String) -> int:
+	if revision == SWITCHBACK_SIM_REVISION:
+		return capability_mask(SIDE_BY_SIDE_SIM_REVISION) | SWITCHBACK
 	if revision == SIDE_BY_SIDE_SIM_REVISION:
 		return capability_mask(BRAKING_INTELLIGENCE_SIM_REVISION) | SIDE_BY_SIDE
 	if revision == BRAKING_INTELLIGENCE_SIM_REVISION:

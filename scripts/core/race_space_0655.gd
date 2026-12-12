@@ -4,6 +4,7 @@ const Combat = preload("res://scripts/core/race_combat.gd")
 const Longitudinal069 = preload("res://scripts/core/race_longitudinal_069.gd")
 const Braking0731 = preload("res://scripts/core/race_braking_intelligence_0731.gd")
 const Side074 = preload("res://scripts/core/race_side_by_side_074.gd")
+const Switch074 = preload("res://scripts/core/race_switchback_074.gd")
 const Powertrain070 = preload("res://scripts/core/race_powertrain_070.gd")
 const Tyre071 = preload("res://scripts/core/race_tyre_grip_071.gd")
 const Vehicle072 = preload("res://scripts/core/race_vehicle_dynamics_072.gd")
@@ -167,7 +168,7 @@ static func tactical_neighbors(car: Dictionary, order: Array, length: float,
 # Only frozen geometry is cached. Resolved progress stays live: each
 # pair observes all prior reductions in the same iteration, as before.
 static func resolve_physical(order: Array, intents: Dictionary, result: Dictionary,
-		length: float, completion_enabled: bool, wake_stability: bool) -> void:
+		length: float, completion_enabled: bool, wake_stability: bool, diagnostics: Dictionary = {}) -> void:
 	var size: int=order.size()
 	var ids: Array[int]=[]
 	var positions:=PackedFloat64Array()
@@ -218,6 +219,8 @@ static func resolve_physical(order: Array, intents: Dictionary, result: Dictiona
 					if leader_advance>0.00000001:
 						var voluntary_limit:float=p+leader_advance*0.88
 						if voluntary_limit<float(a.progress)-0.000000001:
+							if int(diagnostics.get("target_id",-1))==id:
+								diagnostics["voluntary_cap"]={"rival":ids[j],"before":float(a.progress),"after":voluntary_limit}
 							a.progress=voluntary_limit
 							changed=true
 				# Same strict swept-corridor inequalities, with frozen bounds.
@@ -229,6 +232,8 @@ static func resolve_physical(order: Array, intents: Dictionary, result: Dictiona
 					var headroom: float=maxf(0.0,gap-clearance)
 					allowed=minf(allowed,p+advance+headroom*0.5)
 				if allowed<float(a.progress)-.000000001:
+					if int(diagnostics.get("target_id",-1))==id:
+						diagnostics["swept_cap"]={"rival":ids[j],"before":float(a.progress),"after":allowed}
 					a.progress=allowed
 					a_state.race_space_blocked=true
 					changed=true
@@ -254,7 +259,7 @@ static func leader_limit(next: float, lane: float, next_lane: float,
 
 static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,shape: Dictionary, weather: Dictionary = {}, traffic_enabled: bool = true, soul3_enabled: bool = false,
 		overtaking_enabled: bool = false, competitive_start_enabled: bool = false,
-		start_clock_s: float = 0.0, merge_traffic_enabled: bool = false, traffic_hotfix_enabled: bool = false, following_enabled: bool = false, completion_enabled: bool = false, independent_enabled: bool = false, aero_wake_enabled: bool = false, aero_wake_corrected: bool = true, wake_stability: bool = false, wet_line_stability: bool = false, coordination_enabled: bool = false, corner_battle_enabled: bool = false, traffic_intelligence_enabled: bool = false, traffic_pack_enabled: bool = false, preparation_enabled: bool = false, braking_enabled: bool = false, side_enabled: bool = false) -> Dictionary:
+		start_clock_s: float = 0.0, merge_traffic_enabled: bool = false, traffic_hotfix_enabled: bool = false, following_enabled: bool = false, completion_enabled: bool = false, independent_enabled: bool = false, aero_wake_enabled: bool = false, aero_wake_corrected: bool = true, wake_stability: bool = false, wet_line_stability: bool = false, coordination_enabled: bool = false, corner_battle_enabled: bool = false, traffic_intelligence_enabled: bool = false, traffic_pack_enabled: bool = false, preparation_enabled: bool = false, braking_enabled: bool = false, side_enabled: bool = false, switch_enabled: bool = false, diagnostics: Dictionary = {}) -> Dictionary:
 	var length: float=shape.length
 	following_enabled = following_enabled and start_clock_s>=24.0
 	completion_enabled = completion_enabled and following_enabled
@@ -268,6 +273,7 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 	preparation_enabled = preparation_enabled and independent_enabled and overtaking_enabled
 	braking_enabled = braking_enabled and preparation_enabled
 	side_enabled = side_enabled and braking_enabled
+	switch_enabled = switch_enabled and side_enabled
 	var hotfix: bool = merge_traffic_enabled and traffic_hotfix_enabled
 	# 06686: RaceEngine normally supplies a sorted frozen sporting snapshot.
 	# Filtering out inactive cars preserves its order. Avoid sorting 24
@@ -362,6 +368,22 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 		var advantage: float = float(d.pace) - float(a.pace)
 		if following_enabled:
 			advantage = float(metrics[rival].get("decision_pace",d.pace))-float(metrics[id].get("decision_pace",a.pace))
+		var trace_target: bool=switch_enabled and int(diagnostics.get("target_id",-1))==id
+		if trace_target: diagnostics["nominal_advantage_s"]=advantage
+		if switch_enabled:
+			var switch_limit: float=minf(float(lane_here[id]),float(lane_ahead[rival]))
+			var observed_advantage: float=Switch074.exit_advantage(c,ahead,metrics[id],gap,switch_limit,bool(narrowing.get(id,false)) or bool(narrowing.get(rival,false)),order,length,float(track.get("lap_km",0.0))*1000.0,weather,advantage,diagnostics if trace_target else {})
+			if observed_advantage>advantage:
+				a["switch_exit_evidence"]=observed_advantage
+				advantage=observed_advantage
+		if trace_target:
+			diagnostics["decision_advantage_s"]=advantage
+			diagnostics["rival_id"]=rival
+			diagnostics["gap_units"]=gap
+			diagnostics["own_limit"]=lane_here[id]
+			diagnostics["rival_ahead_limit"]=lane_ahead[rival]
+			diagnostics["nominal_own_target_s"]=metrics[id].target
+			diagnostics["nominal_rival_target_s"]=metrics[rival].target
 		a.target = rival
 		a.state = "closing"
 		var previous_target: int = int(c.get("combat_target_id", -1))
@@ -379,6 +401,7 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 		var driver: Dictionary = c.duplicate()
 		driver["attack_charge"] = float(a.charge)
 		var tactic: Dictionary = DriverDynamics.choose(driver,ahead,gap,advantage,limit,track,weather,soul3_enabled,following_enabled)
+		if trace_target: diagnostics["initial_tactic"]=tactic.duplicate(true)
 		if competitive_start_enabled:
 			tactic = CompetitiveStart.refine_tactic(driver,ahead,gap,advantage,limit,weather,tactic,start_clock_s)
 		if overtaking_enabled:
@@ -469,6 +492,10 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 				tactic.commit=false
 				tactic.defense=false
 				a["braking_attack_veto"]=true
+		if trace_target:
+			diagnostics["final_tactic"]=tactic.duplicate(true)
+			diagnostics["braking_veto"]=bool(a.get("braking_attack_veto",false))
+			diagnostics["preparation"]=a.get(Overtaking.PREPARATION_KEY,{}).duplicate(true)
 		var rival_attacking: bool=coordination_enabled and str(d.state) in Independent.ATTACK
 		if int(d.defending) < 0 and not rival_attacking:
 			# Once the cars approach overlap, the defender must HOLD its actual
@@ -624,6 +651,10 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 	if side_enabled:
 		side_pairs=Side074.pair_frame(order,intents,lane_here,lane_ahead,narrowing,length,dt)
 		Side074.hold(side_pairs,intents)
+	var switch_plans: Dictionary={}
+	if switch_enabled:
+		switch_plans=Switch074.plan(order,intents,metrics,lane_here,lane_ahead,narrowing,side_pairs,length,lap_km*1000.0,weather,dt)
+		Switch074.apply(switch_plans,intents,dt,weather)
 	# Hold lateral occupancy through overlap, including a recently passed car.
 	for c in order:
 		var id := int(c.id)
@@ -749,16 +780,25 @@ static func plan(cars: Array,metrics: Dictionary,dt: float,track: Dictionary,sha
 		result[id]={"progress":next,"states":states,"event":reaction,"defender_id":int(a.defender_id)}
 		remember_resolved_leader(resolved_leaders,float(c.get("race_lane",0)),float(states.race_lane),next,leader_clearance)
 	# Physical traffic also includes lapped cars; distance wraps at the line.
-	resolve_physical(order,intents,result,length,completion_enabled,wake_stability)
+	resolve_physical(order,intents,result,length,completion_enabled,wake_stability,diagnostics if switch_enabled else {})
 	for c in order:
 		var id := int(c.id)
 		var target := int(result[id].states.combat_target_id)
+		if switch_enabled and int(diagnostics.get("target_id",-1))==id:
+			diagnostics["coordination_reason"]=intents[id].get("coordination_reason","")
+			var physical: Dictionary=intents[id].get(Longitudinal069.KEY,{})
+			diagnostics["proposal"]={"speed_mps":physical.get("speed_mps",-1.0),"distance_m":physical.get("distance_m",-1.0),"pace_s":intents[id].pace,"next":intents[id].next,"actual":result[id].progress,"wanted_lane":intents[id].next_lane,"actual_lane":result[id].states.race_lane,"state":intents[id].state,"target":target}
 		var passed := false
 		if result.has(target):passed=float(result[id].progress)>float(result[target].progress) and float(c.progress)<=float(by_id[target].progress)
 		result[id].states.combat_pass_pending=bool(c.get("combat_pass_pending",false)) or passed
 		if traffic_pack_enabled:result[id].states[TrafficPack.KEY]=TrafficPack.settle(c,traffic_observations[id],intents[id],float(result[id].progress),dt)
 		if side_enabled:
 			result[id].states[Side074.KEY]=Side074.settle(id,side_pairs,result,length,dt)
+		if switch_enabled:
+			var switch_state: Dictionary=Switch074.settle(c,switch_plans,result)
+			if intents[id].has("switch_exit_evidence") and not switch_state.is_empty():
+				switch_state["observed_advantage_s"]=float(intents[id].switch_exit_evidence)
+			result[id].states[Switch074.KEY]=switch_state
 		if braking_enabled:
 			var observation: Dictionary=intents[id].get(Longitudinal069.KEY,{}).get(Braking0731.KEY,{}).duplicate()
 			if not observation.is_empty(): observation["attack_veto"]=bool(intents[id].get("braking_attack_veto",false))
