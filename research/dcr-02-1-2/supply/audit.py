@@ -91,6 +91,82 @@ def compare_version_nodes(objects,host):
             checks.append({'consumer':obj['path'],'provider':name,'provider_sha256':digest,'scope':scope,'required':required,'missing':missing,'status':'MISSING_NODES' if missing else 'NODES_PRESENT'})
     return checks
 
+def parse_symbols(dyn, versions):
+    """Version-index-aware symbol evidence; not a loader certificate."""
+    import re
+    indices={}; provider=None; mode=False
+    for line in versions.splitlines():
+        if line.startswith('Version '):
+            mode=line.startswith('Version needs section');provider=None
+        if not mode:continue
+        m=re.search(r'\bFile: (\S+)\s+Cnt:',line)
+        if m:provider=m[1]
+        m=re.search(r'\bName: (\S+)\s+Flags:.*\bVersion: (\d+)',line)
+        if m:
+            if provider is None or int(m[2]) in indices:raise ValueError('invalid version index')
+            indices[int(m[2])]=(provider,m[1])
+    exports=set(); needs=[]; unversioned=0
+    for line in dyn.splitlines():
+        m=re.match(r'^\s*(\d+):\s+[0-9a-fA-F]+\s+\d+\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s*(.*)$',line)
+        if not m:continue
+        _,typ,bind,vis,ndx,name=m.groups()
+        if not name:continue
+        name=name.strip();ix=re.search(r'\s+\((\d+)\)$',name)
+        if ix:name=name[:ix.start()]
+        sym,sep,ver=name.partition('@');ver=ver.lstrip('@')
+        if ndx=='UND':
+            if not sep:unversioned+=1;continue
+            if ix is None or int(ix[1]) not in indices:raise ValueError('unmapped versioned import: '+name)
+            lib,expected=indices[int(ix[1])]
+            if expected!=ver:raise ValueError('version label mismatch')
+            needs.append((lib,sym,ver,bind))
+        elif sep and bind in ('GLOBAL','WEAK','UNIQUE') and vis in ('DEFAULT','PROTECTED') and ndx!='ABS':
+            exports.add((sym,ver))
+    return {'exports':exports,'needs':needs,'unversioned':unversioned}
+
+def symbol_inventory(path):
+    def read(flag):
+        p=subprocess.run(['readelf','-W',flag,str(path)],capture_output=True,text=True,timeout=60,env={**ENV,'LC_ALL':'C'})
+        if p.returncode or p.stderr.strip():raise ValueError('readelf failed: '+p.stderr[-1000:])
+        return p.stdout
+    return parse_symbols(read('--dyn-syms'),read('--version-info'))
+
+def check_symbols(consumer,providers):
+    rows=[]
+    for lib,sym,ver,bind in consumer['needs']:
+        if lib not in providers:status='PROVIDER_UNCORROBORATED'
+        elif (sym,ver) in providers[lib]['exports']:status='VERSIONED_SYMBOL_CANDIDATE'
+        elif bind=='WEAK':status='WEAK_SYMBOL_ABSENT'
+        else:status='SYMBOL_ABSENT'
+        rows.append((lib,sym,ver,bind,status))
+    return rows
+
+def host_symbols(host_versions):
+    receipt=json.loads(Path(__file__).with_name('recovered-ci-receipt-20261211.json').read_text())
+    result={}
+    for row in receipt['host']:
+        p=Path(row['path'])
+        if host_versions[row['library']]['status']=='EXACT_HASH_MATCH' and sha(p)==row['sha256']:
+            result[row['library']]=symbol_inventory(p)
+    return result
+
+def symbol_receipts(objects,host):
+    by_name={}
+    for obj in objects:by_name.setdefault(obj['path'].rsplit('/',1)[-1],[]).append(obj)
+    providers={k:v for k,v in host.items() if k not in by_name}
+    providers.update({k:v[0]['symbols'] for k,v in by_name.items() if len(v)==1})
+    results=[]
+    from collections import Counter
+    for obj in objects:
+        rows=check_symbols(obj['symbols'],providers)
+        results.append({'path':obj['path'],'sha256':obj['sha256'],'versioned_imports':len(rows),
+            'unversioned_imports_not_resolved':obj['symbols']['unversioned'],
+            'counts':dict(Counter(r[-1] for r in rows)),
+            'checks_sha256':hashlib.sha256(json.dumps(rows,separators=(',',':')).encode()).hexdigest(),
+            'noncandidate_sample':[r for r in rows if r[-1]!='VERSIONED_SYMBOL_CANDIDATE'][:20]})
+    return results
+
+
 def main(root):
     root=Path(root);seed=sys.executable
     lock_data=json.loads(Path(__file__).parents[1].joinpath('historical-locks.json').read_text())['3.13.18']
@@ -103,8 +179,9 @@ def main(root):
         if {n:{k:r[k] for k in ('version','filename','sha256')} for n,r in rows.items()}!=entries:raise ValueError('lock changed')
         for n,r in rows.items():unique[r['sha256']]=(n,r,d/r['filename'])
     host_versions=host_version_inventory()
+    host_symbol_data=host_symbols(host_versions)
     for digest,(n,r,p) in sorted(unique.items()):
-        elves=[];embedded=[];abi=[]
+        elves=[];embedded=[];abi=[];symbol_objects=[]
         with zipfile.ZipFile(p) as z:
             for info in z.infolist():
                 if info.is_dir():continue
@@ -115,10 +192,12 @@ def main(root):
                 b=z.read(info);f=root/'elf-inspect';f.write_bytes(b)
                 details=execute(['readelf','-d',f],root)
                 elves.append({'path':info.filename,'sha256':hashlib.sha256(b).hexdigest(),'needed':[l.strip() for l in details.splitlines() if '(NEEDED)' in l]})
-                abi.append({'path':info.filename,'sha256':hashlib.sha256(b).hexdigest(),'versions':version_nodes(f),'dynamic_paths':[l.strip() for l in details.splitlines() if any(t in l for t in ('(SONAME)','(RPATH)','(RUNPATH)'))]});f.unlink()
+                abi.append({'path':info.filename,'sha256':hashlib.sha256(b).hexdigest(),'versions':version_nodes(f),'dynamic_paths':[l.strip() for l in details.splitlines() if any(t in l for t in ('(SONAME)','(RPATH)','(RUNPATH)'))]})
+                symbol_objects.append({'path':info.filename,'sha256':hashlib.sha256(b).hexdigest(),'symbols':symbol_inventory(f)});f.unlink()
         emit(kind='native_inventory',package=n,version=r['version'],wheel_sha256=digest,elf_count=len(elves),elf=elves,embedded_sboms=embedded,license_files=r['license_sha256'],native_license_status='REVIEW_PENDING')
         checks=compare_version_nodes(abi,host_versions)
         emit(kind='native_version_nodes',package=n,wheel_sha256=digest,objects=abi,checks=checks,all_nodes_present=all(c['status']=='NODES_PRESENT' for c in checks),scope='static candidates, not loader or symbol binding',promotion='BLOCKED')
+        emit(kind='native_symbol_candidates',package=n,wheel_sha256=digest,objects=symbol_receipts(symbol_objects,host_symbol_data),scope='versioned name candidates only; no loader, relocation, type or unversioned binding proof',promotion='BLOCKED')
     # Two independent builds of a real, unsigned wheel from the official sdist.
     # Hash validation of sdist is integrity, not independent publisher authentication.
     tool=root/'buildtools';tool.mkdir()
