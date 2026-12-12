@@ -395,19 +395,26 @@ func _build_strategy_plan(car: Dictionary, teammate_busy: bool = false) -> Dicti
 	# Weather planning uses current observations only on sporting revision 020.
 	# Staff calibration is intentionally neutral here: prediction_staff is an
 	# observer excluded from replay checkpoints and cannot affect sporting AI.
+	var phase_started := Perf.begin() if Perf.enabled else 0
 	var observed: Dictionary = weather_snapshot()
 	var forecast_3: Dictionary = WetStrategy06698.forecast(observed, 3.0 * base_lap,
 		str(track.get("code", "")), 1) if wet_strategy_intelligence_enabled else weather.forecast(clock, 3.0 * base_lap)
 	var forecast_6: Dictionary = WetStrategy06698.forecast(observed, 6.0 * base_lap,
 		str(track.get("code", "")), 1) if wet_strategy_intelligence_enabled else weather.forecast(clock, 6.0 * base_lap)
+	if Perf.enabled: Perf.end(&"strategy.forecast",phase_started)
+	phase_started = Perf.begin() if Perf.enabled else 0
 	var base: Dictionary = AIDirector.plan(car, lap_count, available_pit_compounds(), tyre_specs,
 		observed, forecast_3, forecast_6, pit_loss, teammate_busy)
+	if Perf.enabled: Perf.end(&"strategy.director",phase_started)
+	phase_started = Perf.begin() if Perf.enabled else 0
 	var perf_result_6: Dictionary = RaceIntelligence.refine(car, cars, base, observed, pit_loss, base_lap, lap_count)
 	if wet_strategy_intelligence_enabled:
 		perf_result_6 = WetStrategy06698.review_plan(car, perf_result_6, observed, forecast_3, forecast_6)
 	if _traffic_pack_active():
 		perf_result_6["traffic_window_09201"]=TrafficStrategy09201.report(car,cars,base_lap,pit_loss,_next_pit_entry_lap(car),lap_count)
-	if Perf.enabled: Perf.end(&"strategy.plan",perf_started)
+	if Perf.enabled:
+		Perf.end(&"strategy.refinement",phase_started)
+		Perf.end(&"strategy.plan",perf_started)
 	return perf_result_6
 
 func _strategy_staff_report(car: Dictionary, proposal: Dictionary) -> Dictionary:

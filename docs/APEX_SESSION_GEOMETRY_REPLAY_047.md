@@ -1,0 +1,7 @@
+# Session-local geometry replay experiment 047
+
+Parent: 3a0738b5b3fd5d34bce20becc459c2b42f80a8e9 (PR #214). This candidate removes the process-global experimental switch. Default construction and historical APEX_REPLAY_0660 archives continue through the original builder. Tick-zero opt-in is restricted to revision 047 and official catalog geometry. The experimental archive format APEX_REPLAY_0660_GEOMETRY047_EXPERIMENT binds the exact profile SHA-256. Older readers reject the new format instead of silently using a different geometry; no public release/schema migration is authorized.
+
+Codec.restore validates the canonical digest per restored checkpoint. Replay import requires explicit format and digest, rejects ambiguous legacy metadata, and copies the binding on live fork. The sporting hash definition, legacy archive keys, simulation revision and existing historical revision dispatch are unchanged. The candidate intentionally does not relabel existing 047 recordings as canonical; historical recordings lack their original derived profile, so cross-machine restoration of such recordings is not guaranteed.
+
+The existing 640-tick test is extended with a same-process canonical/legacy/canonical transition, native default profile verification and three negative archive identity controls. Native tests and exact official prefix verification of this new SHA are NOT_RUN, as is the historical corpus. This branch is an isolated experiment, not integrated with checkpoint optimization. No main, PR #214, or version changes.
