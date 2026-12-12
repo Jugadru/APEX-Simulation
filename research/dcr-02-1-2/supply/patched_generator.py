@@ -77,7 +77,7 @@ def package_diagnostics(a,b):
                 'metadata_bytes':len(raw),'metadata_version':m['Metadata-Version'],
                 'archive_comment_sha256':hashlib.sha256(z.comment).hexdigest(),
                 'members':{x.filename:{'timestamp':list(x.date_time),'create_system':x.create_system,'create_version':x.create_version,
-                    'extract_version':x.extract_version,'external_attr':x.external_attr,'internal_attr':x.internal_attr,
+                    'extract_version':x.extract_version,'volume':x.volume,'external_attr':x.external_attr,'internal_attr':x.internal_attr,
                     'flag_bits':x.flag_bits,'compression_method':x.compress_type,'compressed_size':x.compress_size,
                     'size':x.file_size,'crc32':x.CRC,'extra_sha256':hashlib.sha256(x.extra).hexdigest(),
                     'comment_sha256':hashlib.sha256(x.comment).hexdigest(),'header_offset':x.header_offset,
