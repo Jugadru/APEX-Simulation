@@ -1,0 +1,40 @@
+{
+  "modelos": [
+    {
+      "id": "monoposto-2012-r07",
+      "perfil_atual": "c02",
+      "arquivo": "APEX-MONOPOSTO-2012-REBORN-R07/model/APEX-MONOPOSTO-2012-REBORN-R07.glb",
+      "sha256": "0cdaaff1c029427bd25fa857fa0000ae5b72b8c65542bcc39d74d48b5a3a7827",
+      "triangulos": 65057,
+      "lod0_atual": 15724,
+      "creditos": "Tyler_Dave. APEX reorganizou a malha e aplicou acabamento próprio.",
+      "origem": "https://sketchfab.com/3d-models/2012-mclaren-mp427-51d0817a4e954600934d37cd9ee7a78c",
+      "licenca_da_fonte": "https://creativecommons.org/licenses/by/4.0/",
+      "nos_de_carroceria": ["Chassis", "Sidepod_L", "Sidepod_R", "DRS_Flap"]
+    },
+    {
+      "id": "endurance-r05-rev7",
+      "perfil_atual": "e04",
+      "arquivo": "APEX-ENDURANCE-963-REBORN-R05-REV7/model/APEX-ENDURANCE-963-REBORN-R05-REV7.glb",
+      "sha256": "e1f0da9ccc8618c7182d2b9ac404f2bcd3974f3a494c58f0ee3ed0193d6104cf",
+      "triangulos": 914223,
+      "lod0_atual": 13160,
+      "creditos": "kilianhoffmann13. APEX aplicou acabamento próprio e organizou os componentes.",
+      "origem": "https://sketchfab.com/3d-models/porsche-963-lmdh-hypercar-d786aa263a804254aa92543dda11dba0",
+      "licenca_da_fonte": "https://creativecommons.org/licenses/by/4.0/",
+      "nos_de_carroceria": ["BodyShell"]
+    },
+    {
+      "id": "gt-rev2",
+      "perfil_atual": "rc3",
+      "arquivo": "APEX-R01-GT-REBORN-REV2/model/APEX-R01-GT-REBORN-REV2.glb",
+      "sha256": "1e315b8f458f25c192d0df214be139646a6d5b7e59fddc5138909fcb63f88a45",
+      "triangulos": 417437,
+      "lod0_atual": 14496,
+      "creditos": "vecarz, com crédito a MattDoesBlender na origem. APEX corrigiu as unidades, aplicou acabamento próprio e organizou os componentes.",
+      "origem": "https://sketchfab.com/3d-models/ferrari-296-gt3-verstappen-wwwvecarzcom-cd9e1436a1a2471ea4106490f2ec8955",
+      "licenca_da_fonte": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "nos_de_carroceria": ["BodyShell"]
+    }
+  ]
+}
