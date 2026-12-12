@@ -1,0 +1,5 @@
+# Unified determinism and performance 047 (experimental)
+
+Parents reviewed: performance ab59f8ff98345ca9d370b2a2a3bf027a1e1b702d (PR #217, FAST 58), geometry a166c59ce0f0d3f6f138ca8647c7e2ccd009f1b5 (PR #218, FAST 59). This branch is based on the performance candidate and applies the geometry edits from the common official ancestor e15efce341fb417a499a97a4d7eba77891f6f152. The two shared files are combined by unique-context changes; no independent feature is dropped. The geometry regression additionally enables segmented storage, checks the actual periodic representation and exercises canonical/legacy switching, export/import and live fork. Existing performance regression remains unchanged.
+
+Both experimental features stay default-off. No production archive migration, physics revision change, merge or release. Combined FAST, extended performance comparison and cross-machine validation of this exact candidate remain NOT_RUN. Physical benchmark requires separately confirmed idle hardware.
