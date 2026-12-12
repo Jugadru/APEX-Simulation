@@ -20,6 +20,14 @@ static func capture(race) -> Dictionary:
 	for child in CHILDREN: state[child] = fields(race.get(child))
 	return state
 
+# Immediate synchronous serialization on the simulation thread. Borrowed
+# arrays/dictionaries never escape this call; only detached bytes are returned.
+# Keep the public capture() and its detached checkpoint semantics unchanged.
+static func encode_checkpoint(race) -> PackedByteArray:
+	var state := {"schema": SCHEMA, "engine": fields(race, EXCLUDED, false), "rng": {"seed": race.rng.seed, "state": race.rng.state}}
+	for child in CHILDREN: state[child] = fields(race.get(child), [], false)
+	return var_to_bytes(state)
+
 static func apply_fields(obj: Object, values: Dictionary) -> void:
 	for key in values:
 		var value: Variant = values[key]
