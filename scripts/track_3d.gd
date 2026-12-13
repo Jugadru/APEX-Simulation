@@ -17,6 +17,11 @@ const C02Preview = preload("res://scripts/presentation/monoposto_2012_c02_previe
 const M01Preview = preload("res://scripts/presentation/monoposto_moderno_m01_preview.gd")
 const E04Preview = preload("res://scripts/presentation/endurance_e04_preview.gd")
 const RebornPreview = preload("res://scripts/presentation/reborn_preview.gd")
+const REBORN_VEHICLES := {
+	"monoposto-2012": "reborn-2012",
+	"endurance": "reborn-endurance",
+	"gt": "reborn-gt",
+}
 const VEHICLE_PREVIEW_FLAGS := {
 	"--gt-rc3-preview": "rc3",
 	"--monoposto-2012-c02-preview": "c02",
@@ -84,7 +89,12 @@ static func select_vehicle_preview(flags: PackedStringArray) -> String:
 	var selection := ""
 	for flag in flags:
 		var candidate: String = VEHICLE_PREVIEW_FLAGS.get(flag, "")
-		if flag.begins_with("--vehicle-preview="):
+		if flag.begins_with("--vehicle="):
+			candidate = REBORN_VEHICLES.get(flag.trim_prefix("--vehicle="), "")
+			if candidate.is_empty():
+				push_warning("Unknown vehicle. Using the standard game vehicles.")
+				return ""
+		elif flag.begins_with("--vehicle-preview="):
 			candidate = flag.trim_prefix("--vehicle-preview=")
 			if candidate not in VEHICLE_PREVIEW_FLAGS.values() and candidate not in RebornPreview.PROFILES:
 				push_warning("Unknown vehicle preview. Using the standard game vehicles.")
@@ -92,7 +102,7 @@ static func select_vehicle_preview(flags: PackedStringArray) -> String:
 		elif candidate.is_empty():
 			continue
 		if not selection.is_empty() and selection != candidate:
-			push_warning("Select one vehicle preview. Using the standard game vehicles.")
+			push_warning("Select one vehicle. Using the standard game vehicles.")
 			return ""
 		selection = candidate
 	return selection

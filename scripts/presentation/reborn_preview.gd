@@ -1,5 +1,5 @@
 extends "res://scripts/car_model_3d.gd"
-## Opt-in race adapter for the staged REBORNS. The GLBs retain their authored materials.
+## Race adapter for the installed REBORNS. The GLBs retain their authored materials.
 
 const StagedScenes = preload("res://scripts/presentation/gt_rc3_preview.gd")
 const PROFILES := ["reborn-2012", "reborn-endurance", "reborn-gt"]
@@ -7,6 +7,8 @@ const CORNERS := ["LF", "RF", "LR", "RR"]
 const MONO_CORNERS := ["DE", "DD", "TE", "TD"]
 const THRESHOLDS := [18.0, 30.0, 45.0]
 const HYSTERESIS := 2.0
+const DRS_OPEN_ANGLE := 0.32
+const DRS_COUPLER := "DRS_Coupler"
 const COMPOUND_COLORS := {
 	"Macio": Color("#ffdb48"), "Duro": Color("#d1d6d9"),
 	"Intermediário": Color("#48cf74"), "Chuva": Color("#4c8eff"),
@@ -15,6 +17,7 @@ const COMPOUND_COLORS := {
 var levels: Array[Node3D] = []
 var mechanisms: Array[Array] = []
 var flaps: Array[Node3D] = []
+var drs_actuators: Array[Dictionary] = []
 var rubber: Dictionary = {}
 var active_level := 0
 var distance_turned := 0.0
@@ -32,7 +35,7 @@ static func load_scenes(profile: String) -> Array[PackedScene]:
 		var variant := _prepare(model, profile)
 		if variant == null:
 			model.free()
-			push_warning("Preview %s: missing wheel, brake, or wing geometry in LOD%d." % [profile, index])
+			push_warning("Vehicle %s: missing required wheel, brake, or DRS parts in LOD%d." % [profile, index])
 			return []
 		for node in variant.find_children("*", "Node", true, false):
 			node.owner = variant
@@ -77,7 +80,7 @@ static func _prepare(model: Node3D, profile: String) -> Node3D:
 			return null
 		wheels.append({"wheel": wheel, "disc": disc, "caliper": caliper, "bounds": bounds})
 	var flap := _part(model, "DRS_Flap")
-	if profile == "reborn-2012" and flap == null:
+	if profile == "reborn-2012" and (flap == null or _drs_rig(model) == null):
 		variant.free()
 		return null
 	# Serialize the transformed hierarchy, without linking a fresh instance of
@@ -119,6 +122,13 @@ static func _part(model: Node3D, pattern: String) -> Node3D:
 	return matches[0] as Node3D if matches.size() == 1 else null
 
 
+static func _drs_rig(model: Node3D) -> Skeleton3D:
+	for rig: Skeleton3D in model.find_children("*", "Skeleton3D", true, false):
+		if rig.find_bone(DRS_COUPLER) >= 0:
+			return rig
+	return null
+
+
 static func _bounds(node: Node3D) -> AABB:
 	if node == null:
 		return AABB()
@@ -157,6 +167,18 @@ func _init(color_code: String, team: String, number: int, scenes: Array[PackedSc
 		variant.visible = levels.is_empty()
 		levels.append(variant)
 		flaps.append(variant.get_node_or_null("DRS_Flap") as Node3D)
+		var actuator := {}
+		var rig := _drs_rig(variant)
+		if rig:
+			var bone := rig.find_bone(DRS_COUPLER)
+			var basis := _relative_transform(rig, variant).basis * rig.get_bone_global_rest(bone).basis
+			actuator = {
+				"rig": rig,
+				"bone": bone,
+				"rest": rig.get_bone_pose_rotation(bone),
+				"axis": (basis.inverse() * Vector3.RIGHT).normalized(),
+			}
+		drs_actuators.append(actuator)
 		var wheels: Array[Dictionary] = []
 		for corner: String in CORNERS:
 			var hub := variant.get_node(corner) as Node3D
@@ -226,14 +248,19 @@ func _apply_wheel_visibility() -> void:
 
 func _apply_drs() -> void:
 	var flap := flaps[active_level]
-	if flap:
-		flap.rotation.x = drs_angle
+	if flap == null:
+		return
+	flap.rotation.x = drs_angle
+	var actuator := drs_actuators[active_level]
+	var rig: Skeleton3D = actuator["rig"]
+	var rest: Quaternion = actuator["rest"]
+	rig.set_bone_pose_rotation(actuator["bone"], rest * Quaternion(actuator["axis"], drs_angle))
 
 
 func set_race_animation(drs_open: bool, delta: float) -> void:
 	if flaps[active_level] == null:
 		return
-	drs_angle = lerpf(drs_angle, 0.32 if drs_open else 0.0, 1.0 - exp(-9.0 * maxf(delta, 0.0)))
+	drs_angle = lerpf(drs_angle, DRS_OPEN_ANGLE if drs_open else 0.0, 1.0 - exp(-9.0 * maxf(delta, 0.0)))
 	_apply_drs()
 
 

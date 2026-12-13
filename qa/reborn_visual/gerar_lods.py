@@ -41,6 +41,7 @@ CABIN_WORDS = (
 MAX_BOX_ERROR_M = 0.016
 MAX_WHEEL_BOX_ERROR_M = 0.009
 R07_SHA = "0cdaaff1c029427bd25fa857fa0000ae5b72b8c65542bcc39d74d48b5a3a7827"
+DRS_PARTS = {"DRS_Flap", "DRS_Linkage", "DRS_Actuator"}
 
 
 @dataclass
@@ -182,7 +183,7 @@ def part_records():
             reserve = 16
         minimum = min(triangles, max(reserve, 8 * len(materials)))
         protection = ""
-        if obj.name == "DRS_Flap":
+        if obj.name in DRS_PARTS:
             minimum = triangles
         elif minimum < triangles:
             anchors = anchor_vertices(mesh, obj.matrix_world)
@@ -317,12 +318,25 @@ def build(source, output, profile, budgets):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(source.resolve()))
     bpy.context.view_layer.update()
+    sys.path.insert(0, str(Path(__file__).parent))
+    if profile == "rc3":
+        import gt_lods
+
+        if source_hash == gt_lods.GT_SHA:
+            return gt_lods.build_imported(source, output, budgets or gt_lods.GT_BUDGETS,
+                                          source_hash, source_doc, api=sys.modules[__name__])
+    if profile == "e04":
+        import endurance_lods
+
+        if source_hash == endurance_lods.SOURCE_SHA:
+            return endurance_lods.build_imported(source, output, budgets or endurance_lods.BUDGETS,
+                                                 source_hash, source_doc, api=sys.modules[__name__])
     if profile == "c02" and source_hash == R07_SHA:
-        sys.path.insert(0, str(Path(__file__).parent))
         from monoposto_drs import extract_drs_flap
 
         extract_drs_flap(bpy.data.objects["Conjunto traseiro"])
         bpy.context.view_layer.update()
+    budgets = budgets or BUDGETS[profile]
     stable = signatures(bpy.context.scene.objects)
     parts = part_records()
     if not parts:
@@ -412,8 +426,8 @@ def main():
     parser.add_argument("--perfil", choices=BUDGETS, required=True)
     parser.add_argument("--orcamentos", type=int, nargs=4)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
-    budgets = args.orcamentos or BUDGETS[args.perfil]
-    if any(n <= 0 for n in budgets) or sorted(budgets, reverse=True) != list(budgets):
+    budgets = args.orcamentos
+    if budgets and (any(n <= 0 for n in budgets) or sorted(budgets, reverse=True) != budgets):
         parser.error("Use quatro orçamentos positivos em ordem decrescente")
     build(args.glb, args.saida, args.perfil, budgets)
 

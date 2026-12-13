@@ -132,6 +132,13 @@ func _check_reborn(model: Node3D, mode: String) -> Dictionary:
 			_check(absf(hubs[i].position.y - initial_heights[i]) < 0.019, "Wheel travel envelope " + String(hubs[i].name))
 	var flap := near.get_node_or_null("DRS_Flap") as Node3D
 	_check((flap != null) == (mode == "reborn-2012"), "DRS appears on the monoposto")
+	if flap:
+		var previous := 0.0
+		for _sample in 12:
+			preview.set_race_animation(true, 0.04)
+			_check(flap.rotation.x > previous, "DRS opens continuously")
+			_check_drs_actuator(preview, near, flap)
+			previous = flap.rotation.x
 	preview.set_race_animation(true, 1.0)
 	if flap:
 		_check(absf(flap.rotation.x) > 0.3, "DRS reaches open position")
@@ -156,11 +163,38 @@ func _check_reborn(model: Node3D, mode: String) -> Dictionary:
 		var moved_flap := shown[0].get_node_or_null("DRS_Flap") as Node3D
 		if moved_flap:
 			_check(absf(moved_flap.rotation.x) > 0.3, "DRS pose survives LOD switch")
+			_check_drs_actuator(preview, shown[0], moved_flap)
 	_check(selected_levels == [0, 1, 2, 3, 3, 2, 1, 0], "REBORN LOD hysteresis")
 	preview.set_pit_wheel_swap(0.6, 0.0, 1.0)
+	if flap:
+		var previous := flap.rotation.x
+		for _sample in 12:
+			preview.set_race_animation(false, 0.04)
+			_check(flap.rotation.x < previous, "DRS closes continuously")
+			_check_drs_actuator(preview, near, flap)
+			previous = flap.rotation.x
 	preview.set_race_animation(false, 1.0)
 	_check(flap == null or absf(flap.rotation.x) < 0.001, "DRS returns to closed position")
+	if flap:
+		_check_drs_actuator(preview, near, flap)
 	return {"levels": selected_levels, "tire_materials": preview.rubber.size()}
+
+
+func _check_drs_actuator(preview: RebornPreview, variant: Node3D, flap: Node3D) -> void:
+	var linkage := flap.find_child("DRS_Linkage", true, false) as MeshInstance3D
+	var cylinder := variant.find_child("DRS_Actuator", true, false) as MeshInstance3D
+	_check(linkage != null and cylinder != null and cylinder.skin != null, "DRS linkage and weighted actuator survive import")
+	var actuator := preview.drs_actuators[preview.active_level]
+	var rig: Skeleton3D = actuator["rig"]
+	var id: int = actuator["bone"]
+	var local_delta: Quaternion = (actuator["rest"] as Quaternion).inverse() * rig.get_bone_pose_rotation(id)
+	var expected := Quaternion(actuator["axis"], flap.rotation.x)
+	_check(local_delta.angle_to(expected) < 0.001, "Actuator follows flap angle")
+	var fixed := rig.find_bone("DRS_Fixed")
+	rig.force_update_all_bone_transforms()
+	_check(fixed >= 0 and rig.get_bone_global_pose(fixed).is_equal_approx(rig.get_bone_global_rest(fixed)), "Actuator mounting pads stay fixed")
+	var hinge := RebornPreview._relative_transform(rig, variant) * rig.get_bone_global_pose(id).origin
+	_check(hinge.distance_to(flap.position) < 0.0002, "Actuator link shares the flap hinge")
 
 
 func _check_c02_visual_state(host: Node, preview: Node3D) -> Dictionary:
@@ -252,7 +286,10 @@ func _capture_m01_material_review(host: Node, model: Node3D, output: String, ste
 func _capture(host: Node, output: String, mode: String) -> Dictionary:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var camera := host.world_view.camera_3d as Camera3D
-	var model := host.world_view.live_cars[host.focused_id] as Node3D
+	var driver_id: int = host.focused_id
+	if "--fixed-vehicle-camera" in OS.get_cmdline_user_args():
+		driver_id = int(host.world_view.live_cars.keys().min())
+	var model := host.world_view.live_cars[driver_id] as Node3D
 	var basis := model.global_transform.basis.orthonormalized()
 	camera.global_position = model.global_position + basis * Vector3(6.0, 3.6, -8.8)
 	camera.look_at(model.global_position + Vector3.UP * .52)
@@ -260,6 +297,8 @@ func _capture(host: Node, output: String, mode: String) -> Dictionary:
 		model.update_lod(camera.global_position.distance_to(model.global_position))
 	await process_frame
 	await RenderingServer.frame_post_draw
+	var viewport: SubViewport = host.world_viewport
+	var draw_calls := viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
 	var image := root.get_texture().get_image()
 	var stem := RenderingServer.get_current_rendering_method() + "-" + mode
 	_check(image.save_png(output.path_join("captures/" + stem + ".png")) == OK, "Root screenshot")
@@ -279,6 +318,7 @@ func _capture(host: Node, output: String, mode: String) -> Dictionary:
 	sorted.sort()
 	return {"resolution": [image.get_width(),image.get_height()], "frames": timings,
 		"p50_ms": (sorted[59]+sorted[60])/2.0, "p95_ms": sorted[113],
+		"track_draw_calls": draw_calls,
 		"adapter": RenderingServer.get_video_adapter_name(), "vsync": DisplayServer.window_get_vsync_mode(),
 		"renderer": RenderingServer.get_current_rendering_method()}
 

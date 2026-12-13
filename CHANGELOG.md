@@ -1,8 +1,9 @@
 # Changelog — APEX Motorsport Manager Core 2
 
-## Unreleased — Homologação visual REBORNS
+## Unreleased — Frota REBORN
 
-- Prévia opt-in em corrida para os três candidatos, com quatro níveis de detalhe e montagem das rodas, dos freios e da aba de DRS do Monoposto aos controles visuais do jogo.
+- Monoposto R07, Endurance R05 REV7 e GT REV2 selecionáveis em corrida com `--vehicle`. O pacote da frota contém quatro níveis de detalhe por carro, com geometria otimizada no GT e no Endurance.
+- O acionador do DRS do Monoposto usa a alavanca e os apoios do modelo original e acompanha a abertura e o fechamento da aba.
 
 - Ensaio isolado de importação no Godot para o Monoposto 2012 R07, o Endurance R05 REV7 e o GT REV2. Registra hashes, triângulos e compatibilidade com os adaptadores atuais. [Ensaio](qa/reborn_visual/README.md).
 
