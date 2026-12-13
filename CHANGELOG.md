@@ -1,5 +1,12 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Unreleased — Frota REBORN
+
+- Monoposto R07, Endurance R05 REV7 e GT REV2 selecionáveis em corrida com `--vehicle`. O pacote da frota contém quatro níveis de detalhe por carro, com geometria otimizada no GT e no Endurance.
+- O acionador do DRS do Monoposto usa a alavanca e os apoios do modelo original e acompanha a abertura e o fechamento da aba.
+
+- Ensaio isolado de importação no Godot para o Monoposto 2012 R07, o Endurance R05 REV7 e o GT REV2. Registra hashes, triângulos e compatibilidade com os adaptadores atuais. [Ensaio](qa/reborn_visual/README.md).
+
 ## Unreleased — Staff Architecture Bridge 0.3 Professional Identity (candidate)
 
 - Identidade persistente de instâncias legadas, registro no Garage existente, projeção somente leitura e retenção após rescisão/expiração. Sem novos efeitos, transferências ou avaliação histórica. [Contrato](docs/APEX_STAFF_IDENTITY_03.md).
