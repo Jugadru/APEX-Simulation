@@ -1288,6 +1288,21 @@
         }
       ],
       "checks": []
+    },
+    {
+      "id": "production_03b_review",
+      "paths": [
+        "scripts/presentation/production_03b_preview.gd",
+        "tests/production_03b_preview_test.gd",
+        "qa/production_03b/**"
+      ],
+      "fast_tests": [
+        {
+          "script": "production_03b_preview_test.gd",
+          "marker": "APEX_PRODUCTION_03B_FIXTURE_PASS"
+        }
+      ],
+      "checks": []
     }
   ]
 }
