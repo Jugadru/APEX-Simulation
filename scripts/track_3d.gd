@@ -16,6 +16,12 @@ const GTPreview = preload("res://scripts/presentation/gt_rc3_preview.gd")
 const C02Preview = preload("res://scripts/presentation/monoposto_2012_c02_preview.gd")
 const M01Preview = preload("res://scripts/presentation/monoposto_moderno_m01_preview.gd")
 const E04Preview = preload("res://scripts/presentation/endurance_e04_preview.gd")
+const RebornPreview = preload("res://scripts/presentation/reborn_preview.gd")
+const REBORN_VEHICLES := {
+	"monoposto-2012": "reborn-2012",
+	"endurance": "reborn-endurance",
+	"gt": "reborn-gt",
+}
 const VEHICLE_PREVIEW_FLAGS := {
 	"--gt-rc3-preview": "rc3",
 	"--monoposto-2012-c02-preview": "c02",
@@ -83,15 +89,20 @@ static func select_vehicle_preview(flags: PackedStringArray) -> String:
 	var selection := ""
 	for flag in flags:
 		var candidate: String = VEHICLE_PREVIEW_FLAGS.get(flag, "")
-		if flag.begins_with("--vehicle-preview="):
+		if flag.begins_with("--vehicle="):
+			candidate = REBORN_VEHICLES.get(flag.trim_prefix("--vehicle="), "")
+			if candidate.is_empty():
+				push_warning("Unknown vehicle. Using the standard game vehicles.")
+				return ""
+		elif flag.begins_with("--vehicle-preview="):
 			candidate = flag.trim_prefix("--vehicle-preview=")
-			if candidate not in VEHICLE_PREVIEW_FLAGS.values():
+			if candidate not in VEHICLE_PREVIEW_FLAGS.values() and candidate not in RebornPreview.PROFILES:
 				push_warning("Unknown vehicle preview. Using the standard game vehicles.")
 				return ""
 		elif candidate.is_empty():
 			continue
 		if not selection.is_empty() and selection != candidate:
-			push_warning("Select one vehicle preview. Using the standard game vehicles.")
+			push_warning("Select one vehicle. Using the standard game vehicles.")
 			return ""
 		selection = candidate
 	return selection
@@ -118,6 +129,8 @@ func _ready() -> void:
 		preview_scenes = GTPreview.load_staged_scenes(directory, stem)
 		if not preview_scenes.is_empty():
 			preview_ember = load(directory + "livery-ember.png") as Texture2D
+	elif vehicle_preview in RebornPreview.PROFILES:
+		preview_scenes = RebornPreview.load_scenes(vehicle_preview)
 	# Separate sub-viewport world with its own ambient and directional light.
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
@@ -992,6 +1005,8 @@ func _create_car(color_hex: String, team: String, number: int) -> Node3D:
 	var model: Node3D
 	if preview_scenes.is_empty():
 		model = CarModelScript.new(color_hex, team, number)
+	elif vehicle_preview in RebornPreview.PROFILES:
+		model = RebornPreview.new(color_hex, team, number, preview_scenes)
 	elif vehicle_preview == "e04":
 		model = E04Preview.new(color_hex, team, number, preview_scenes, preview_ember)
 	elif vehicle_preview == "m01":

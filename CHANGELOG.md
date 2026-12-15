@@ -1,5 +1,12 @@
 # Changelog — APEX Motorsport Manager Core 2
 
+## Unreleased — Frota REBORN
+
+- Monoposto R07, Endurance R05 REV7 e GT REV2 selecionáveis em corrida com `--vehicle`. O pacote da frota contém quatro níveis de detalhe por carro, com geometria otimizada no GT e no Endurance.
+- O acionador do DRS do Monoposto usa a alavanca e os apoios do modelo original e acompanha a abertura e o fechamento da aba.
+
+- Ensaio isolado de importação no Godot para o Monoposto 2012 R07, o Endurance R05 REV7 e o GT REV2. Registra hashes, triângulos e compatibilidade com os adaptadores atuais. [Ensaio](qa/reborn_visual/README.md).
+
 ## Unreleased — Racecraft Structural Integration R0 (research candidate)
 
 - Consolidate the cumulative Stage30–38 / 39R.1–9 / E1–E1.3 line with the verified #235 main. Preserve all existing main suites and historical research entries, retain the #235 periodic-station correction, and import original research blobs. New exact integration CI pending; no sporting activation, no Stage40, no release. See #283.
