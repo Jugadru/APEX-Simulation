@@ -98,5 +98,66 @@ class CommandTests(unittest.TestCase):
                 self.assertEqual(lab.run_case([sys.executable, "-c", "print(" + repr(output) + ")"],
                     log, 5, root, "OK", True)["status"], status)
 
+
+class FetchPRTransportTests(unittest.TestCase):
+    def fetch(self, status=200, raw=b'{"state":"open"}'):
+        from unittest.mock import MagicMock
+        connection = MagicMock()
+        response = connection.getresponse.return_value.__enter__.return_value
+        response.status = status
+        response.read.return_value = raw
+        return connection, response
+
+    def test_fixed_tls_origin_and_bounded_read(self):
+        connection, response = self.fetch()
+        with patch.dict(lab.os.environ, {"GH_TOKEN": "synthetic-test-token"}), \
+             patch.object(lab.http.client, "HTTPSConnection", return_value=connection) as factory:
+            self.assertEqual(lab.fetch_pr(145), {"state": "open"})
+        factory.assert_called_once_with("api.github.com", timeout=20)
+        connection.request.assert_called_once_with("GET", "/repos/" + lab.REPO + "/pulls/145",
+            headers={"Authorization": "Bearer synthetic-test-token", "Accept": "application/vnd.github+json",
+                     "X-GitHub-Api-Version": "2022-11-28"})
+        response.read.assert_called_once_with(2 * 1024 * 1024 + 1)
+        connection.close.assert_called_once()
+
+    def test_redirects_and_non_200_fail_closed(self):
+        for code in (301, 302, 303, 307, 308, 401, 403, 404, 500):
+            with self.subTest(code=code):
+                connection, response = self.fetch(status=code)
+                with patch.dict(lab.os.environ, {"GH_TOKEN": "synthetic"}), \
+                     patch.object(lab.http.client, "HTTPSConnection", return_value=connection) as factory:
+                    with self.assertRaises(ValueError):
+                        lab.fetch_pr(145)
+                factory.assert_called_once()
+                self.assertEqual(connection.request.call_count, 1)
+                response.read.assert_not_called()
+                connection.close.assert_called_once()
+
+    def test_invalid_response_bodies(self):
+        for raw in (b"[]", b"{", b"x" * (2 * 1024 * 1024 + 1)):
+            with self.subTest(size=len(raw)):
+                connection, _ = self.fetch(raw=raw)
+                with patch.dict(lab.os.environ, {"GH_TOKEN": "synthetic"}), \
+                     patch.object(lab.http.client, "HTTPSConnection", return_value=connection):
+                    with self.assertRaises(ValueError):
+                        lab.fetch_pr(145)
+                connection.close.assert_called_once()
+
+    def test_invalid_number_no_connection(self):
+        for number in (True, 0, -1, "145", None):
+            with self.subTest(number=number), patch.object(lab.http.client, "HTTPSConnection") as factory:
+                with self.assertRaises(ValueError):
+                    lab.fetch_pr(number)
+                factory.assert_not_called()
+
+    def test_transport_error_closes_connection(self):
+        connection, _ = self.fetch()
+        connection.getresponse.side_effect = lab.http.client.HTTPException("synthetic")
+        with patch.dict(lab.os.environ, {"GH_TOKEN": "synthetic"}), \
+             patch.object(lab.http.client, "HTTPSConnection", return_value=connection):
+            with self.assertRaises(ValueError):
+                lab.fetch_pr(145)
+        connection.close.assert_called_once()
+
 if __name__ == "__main__":
     unittest.main()
