@@ -1,0 +1,51 @@
+{
+  "base": "c22defd4d93a211cc99edf31a439b9e1ed332945",
+  "dev_a": [
+    110017
+  ],
+  "dev_b": [
+    120011
+  ],
+  "confirm_a": [
+    130003
+  ],
+  "confirm_b": [
+    140009
+  ],
+  "confirm_c": [
+    150011
+  ],
+  "confirm_d": [
+    160001
+  ],
+  "scenarios": [
+    "dry_fast",
+    "dry_slow",
+    "dry_switch",
+    "dry_block"
+  ],
+  "speeds": [
+    30,
+    90
+  ],
+  "profiles": [
+    "ramp",
+    "chirp",
+    "pulse",
+    "step"
+  ],
+  "steps": 30,
+  "policies": [
+    "smooth_4",
+    "direct_gated"
+  ],
+  "acceptance": "diagnostic out-of-matrix performance check; apply same strict noninferiority comparison, no tuning on these seeds or retroactive change of original gate",
+  "guard": "feasible incumbent smooth_4, exact arm and terminal K checks, continuous quadratic minimization along Newton direction then 3 coordinate sweeps, 30 bisections only if infeasible; terminal variant adds backup terminal velocity cost weight 3 and 2*h jerk change penalty; no global optimum or dominance guarantee",
+  "candidate": "direct_gated: chosen on development only, continuous nominal if wet_floor=0; otherwise smooth_4 exactly. No privileged scenario identifier. Dry-only certificate cannot be used in rain; uncertain conditions require wet-capable certificate. Both ungated arms retained as negative controls. No relaxation of performance gate.",
+  "challenge_a": [
+    170003
+  ],
+  "challenge_b": [
+    180001
+  ]
+}

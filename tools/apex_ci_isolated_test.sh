@@ -26,6 +26,18 @@ export XDG_CACHE_HOME="$sandbox/cache"
 export XDG_STATE_HOME="$sandbox/state"
 mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
 echo "APEX_TEST_ISOLATION script=$script data=$XDG_DATA_HOME"
+# E144 is an independently audited composite research fixture. Keep its
+# dependencies isolated and provision them only when this fixture is selected.
+if [[ "$script" == "regime_contract_direct_e144_ci_test.gd" ]]; then
+    if [[ -z "${APEX_E144_PYTHON:-}" ]]; then
+        python3 -m venv "$sandbox/e144-venv"
+        "$sandbox/e144-venv/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: numpy==2.3.5 scipy==1.17.0
+        export APEX_E144_PYTHON="$sandbox/e144-venv/bin/python"
+    fi
+    if [[ "${GITHUB_ACTIONS:-}" == "true" && -z "${APEX_E144_REPORT_DIR:-}" ]]; then
+        export APEX_E144_REPORT_DIR="$PWD/ci-results/e144-contract"
+    fi
+fi
 # The Pit Wall scene test explicitly requires real framebuffer captures.
 # Use a software-rendered virtual display, NOT Godot's dummy headless renderer.
 # All other tests retain their original headless command.

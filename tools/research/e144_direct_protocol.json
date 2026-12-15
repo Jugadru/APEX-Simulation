@@ -1,0 +1,46 @@
+{
+  "base": "c22defd4d93a211cc99edf31a439b9e1ed332945",
+  "dev_a": [
+    110017
+  ],
+  "dev_b": [
+    120011
+  ],
+  "confirm_a": [
+    130003
+  ],
+  "confirm_b": [
+    140009
+  ],
+  "confirm_c": [
+    150011
+  ],
+  "confirm_d": [
+    160001
+  ],
+  "scenarios": [
+    "dry",
+    "wet",
+    "switch",
+    "block"
+  ],
+  "speeds": [
+    30,
+    90
+  ],
+  "profiles": [
+    "ramp",
+    "chirp",
+    "pulse",
+    "step"
+  ],
+  "steps": 30,
+  "policies": [
+    "smooth_4",
+    "adaptive_hysteresis",
+    "direct_nominal",
+    "direct_terminal"
+  ],
+  "acceptance": "each candidate <= smooth_4 on each of three metrics in each regime, at least one strict improvement, all checks PASS; two dev seeds, four confirm seeds, no tuning after confirmation",
+  "guard": "feasible incumbent smooth_4, exact arm and terminal K checks, continuous quadratic minimization along Newton direction then 3 coordinate sweeps, 30 bisections only if infeasible; terminal variant adds backup terminal velocity cost weight 3 and 2*h jerk change penalty; no global optimum or dominance guarantee"
+}
