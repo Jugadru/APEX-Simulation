@@ -1,0 +1,81 @@
+{
+  "upstream": "godot-gdunit-labs/gdUnit4-action",
+  "source": "379a0b1e41f07246c3d58b7e253bc4f1b90094c9",
+  "plugin": "d18770221c2df4a3c991a42fdce7907df40eea75",
+  "archive_sha256": "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4",
+  "binary_sha256": "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e",
+  "pins": {
+    "actions/cache@v6": "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+    "actions/setup-dotnet@v6": "actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73",
+    "actions/github-script@v9": "actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3",
+    "actions/upload-artifact@v7": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+  },
+  "source_files": [
+    {
+      "path": ".gdunit4_action/.runsettings",
+      "blob": "f81d390736f3465aab664ce4feea0894fc2b1187",
+      "explicit_pin_replacements": 0,
+      "adapted": false
+    },
+    {
+      "path": ".gdunit4_action/check-coredump/action.yml",
+      "blob": "057f4dfc145af5a8cf34123c4e2c4318e2068e9e",
+      "explicit_pin_replacements": 1,
+      "adapted": true
+    },
+    {
+      "path": ".gdunit4_action/godot-install/action.yml",
+      "blob": "5447a92ed911e7343ab12011a64699cc32a295ff",
+      "explicit_pin_replacements": 0,
+      "adapted": true
+    },
+    {
+      "path": ".gdunit4_action/publish-test-report/action.yml",
+      "blob": "5161910bbe9d370901ee0ac678c6e42370637429",
+      "explicit_pin_replacements": 0,
+      "adapted": false
+    },
+    {
+      "path": ".gdunit4_action/unit-test/index.js",
+      "blob": "0e9945d608e3113d815d5426386e4191e9afecbb",
+      "explicit_pin_replacements": 0,
+      "adapted": false
+    },
+    {
+      "path": ".gdunit4_action/upload-test-report/action.yml",
+      "blob": "32bfcdafa855785a2c416d7a0e975e12cd8036a1",
+      "explicit_pin_replacements": 1,
+      "adapted": true
+    },
+    {
+      "path": ".gdunit4_action/versioning/action.yml",
+      "blob": "6b815e6e40c106584a2f084410a5527607cb727c",
+      "explicit_pin_replacements": 0,
+      "adapted": true
+    },
+    {
+      "path": ".gdunit4_action/versioning/check/action.yml",
+      "blob": "6c4816844860f25557704924d081abf029e648cd",
+      "explicit_pin_replacements": 0,
+      "adapted": false
+    },
+    {
+      "path": ".gdunit4_action/versioning/check/compatibility_matrix.json",
+      "blob": "fdfa6424848fe004bbab15a84015a3cda0a46c92",
+      "explicit_pin_replacements": 0,
+      "adapted": false
+    },
+    {
+      "path": "LICENSE",
+      "blob": "6ef893d62f0305aadf8599ca5b672e639a72ac11",
+      "explicit_pin_replacements": 0,
+      "adapted": false
+    },
+    {
+      "path": "action.yml",
+      "blob": "77bd2bcc9dcd59891c1197d7baad0d485debc340",
+      "explicit_pin_replacements": 3,
+      "adapted": true
+    }
+  ]
+}
