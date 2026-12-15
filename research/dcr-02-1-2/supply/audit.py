@@ -251,6 +251,61 @@ def correlate_sbom(elfs, documents):
     return [{'path':e['path'],'sha256':e['sha256'],'matches':links.get(e['sha256'],[]),'license_concluded':'NOASSERTION'} for e in elfs]
 
 
+def runtime_scope_inventory():
+    """Observed CPython executable and mapped libpython, not authenticated historical runtime."""
+    import re
+    paths={Path(sys.executable).resolve()}
+    for line in Path('/proc/self/maps').read_text().splitlines():
+        fields=line.split(maxsplit=5)
+        if len(fields)!=6:continue
+        p=fields[5]
+        if not p.startswith('/') or p.endswith(' (deleted)'):continue
+        if re.fullmatch(r'libpython\d+\.\d+[a-z]*\.so(?:\.\d+)*',Path(p).name):paths.add(Path(p).resolve())
+    result={}
+    for p in sorted(paths):
+        digest=sha(p);symbols=symbol_inventory(p)
+        if sha(p)!=digest:raise ValueError('runtime changed during inventory')
+        result[str(p)]={'sha256':digest,'plain_exports':symbols['plain_exports']}
+    emit(kind='observed_cpython_scope',version=sys.version,providers={p:{'sha256':v['sha256'],'export_count':len(v['plain_exports'])} for p,v in result.items()},scope='observed runner process only; historical runtime authentication pending',promotion='BLOCKED')
+    return result
+
+def named_relocations(path):
+    """Named x86-64 ELF relocation rows, not a complete relocation validator."""
+    import re
+    p=subprocess.run(['readelf','-W','-r',str(path)],capture_output=True,text=True,timeout=60,env={**ENV,'LC_ALL':'C'})
+    if p.returncode or p.stderr.strip():raise ValueError('readelf relocation info failed: '+p.stderr[-1000:])
+    result=[]
+    for line in p.stdout.splitlines():
+        m=re.match(r'^\s*([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+(R_\S+)\s+([0-9a-fA-F]+)\s+(\S+)\s+[+-]\s+\S+\s*$',line)
+        if m:
+            offset,info,kind,val,name=m.groups()
+            if int(info,16)>>32:result.append((offset,kind,name))
+    return result
+
+def cpython_scope_receipts(objects,host,runtime):
+    from collections import Counter
+    by_name={}
+    for obj in objects:by_name.setdefault(obj['path'].rsplit('/',1)[-1],[]).append(obj)
+    providers={k:v for k,v in host.items() if k not in by_name}
+    providers.update({k:v[0]['symbols'] for k,v in by_name.items() if len(v)==1})
+    result=[]
+    for obj in objects:
+        rows=plain_candidates(obj['symbols']['plain_imports'],providers)
+        unresolved=[r for r in rows if r[4] in ('STRONG_UNRESOLVED','WEAK_UNRESOLVED')]
+        candidates=[]
+        for name,bind,typ,vis,status,_ in unresolved:
+            matches=sorted(p for p,v in runtime.items() if name in v['plain_exports'])
+            candidates.append((name,bind,status,matches))
+        counts=Counter('RUNTIME_NAME_CANDIDATE' if r[3] else r[2] for r in candidates)
+        relocs=obj['named_relocations']
+        result.append({'path':obj['path'],'sha256':obj['sha256'],'prior_unresolved':len(unresolved),'runtime_counts':dict(counts),
+            'runtime_rows_sha256':hashlib.sha256(json.dumps(candidates,separators=(',',':')).encode()).hexdigest(),
+            'named_relocations':len(relocs),'named_relocation_types':dict(Counter(r[1] for r in relocs)),
+            'named_relocations_sha256':hashlib.sha256(json.dumps(relocs,separators=(',',':')).encode()).hexdigest(),
+            'remaining_sample':[r for r in candidates if not r[3]][:20]})
+    return result
+
+
 def main(root):
     root=Path(root);seed=sys.executable
     lock_data=json.loads(Path(__file__).parents[1].joinpath('historical-locks.json').read_text())['3.13.18']
@@ -264,6 +319,7 @@ def main(root):
         for n,r in rows.items():unique[r['sha256']]=(n,r,d/r['filename'])
     host_versions=host_version_inventory()
     host_symbol_data=host_symbols(host_versions)
+    observed_runtime=runtime_scope_inventory()
     for digest,(n,r,p) in sorted(unique.items()):
         elves=[];embedded=[];abi=[];symbol_objects=[];sbom_documents=[]
         with zipfile.ZipFile(p) as z:
@@ -280,12 +336,13 @@ def main(root):
                 details=execute(['readelf','-d',f],root)
                 elves.append({'path':info.filename,'sha256':hashlib.sha256(b).hexdigest(),'needed':[l.strip() for l in details.splitlines() if '(NEEDED)' in l]})
                 abi.append({'path':info.filename,'sha256':hashlib.sha256(b).hexdigest(),'versions':version_nodes(f),'dynamic_paths':[l.strip() for l in details.splitlines() if any(t in l for t in ('(SONAME)','(RPATH)','(RUNPATH)'))]})
-                symbol_objects.append({'path':info.filename,'sha256':hashlib.sha256(b).hexdigest(),'symbols':symbol_inventory(f)});f.unlink()
+                symbol_objects.append({'path':info.filename,'sha256':hashlib.sha256(b).hexdigest(),'symbols':symbol_inventory(f),'named_relocations':named_relocations(f)});f.unlink()
         emit(kind='native_inventory',package=n,version=r['version'],wheel_sha256=digest,elf_count=len(elves),elf=elves,embedded_sboms=embedded,license_files=r['license_sha256'],native_license_status='REVIEW_PENDING')
         checks=compare_version_nodes(abi,host_versions)
         emit(kind='native_version_nodes',package=n,wheel_sha256=digest,objects=abi,checks=checks,all_nodes_present=all(c['status']=='NODES_PRESENT' for c in checks),scope='static candidates, not loader or symbol binding',promotion='BLOCKED')
         emit(kind='native_symbol_candidates',package=n,wheel_sha256=digest,objects=symbol_receipts(symbol_objects,host_symbol_data),scope='versioned name candidates only; no loader, relocation, type or unversioned binding proof',promotion='BLOCKED')
         emit(kind='native_symbol_scope',package=n,wheel_sha256=digest,objects=scope_receipts(symbol_objects,host_symbol_data,host_versions),scope='static wheel-local candidates; no actual loader scope, CPython exports or relocation proof',promotion='BLOCKED')
+        emit(kind='native_cpython_scope',package=n,wheel_sha256=digest,objects=cpython_scope_receipts(symbol_objects,host_symbol_data,observed_runtime),scope='additional observed CPython candidates and named relocations; no historical runtime trust or loader proof',promotion='BLOCKED')
         emit(kind='native_sbom_links',package=n,wheel_sha256=digest,objects=correlate_sbom(elves,sbom_documents),scope='exact ELF digest links only; component declarations not legal conclusions',promotion='BLOCKED')
     # Two independent builds of a real, unsigned wheel from the official sdist.
     # Hash validation of sdist is integrity, not independent publisher authentication.
