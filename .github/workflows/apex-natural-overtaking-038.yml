@@ -1,0 +1,71 @@
+name: APEX - Natural overtaking 038 research
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/natural_overtaking_038_test.gd'
+      - 'scripts/experimental/**'
+      - 'scripts/race_engine.gd'
+      - 'scripts/core/**'
+      - 'data/season_2012.json'
+      - '.github/workflows/apex-natural-overtaking-038.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  full-race-observer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [ITA, JPN]
+        revision: ['047','048']
+    env:
+      APEX_038_TRACK: ${{ matrix.track }}
+      APEX_038_REVISION: ${{ matrix.revision }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: '4.7.2'
+          use-dotnet: false
+          include-templates: false
+      - run: bash tools/apex_ci_import.sh import.log
+      - name: Full unmodified race with passive same-rival observation
+        shell: bash
+        run: |
+          set -euo pipefail
+          sandbox="$(mktemp -d)"
+          trap 'rm -rf "$sandbox"' EXIT
+          export HOME="$sandbox/home" XDG_DATA_HOME="$sandbox/data" XDG_CONFIG_HOME="$sandbox/config" XDG_CACHE_HOME="$sandbox/cache" XDG_STATE_HOME="$sandbox/state"
+          mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
+          timeout 1800s godot --headless --single-threaded-scene --path . --script res://tests/natural_overtaking_038_test.gd 2>&1 | tee natural-038.log
+          grep -Fx METRIC_NATURAL_OVERTAKING_PASS natural-038.log
+          ! grep -Eiq '(^ERROR:|SCRIPT ERROR:|Parse Error:|NATURAL038_FAIL)' natural-038.log
+          python3 - <<'PY'
+          import json,os,pathlib
+          lines=pathlib.Path("natural-038.log").read_text().splitlines()
+          rows=[json.loads(l.split(" ",1)[1]) for l in lines if l.startswith("METRIC_NATURAL_OVERTAKING_REPORT ")]
+          assert len(rows)==1
+          r=rows[0]
+          assert r["track"]==os.environ["APEX_038_TRACK"] and r["revision"]==os.environ["APEX_038_REVISION"]
+          assert r["full_distance"] and r["finished"] and r["finished_cars"]==24 and r["historical_hash_match"]
+          assert r["reverse"]==0 and not r["metric_mapping"] and not r["sporting_ready"] and not r["motion_authorized"]
+          c=r["counts"]
+          assert c["observed_intervals"]>0 and c["opportunity_samples"]>0
+          assert c["episode_started"]==sum(c[k] for k in ("episode_clearance","episode_expired","episode_ineligible","episode_recross","episode_open"))
+          assert len(r["progress_witnesses"])==min(30,c["episode_clearance"])
+          for x in r["progress_witnesses"]:
+              assert x["actor"]!=x["rival"] and 8<=x["initial_gap_m"]<=60 and x["final_relative_m"]>=5.5 and 0<x["end_tick"]-x["start_tick"]<=40
+          pathlib.Path("natural-038.json").write_text(json.dumps(r,indent=2))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: natural-038-${{ matrix.track }}-${{ matrix.revision }}
+          path: |
+            import.log
+            natural-038.log
+            natural-038.json
+          retention-days: 14
