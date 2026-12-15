@@ -1,0 +1,41 @@
+name: 'Determine GdUnit4 Version'
+description: 'Determines the actual GdUnit4 version that will be used'
+
+inputs:
+  version:
+    description: 'The version of GdUnit4 to use (e.g., "v4.2.0", "latest", "master", "installed")'
+    required: true
+  project_dir:
+    description: 'The project directory'
+    required: true
+    default: './'
+
+outputs:
+  gdunit-version:
+    description: 'The determined GdUnit4 version'
+    value: ${{ steps.determine.outputs.version }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: 'Determine Version'
+      id: determine
+      shell: bash
+      env:
+        ACTION_VERSION: ${{ inputs.version }}
+        ACTION_PROJECT_DIR: ${{ inputs.project_dir }}
+      run: |
+        set -euo pipefail
+        test "$ACTION_VERSION" = v6.2.0
+        cd "$ACTION_PROJECT_DIR"
+        CLONE_DIR="./.gdunit4-version-v6.2.0"
+        test ! -e "$CLONE_DIR"
+        git init -q "$CLONE_DIR"
+        git -C "$CLONE_DIR" remote add origin https://github.com/godot-gdunit-labs/gdUnit4.git
+        git -C "$CLONE_DIR" fetch --no-tags --depth=1 origin d18770221c2df4a3c991a42fdce7907df40eea75
+        git -C "$CLONE_DIR" checkout --detach FETCH_HEAD
+        test "$(git -C "$CLONE_DIR" rev-parse HEAD)" = "d18770221c2df4a3c991a42fdce7907df40eea75"
+        test -z "$(git -C "$CLONE_DIR" status --porcelain)"
+        test "$(grep -oP '^version="\K[^"]+' "$CLONE_DIR/addons/gdUnit4/plugin.cfg")" = 6.2.0
+        echo "version=v6.2.0" >> "$GITHUB_OUTPUT"
+        echo "GDUNIT_VERSION=v6.2.0" >> "$GITHUB_ENV"

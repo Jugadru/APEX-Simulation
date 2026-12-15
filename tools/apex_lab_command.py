@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import urllib.request
+import http.client
 
 # Isolated authorize mode does not import candidate modules. Diagnosis is loaded
 # only during the read-only hosted execute job.
@@ -97,12 +97,25 @@ def authorize(event, actor, event_sha, get_pr):
     return {"command": command, "head": sha, "base": base, "issue": str(number)}
 
 def fetch_pr(number):
-    req = urllib.request.Request("https://api.github.com/repos/" + REPO + "/pulls/" + str(number),
-        headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
-                 "Accept": "application/vnd.github+json",
-                 "X-GitHub-Api-Version": "2022-11-28"})
-    with urllib.request.urlopen(req, timeout=20) as response:
-        return json.load(response)
+    require(type(number) is int and number > 0, "Invalid PR number")
+    # Fixed TLS origin and no redirect processing; do not forward GH_TOKEN.
+    conn = http.client.HTTPSConnection("api.github.com", timeout=20)
+    try:
+        conn.request("GET", "/repos/" + REPO + "/pulls/" + str(number),
+                     headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                              "Accept": "application/vnd.github+json",
+                              "X-GitHub-Api-Version": "2022-11-28"})
+        with conn.getresponse() as response:
+            require(response.status == 200, "GitHub PR response not HTTP 200")
+            raw = response.read(2 * 1024 * 1024 + 1)
+            require(len(raw) <= 2 * 1024 * 1024, "GitHub PR response exceeds bound")
+            data = json.loads(raw)
+            require(isinstance(data, dict), "Invalid GitHub PR response")
+            return data
+    except http.client.HTTPException as exc:
+        raise ValueError("GitHub PR transport failed") from exc
+    finally:
+        conn.close()
 
 def select_tests(command, base, head, root):
     if command in TESTS:
