@@ -13,6 +13,8 @@ jobs:
     steps:
       - name: Baixar o projeto
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # A acao oficial gerencia o Godot e publica resultados da suite.
       # GdUnit4 6.x requer --ignoreHeadlessMode para execucao headless.
